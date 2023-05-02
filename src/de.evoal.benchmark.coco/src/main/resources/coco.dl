@@ -1,0 +1,5 @@
+type 'coco-fitness' extends 'optimisation-function' {
+	'suite-name' : string;
+	'suite-year' : string;
+	'suite-options' : string;
+}
