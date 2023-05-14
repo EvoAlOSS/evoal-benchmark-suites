@@ -11,9 +11,9 @@ module de.evoal.benchmark.coco {
 
     requires de.evoal.core.main;
     requires deltaspike.cdictrl.api;
-    requires de.evoal.languages.model.instance;
 
     requires de.evoal.benchmark.coco.binding;
+    requires de.evoal.languages.model.base;
 
     opens de.evoal.benchmark.coco.cdi to weld.core.impl;
     opens de.evoal.benchmark.coco.fitness to weld.core.impl;

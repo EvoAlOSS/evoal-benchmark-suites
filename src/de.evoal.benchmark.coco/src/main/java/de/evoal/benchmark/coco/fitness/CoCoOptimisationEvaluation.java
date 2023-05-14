@@ -5,7 +5,7 @@ import de.evoal.core.api.optimisation.OptimisationFunction;
 import de.evoal.core.api.properties.Properties;
 import de.evoal.core.api.utils.InitializationException;
 import de.evoal.core.api.utils.LanguageHelper;
-import de.evoal.languages.model.instance.Instance;
+import de.evoal.languages.model.base.Instance;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
@@ -19,6 +19,9 @@ import java.util.Arrays;
 @Dependent
 @Slf4j
 public class CoCoOptimisationEvaluation implements OptimisationFunction {
+    @Inject
+    private LanguageHelper helper;
+
     //@Inject @Named("coco-benchmark")
     private Problem problem;
 
@@ -37,9 +40,9 @@ public class CoCoOptimisationEvaluation implements OptimisationFunction {
     @SneakyThrows
     @Override
     public OptimisationFunction init(final Instance config) {
-        final String suiteName = LanguageHelper.lookup(config, "suite-name");
-        final String suiteYear = LanguageHelper.lookup(config, "suite-year");
-        final String suiteOptions = LanguageHelper.lookup(config, "suite-options");
+        final String suiteName = helper.lookup(config, "suite-name");
+        final String suiteYear = helper.lookup(config, "suite-year");
+        final String suiteOptions = helper.lookup(config, "suite-options");
 
         if(suiteYear == null || suiteOptions == null) {
             fetchProblemInstance();
