@@ -18,7 +18,7 @@ import java.util.Arrays;
 import java.util.Objects;
 
 @Named("coco-fitness")
-@Dependentde.evoal.benchmark.coco/src/main/java/de/evoal/benchmark/coco/fitness/CoCoOptimisationEvaluation.java 
+@Dependent
 @Slf4j
 public class CoCoOptimisationEvaluation implements OptimisationFunction {
     @Inject
