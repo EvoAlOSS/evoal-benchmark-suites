@@ -1,0 +1,9 @@
+import "definitions" from de.evoal.core.optimisation;
+
+module de.evoal.benchmark.coco.optimisation {
+    type 'coco-fitness' extends 'optimisation-function' {
+        'suite-name' : string;
+        'suite-year' : string;
+        'suite-options' : string;
+    }
+}
