@@ -12,7 +12,7 @@ variables:
 
   ######################
   # pom.xml to build
-  COCO_POM: "src/de.evoal.benchmark.coco.releng.parent/pom.xml"
+  COCO_POM: "src/pom.xml"
 
 #before_script:
 #  # docker login asks for the password to be passed through stdin for security
