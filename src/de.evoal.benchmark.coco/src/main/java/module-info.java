@@ -14,6 +14,7 @@ module de.evoal.benchmark.coco {
 
     requires de.evoal.benchmark.coco.binding;
     requires de.evoal.languages.model.base;
+    requires de.evoal.optimisation.api;
 
     opens de.evoal.benchmark.coco;
     opens de.evoal.benchmark.coco.cdi to weld.core.impl;

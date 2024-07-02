@@ -1,11 +1,11 @@
 package de.evoal.benchmark.coco.fitness;
 
 import de.evoal.benchmark.coco.binding.*;
-import de.evoal.core.api.optimisation.OptimisationFunction;
 import de.evoal.core.api.properties.Properties;
 import de.evoal.core.api.utils.InitializationException;
 import de.evoal.core.api.utils.LanguageHelper;
 import de.evoal.languages.model.base.Instance;
+import de.evoal.optimisation.api.model.OptimisationFunction;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
