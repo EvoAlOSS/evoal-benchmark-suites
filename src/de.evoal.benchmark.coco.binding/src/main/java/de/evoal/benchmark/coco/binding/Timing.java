@@ -15,9 +15,9 @@ public class Timing {
 	 * Constructor
 	 */
 	public Timing() {
-		
+
 		super();
-		
+
 		this.output = new StringBuilder();
 		this.previousDimension = 0;
 		this.cumulativeEvaluations = 0;
@@ -51,7 +51,7 @@ public class Timing {
 			this.cumulativeEvaluations += CocoJNI.cocoProblemGetEvaluations(problem.getPointer());
 		}
 	}
-	
+
 	/**
 	 * Outputs the collected timing data.
 	 */
@@ -68,8 +68,8 @@ public class Timing {
 
 		this.output.insert(0, "\n");
 		this.output.append(elapsed);
-		
+
 		System.out.append(this.output.toString());
-		
+
 	}
 }

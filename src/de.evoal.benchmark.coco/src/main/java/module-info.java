@@ -1,6 +1,5 @@
 module de.evoal.benchmark.coco {
-    requires jakarta.inject.api;
-    requires jakarta.enterprise.cdi.api;
+    requires jakarta.inject;
 
     requires lombok;
     requires org.slf4j;
@@ -15,6 +14,7 @@ module de.evoal.benchmark.coco {
     requires de.evoal.benchmark.coco.binding;
     requires de.evoal.languages.model.base;
     requires de.evoal.optimisation.api;
+    requires jakarta.cdi;
 
     opens de.evoal.benchmark.coco;
     opens de.evoal.benchmark.coco.cdi to weld.core.impl;

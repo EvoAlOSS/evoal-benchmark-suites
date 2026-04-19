@@ -1,11 +1,11 @@
 package de.evoal.benchmark.coco.binding;
 
 public class Observer {
-	
+
 	private long pointer; // Pointer to the coco_observer_t object
 	private String name;
 
-	/** 
+	/**
 	 * Constructs the observer from observerName and observerOptions.
 	 * See http://numbbo.github.io/coco-doc/C/#observer-parameters for more information on 
 	 * valid observer parameters.
@@ -26,7 +26,7 @@ public class Observer {
 
 	/**
 	 * Finalizes the observer.
-	 * @throws Exception 
+	 * @throws Exception
 	 */
 	public void finalizeObserver() throws Exception {
 		try {
@@ -39,9 +39,13 @@ public class Observer {
 	public long getPointer() {
 		return this.pointer;
 	}
-	
+
 	public String getName() {
 		return this.name;
+	}
+
+	public void signalRestart(Problem problem) {
+		CocoJNI.cocoObserverSignalRestart(this.getPointer(), problem.getPointer());
 	}
 
 	/* toString method */

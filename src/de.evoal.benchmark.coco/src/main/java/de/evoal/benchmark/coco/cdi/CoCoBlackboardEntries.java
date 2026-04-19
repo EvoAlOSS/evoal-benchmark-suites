@@ -2,9 +2,9 @@ package de.evoal.benchmark.coco.cdi;
 
 import de.evoal.core.api.board.BlackboardEntries;
 import de.evoal.core.api.cdi.Commandline;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Named;
 
-import javax.enterprise.context.ApplicationScoped;
-import javax.inject.Named;
 
 @ApplicationScoped
 @Named("coco-entries")

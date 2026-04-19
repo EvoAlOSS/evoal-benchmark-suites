@@ -2,19 +2,16 @@ package de.evoal.benchmark.coco.fitness;
 
 import de.evoal.benchmark.coco.binding.*;
 import de.evoal.core.api.properties.Properties;
+import de.evoal.core.api.utils.AttributeHelper;
 import de.evoal.core.api.utils.InitializationException;
-import de.evoal.core.api.utils.LanguageHelper;
-import de.evoal.languages.model.base.Instance;
+import de.evoal.languages.model.base.expressions.Instance;
 import de.evoal.optimisation.api.model.OptimisationFunction;
+import jakarta.enterprise.context.Dependent;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 
-import javax.enterprise.context.ApplicationScoped;
-import javax.enterprise.context.Dependent;
-import javax.inject.Inject;
-import javax.inject.Named;
-import java.io.ObjectStreamException;
-import java.util.Arrays;
 import java.util.Objects;
 
 @Named("coco-fitness")
@@ -22,7 +19,7 @@ import java.util.Objects;
 @Slf4j
 public class CoCoOptimisationEvaluation implements OptimisationFunction {
     @Inject
-    private LanguageHelper helper;
+    private AttributeHelper helper;
 
     //@Inject @Named("coco-benchmark")
 

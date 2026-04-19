@@ -2,11 +2,12 @@
 /************************************************************************
  * WARNING
  *
- * This file is an auto-generated amalgamation. Any changes made to this
- * file will be lost when it is regenerated!
+ * This file is an auto-generated amalgamation. 
+ *
+ * DO *NOT* EDIT! ALL CHANGES WILL BE LOST!
  ************************************************************************/
 
-#line 1 "code-experiments/src/coco_random.c"
+#line 1 "coco_random.c"
 /**
  * @file coco_random.c
  * @brief Definitions of functions regarding COCO random numbers.
@@ -17,7 +18,7 @@
 
 #include <math.h>
 
-#line 1 "code-experiments/src/coco.h"
+#line 1 "coco.h"
 /**
  * @file coco.h
  * @brief All public COCO functions, constants and variables are defined in this file.
@@ -103,18 +104,23 @@ typedef unsigned __int64 uint64_t;
 /** @brief Definition of isinf to be used only if undefined by the included headers */
 #define isinf(x) (0)
 #endif
+/* @brief The value that is logged instead of NAN */
+#define NAN_FOR_LOGGING 2e21
+/* @brief The value that is logged instead of INFINITY */
+#define INFINITY_FOR_LOGGING 3e21
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 /**
- * @brief COCO's version.
- *
- * Automatically updated by do.py.
- */
+* @brief COCO's version.
+*
+* The version number is dervied from the latest tag in the
+* repository plus the number of commits after the tag.
+*/
 /**@{*/
-static const char coco_version[32] = "2.6.3";
+extern const char *coco_version;
 /**@}*/
 
 /***********************************************************************************************************/
@@ -135,6 +141,60 @@ typedef enum {
   COCO_INFO,      /**< @brief error, warning and info messages are output */
   COCO_DEBUG      /**< @brief error, warning, info and debug messages are output */
 } coco_log_level_type_e;
+
+/***********************************************************************************************************/
+/**
+ * @name Structures representing the additional arguments to be passed to the functions
+ */
+/**{@*/
+
+/**
+ * @brief The extra argument to be passed to the step ellipsoid function
+ * only penalty scale, because in the legacy code is different 
+ * between the noisy and the noise free implementations 
+ */
+typedef struct{
+  double penalty_scale;
+} f_step_ellipsoid_args_t;
+
+/**
+ * @brief The extra argument to be passed to the step ellipsoid function
+ * only conditioning, because in the legacy code is different 
+ * between the noisy and the noise free implementations 
+ */
+typedef struct{
+  double conditioning;
+} f_ellipsoid_args_t;
+
+/**
+ * @brief The extra argument to be passed to the step ellipsoid function
+ * conditioning and penalty scale, because in the legacy code were different 
+ * between the noisy and the noise free implementations 
+ */
+typedef struct{
+  double conditioning;
+  double penalty_scale;
+} f_schaffers_args_t;
+
+/**
+ * @brief The extra argument to be passed to the step ellipsoid function
+ * facftrue, because in the legacy code is different 
+ * between the noisy and the noise free implementations 
+ */
+typedef struct{
+  double facftrue;
+}f_griewank_rosenbrock_args_t;
+
+/**
+ * @brief The extra argument to be passed to the step ellipsoid function
+ * facftrue, because in the legacy code is different 
+ * between the noisy and the noise free implementations 
+ */
+typedef struct{
+  size_t number_of_peaks;
+  double penalty_scale;
+}f_gallagher_args_t;
+/**@}*/
 
 /***********************************************************************************************************/
 
@@ -180,11 +240,11 @@ struct coco_random_state_s;
 /**
  * @brief The COCO random state type.
  *
- * See coco_random_state_s for more information on its fields. */
+ * See coco_random_state_s for more information on its fields. 
+ */
 typedef struct coco_random_state_s coco_random_state_t;
 
 /***********************************************************************************************************/
-
 /**
  * @name Methods regarding COCO suite
  */
@@ -349,6 +409,11 @@ coco_problem_t *coco_problem_remove_observer(coco_problem_t *problem, coco_obser
  */
 const char *coco_observer_get_result_folder(const coco_observer_t *observer);
 
+/**
+ * @brief Signals the restart of the algorithm
+ */
+void coco_observer_signal_restart(coco_observer_t *observer, coco_problem_t *problem);
+
 /**@}*/
 
 /***********************************************************************************************************/
@@ -499,6 +564,20 @@ double coco_random_normal(coco_random_state_t *state);
 /***********************************************************************************************************/
 
 /**
+ * @name Methods regarding noisy problems
+ */
+/**@{*/
+
+/**
+ * @brief Resets seeds
+ */
+void coco_reset_seeds(void);
+
+/**@}*/
+
+/***********************************************************************************************************/
+
+/**
  * @name Methods managing memory
  */
 /**@{*/
@@ -630,11 +709,12 @@ char *coco_strdupf(const char *str, ...);
 void bbob_problem_best_parameter_print(const coco_problem_t *problem);
 void bbob_biobj_problem_best_parameter_print(const coco_problem_t *problem);
 
+
 #ifdef __cplusplus
 }
 #endif
 #endif
-#line 12 "code-experiments/src/coco_random.c"
+#line 12 "coco_random.c"
 #include <stdio.h>
 
 #define COCO_NORMAL_POLAR /* Use polar transformation method */
@@ -726,7 +806,7 @@ double coco_random_normal(coco_random_state_t *state) {
 /* Be hygienic (for amalgamation) and undef lags. */
 #undef COCO_SHORT_LAG
 #undef COCO_LONG_LAG
-#line 1 "code-experiments/src/coco_suite.c"
+#line 1 "coco_suite.c"
 /**
  * @file coco_suite.c
  * @brief Definitions of functions regarding COCO suites.
@@ -740,8 +820,8 @@ double coco_random_normal(coco_random_state_t *state) {
 
 #include <time.h>
 
-#line 15 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/coco_internal.h"
+#line 15 "coco_suite.c"
+#line 1 "coco_internal.h"
 /**
  * @file coco_internal.h
  * @brief Definitions of internal COCO structures and typedefs.
@@ -776,9 +856,16 @@ typedef void (*coco_problem_free_function_t)(coco_problem_t *problem);
  * @brief The evaluate function type.
  *
  * This is a template for functions that perform an evaluation of the problem (to evaluate the problem
- * function, the problems constraints etc.).
+ * function, the problems constraints (externally) etc.).
  */
 typedef void (*coco_evaluate_function_t)(coco_problem_t *problem, const double *x, double *y);
+
+/**
+ * @brief The evaluate function type with optional counter update.
+ *
+ * This is used to evaluate the problem constraints internally.
+ */
+typedef void (*coco_evaluate_c_function_t)(coco_problem_t *problem, const double *x, double *y, int update_counter);
 
 /**
  * @brief The recommend solutions function type.
@@ -786,6 +873,13 @@ typedef void (*coco_evaluate_function_t)(coco_problem_t *problem, const double *
  * This is a template for functions that log a recommended solution.
  */
 typedef void (*coco_recommend_function_t)(coco_problem_t *problem, const double *x);
+
+/**
+ * @brief The restart function type.
+ *
+ * This is a template for functions that signal an algorithm restart for the problem.
+ */
+typedef void (*coco_restart_function_t)(coco_problem_t *problem);
 
 /**
  * @brief The allocate logger function type.
@@ -866,23 +960,29 @@ typedef struct {
 struct coco_problem_s {
 
   coco_evaluate_function_t evaluate_function;         /**< @brief  The function for evaluating the problem. */
-  coco_evaluate_function_t evaluate_constraint;       /**< @brief  The function for evaluating the constraints. */
-  coco_evaluate_function_t evaluate_gradient;         /**< @brief  The function for evaluating the constraints. */
+  coco_evaluate_c_function_t evaluate_constraint;     /**< @brief  The function for evaluating the constraints. */
+  coco_evaluate_function_t evaluate_gradient;         /**< @brief  The function for evaluating the gradient of the function. */
   coco_recommend_function_t recommend_solution;       /**< @brief  The function for recommending a solution. */
   coco_problem_free_function_t problem_free_function; /**< @brief  The function for freeing this problem. */
-
+  
   size_t number_of_variables;          /**< @brief Number of variables expected by the function, i.e.
                                        problem dimension */
   size_t number_of_objectives;         /**< @brief Number of objectives. */
   size_t number_of_constraints;        /**< @brief Number of constraints. */
+
 
   double *smallest_values_of_interest; /**< @brief The lower bounds of the ROI in the decision space. */
   double *largest_values_of_interest;  /**< @brief The upper bounds of the ROI in the decision space. */
   size_t number_of_integer_variables;  /**< @brief Number of integer variables (if > 0, all integer variables come
                                        before any continuous ones). */
 
+  int is_noisy;                        /**< @brief*/
+  double *last_noise_free_values;       /**< @brief*/
+
   double *initial_solution;            /**< @brief Initial feasible solution. */
-  double *best_value;                  /**< @brief Optimal (smallest) function value */
+  int is_opt_known;                    /**< @brief Whether the optimal (best) value is actually known for this problem. */
+  double *best_value;                  /**< @brief Optimal (smallest) function value if known, otherwise a reference
+                                       valued defined in the problem construction. */
   double *nadir_value;                 /**< @brief The nadir point (defined when number_of_objectives > 1) */
   double *best_parameter;              /**< @brief Optimal decision vector (defined only when unique) */
 
@@ -910,7 +1010,7 @@ struct coco_problem_s {
 
   void *data;                          /**< @brief Pointer to a data instance @see coco_problem_transformed_data_t */
   
-  void *versatile_data;                /* Wassim: *< @brief pointer to eventual additional data that need to be accessed all along the transforamtions*/
+  void *versatile_data;                /* Wassim: *< @brief pointer to eventual additional data that need to be accessed all along the transformations*/
 };
 
 /**
@@ -922,27 +1022,29 @@ struct coco_problem_s {
  */
 struct coco_observer_s {
 
-  int is_active;             /**< @brief Whether the observer is active (the logger will log some output). */
-  char *observer_name;       /**< @brief Name of the observer for identification purposes. */
-  char *result_folder;       /**< @brief Name of the result folder. */
-  char *algorithm_name;      /**< @brief Name of the algorithm to be used in logger output. */
-  char *algorithm_info;      /**< @brief Additional information on the algorithm to be used in logger output. */
+  int is_active;                /**< @brief Whether the observer is active (the logger will log some output). */
+  char *observer_name;          /**< @brief Name of the observer for identification purposes. */
+  char *result_folder;          /**< @brief Name of the result folder. */
+  char *algorithm_name;         /**< @brief Name of the algorithm to be used in logger output. */
+  char *algorithm_info;         /**< @brief Additional information on the algorithm to be used in logger output. */
   size_t number_target_triggers;
-                             /**< @brief The number of targets between each 10**i and 10**(i+1). */
-  double target_precision;   /**< @brief The minimal precision used for targets. */
+                                /**< @brief The number of targets between each 10**i and 10**(i+1). */
+  double log_target_precision;  /**< @brief The minimal precision used for logarithmic targets. */
+  double lin_target_precision;  /**< @brief The minimal precision used for linear targets. */
   size_t number_evaluation_triggers;
-                             /**< @brief The number of triggers between each 10**i and 10**(i+1) evaluation number. */
+                                /**< @brief The number of triggers between each 10**i and 10**(i+1) evaluation number. */
   char *base_evaluation_triggers;
-                             /**< @brief The "base evaluations" used to evaluations that trigger logging. */
-  int precision_x;           /**< @brief Output precision for decision variables. */
-  int precision_f;           /**< @brief Output precision for function values. */
-  int precision_g;           /**< @brief Output precision for constraint values. */
-  int log_discrete_as_int;   /**< @brief Whether to output discrete variables in int or double format. */
-  void *data;                /**< @brief Void pointer that can be used to point to data specific to an observer. */
+                                /**< @brief The "base evaluations" used to evaluations that trigger logging. */
+  int precision_x;              /**< @brief Output precision for decision variables. */
+  int precision_f;              /**< @brief Output precision for function values. */
+  int precision_g;              /**< @brief Output precision for constraint values. */
+  int log_discrete_as_int;      /**< @brief Whether to output discrete variables in int or double format. */
+  void *data;                   /**< @brief Void pointer that can be used to point to data specific to an observer. */
 
   coco_data_free_function_t data_free_function;             /**< @brief  The function for freeing this observer. */
   coco_logger_allocate_function_t logger_allocate_function; /**< @brief  The function for allocating the logger. */
   coco_logger_free_function_t logger_free_function;         /**< @brief  The function for freeing the logger. */
+  coco_restart_function_t restart_function;                 /**< @brief  The function for signaling algorithm restart. */
 };
 
 /**
@@ -967,6 +1069,8 @@ struct coco_suite_s {
   char *default_instances;         /**< @brief The instances contained in the suite by default. */
   size_t *instances;               /**< @brief The instances contained in the suite. */
 
+  int known_optima;                /**< @brief Whether the problems of the suite have known optimal values */
+
   coco_problem_t *current_problem; /**< @brief Pointer to the currently tackled problem. */
   long current_dimension_idx;      /**< @brief The dimension index of the currently tackled problem. */
   long current_function_idx;       /**< @brief The function index of the currently tackled problem. */
@@ -980,19 +1084,21 @@ struct coco_suite_s {
 
 static void bbob_evaluate_gradient(coco_problem_t *problem, const double *x, double *y);
 
+/***********************************************************************************************************/
+
 #ifdef __cplusplus
 }
 #endif
 #endif
 
-#line 16 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/coco_utilities.c"
+#line 16 "coco_suite.c"
+#line 1 "coco_utilities.c"
 /**
  * @file coco_utilities.c
  * @brief Definitions of miscellaneous functions used throughout the COCO framework.
  */
 
-#line 1 "code-experiments/src/coco_platform.h"
+#line 1 "coco_platform.h"
 /**
  * @file coco_platform.h
  * @brief Automatic platform-dependent configuration of the COCO framework.
@@ -1017,7 +1123,7 @@ static void bbob_evaluate_gradient(coco_problem_t *problem, const double *x, dou
 static const char *coco_path_separator = "\\";
 #define COCO_PATH_MAX MAX_PATH
 #define HAVE_GFA 1
-#elif defined(__gnu_linux__)
+#elif defined(__gnu_linux__) || defined(__linux__)
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <linux/limits.h>
@@ -1089,7 +1195,7 @@ int mkdir(const char *pathname, mode_t mode);
 #endif
 
 #endif
-#line 7 "code-experiments/src/coco_utilities.c"
+#line 7 "coco_utilities.c"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -1100,9 +1206,9 @@ int mkdir(const char *pathname, mode_t mode);
 #include <errno.h>
 #include <limits.h>
 
-#line 18 "code-experiments/src/coco_utilities.c"
-#line 19 "code-experiments/src/coco_utilities.c"
-#line 1 "code-experiments/src/coco_string.c"
+#line 18 "coco_utilities.c"
+#line 19 "coco_utilities.c"
+#line 1 "coco_string.c"
 /**
  * @file coco_string.c
  * @brief Definitions of functions that manipulate strings.
@@ -1113,7 +1219,7 @@ int mkdir(const char *pathname, mode_t mode);
 #include <string.h>
 #include <ctype.h>
 
-#line 12 "code-experiments/src/coco_string.c"
+#line 12 "coco_string.c"
 
 static size_t *coco_allocate_vector_size_t(const size_t number_of_elements);
 static char *coco_allocate_string(const size_t number_of_elements);
@@ -1592,7 +1698,7 @@ static char *coco_string_trim(char *string) {
 	return string;
 }
 
-#line 20 "code-experiments/src/coco_utilities.c"
+#line 20 "coco_utilities.c"
 
 
 /***********************************************************************************************************/
@@ -1753,6 +1859,10 @@ static int coco_file_exists(const char *path) {
 static int coco_mkdir(const char *path) {
   int result = 0;
 
+  /* Do not create the path if is of the form "C:" (two letters, of which the second is a colon)*/
+  if ((strlen(path) == 2) && (path[1] == ':'))
+    return 1;
+
 #if _MSC_VER
   result = _mkdir(path);
 #elif defined(__MINGW32__) || defined(__MINGW64__)
@@ -1790,16 +1900,18 @@ static int coco_create_directory(const char *path) {
   path_copy = coco_strdup(path);
   tmp = path_copy;
 
-  /* Remove possible leading and trailing (back)slash */
+  /* Remove possible trailing (back)slash */
   if (tmp[len - 1] == path_sep)
     tmp[len - 1] = 0;
-  if (tmp[0] == path_sep)
-    tmp++;
 
   /* Iterate through nested directories (does nothing if directories are not nested) */
   for (p = tmp; *p; p++) {
     if (*p == path_sep) {
       *p = 0;
+      if (strlen(tmp) == 0) {
+        *p = path_sep;
+        continue;
+      }
       coco_mkdir(tmp);
       *p = path_sep;
     }
@@ -1811,53 +1923,62 @@ static int coco_create_directory(const char *path) {
   return result;
 }
 
-/* Commented to silence the compiler (unused function warning) */
-#if 0
 /**
  * @brief Creates a unique file name from the given file_name.
  *
- * If the file_name does not yet exit, it is left as is, otherwise it is changed(!) by prepending a number
- * to it. If filename.ext already exists, 01-filename.ext will be tried. If this one exists as well,
- * 02-filename.ext will be tried, and so on. If 99-filename.ext exists as well, the function throws
- * an error.
+ * If path/file_name.ext does not yet exit, it is left as is, otherwise it is changed(!) by appending a number
+ * to it. If path/file_name.ext already exists, path/filename-0001.ext will be tried. If this one exists as well,
+ * path/filename-0002.ext will be tried, and so on. If path/filename-9999.ext exists as well, the function throws
+ * an error. Every 1000 trials a warning is issued.
  */
-static void coco_create_unique_filename(char **file_name) {
-
+static void coco_create_unique_filename(const char *path,
+                                        char **file_name,
+                                        const char *ext) {
   int counter = 1;
+  char file_path[COCO_PATH_MAX + 2] = { 0 };
+  char relative_file_path[COCO_PATH_MAX + 2] = { 0 };
   char *new_file_name;
 
-  /* Do not change the file_name if it does not yet exist */
-  if (!coco_file_exists(*file_name)) {
+  strncpy(relative_file_path, *file_name, COCO_PATH_MAX - strlen(relative_file_path) - 1);
+  strncat(relative_file_path, ext, COCO_PATH_MAX - strlen(relative_file_path) - 1);
+  coco_join_path(file_path, sizeof(file_path), path, relative_file_path, NULL);
+  
+  if (!coco_file_exists(file_path)) 
     return;
-  }
 
-  while (counter < 99) {
+  while (counter < 9999) {
 
-    new_file_name = coco_strdupf("%02d-%s", counter, *file_name);
+    new_file_name = coco_strdupf("%s-%04d", *file_name, counter);
 
-    if (!coco_file_exists(new_file_name)) {
+    memset(relative_file_path, 0, sizeof(path));
+    memset(file_path, 0, sizeof(path));
+    strncpy(relative_file_path, new_file_name, COCO_PATH_MAX - strlen(relative_file_path) - 1);
+    strncat(relative_file_path, ext, COCO_PATH_MAX - strlen(relative_file_path) - 1);
+    coco_join_path(file_path, sizeof(file_path), path, relative_file_path, NULL);
+
+    if (!coco_file_exists(file_path)) {
       coco_free_memory(*file_name);
       *file_name = new_file_name;
       return;
-    } else {
-      counter++;
-      coco_free_memory(new_file_name);
-    }
-
+    } 
+    
+    counter++;
+    if (counter % 1000 == 0)
+      coco_warning("coco_create_unique_filename(): trying to create a unique file name %s (%d trials)", *file_name, counter);      
+    coco_free_memory(new_file_name);
+    
   }
 
-  coco_free_memory(new_file_name);
-  coco_error("coco_create_unique_filename(): could not create a unique file name");
+  coco_error("coco_create_unique_filename(): could not create a unique file name %s", *file_name);
   return; /* Never reached */
 }
-#endif
 
 /**
  * @brief Creates a directory that has not existed before.
  *
  * If the given path does not yet exit, it is left as is, otherwise it is changed(!) by appending a number
- * to it. If path already exists, path-001 will be tried. If this one exists as well, path-002 will be tried,
- * and so on. If path-999 exists as well, an error is raised.
+ * to it. If path already exists, path-0001 will be tried. If this one exists as well, path-0002 will be tried,
+ * and so on. If path-9999 exists as well, an error is raised. Every 1000 trials a warning is issued.
  */
 static void coco_create_unique_directory(char **path) {
 
@@ -1869,9 +1990,9 @@ static void coco_create_unique_directory(char **path) {
     return;
   }
 
-  while (counter < 999) {
+  while (counter < 9999) {
 
-    new_path = coco_strdupf("%s-%03d", *path, counter);
+    new_path = coco_strdupf("%s-%04d", *path, counter);
 
     if (coco_create_directory(new_path) == 0) {
       /* Directory created */
@@ -1880,6 +2001,8 @@ static void coco_create_unique_directory(char **path) {
       return;
     } else {
       counter++;
+      if (counter % 1000 == 0)
+        coco_warning("coco_create_unique_directory(): creating a unique directory %s (%d trials)", *path, counter);
       coco_free_memory(new_path);
     }
 
@@ -2198,22 +2321,51 @@ static void coco_option_keys_add(coco_option_keys_t **basic_option_keys,
  * separated by colons.
  *
  * @note Relies heavily on the "key: value" format and might fail if the number of colons doesn't match the
- * number of keys.
+ * number of keys. Values that are strings surrounded by quotation marks should work as long as they come
+ * in pairs.
  */
 static coco_option_keys_t *coco_option_keys(const char *option_string) {
 
   size_t i;
   char **keys;
   coco_option_keys_t *option_keys = NULL;
-  char *string_to_parse, *key;
+  char *string_to_parse, *key, *string_pointer;
+  char *cleaned_option_string = NULL;
+  const char *replacement_string = "STR";
 
   /* Check for empty string */
   if ((option_string == NULL) || (strlen(option_string) == 0)) {
 	    return NULL;
   }
 
+  /* Construct the cleaned_option_string by replacing any string between two quotation marks with "STR" */
+  keys = coco_string_split(option_string, '\"');
+  if (keys) {
+    for (i = 0; *(keys + i); i++) {
+      if (i == 0)
+        cleaned_option_string = coco_strdupf(*(keys + i));
+      else {
+        string_pointer = cleaned_option_string;
+        if (i % 2 == 0) {
+          /* This is outside of a pair of quotation marks */
+          cleaned_option_string = coco_strconcat(string_pointer, *(keys + i));
+        }
+        else {
+          /* This is inside of a pair of quotation marks */
+          cleaned_option_string = coco_strconcat(string_pointer, replacement_string);
+        }
+        coco_free_memory(string_pointer);
+      }
+    }
+  }
+  /* Free the keys */
+  for (i = 0; *(keys + i); i++) {
+    coco_free_memory(*(keys + i));
+  }
+  coco_free_memory(keys);
+
   /* Split the options w.r.t ':' */
-  keys = coco_string_split(option_string, ':');
+  keys = coco_string_split(cleaned_option_string, ':');
 
   if (keys) {
     /* Keys now contain something like this: "values_of_previous_key this_key" except for the first, which
@@ -2254,6 +2406,8 @@ static coco_option_keys_t *coco_option_keys(const char *option_string) {
     }
     coco_free_memory(keys);
   }
+
+  coco_free_memory(cleaned_option_string);
 
   return option_keys;
 }
@@ -2306,7 +2460,7 @@ static int coco_options_read(const char *options, const char *name, const char *
   while (isspace((unsigned char) options[i2]))
     i2++;
 
-  if (i2 <= i1){
+  if (i2 <= i1) {
     return 0;
   }
 
@@ -2440,10 +2594,39 @@ static int coco_options_read_values(const char *options, const char *name, char 
 /**@{*/
 
 /**
+ * @brief  Returns 1 if |a - b| < precision and 0 otherwise.
+ */
+static int coco_double_almost_equal(const double a, const double b, const double precision) {
+  return (fabs(a - b) < precision);
+}
+
+/**
  * @brief Rounds the given double to the nearest integer.
  */
 static double coco_double_round(const double number) {
   return floor(number + 0.5);
+}
+
+/**
+ * @brief Rounds the given double up to the nearest double value with the given precision.
+ *
+ * @note The implementation is (probably unnecessarily) complex, but this was the only way to make
+ * sure it works also for edge cases due to float precision issue.
+ */
+static double coco_double_round_up_with_precision(const double number, const double precision) {
+  double rounded_up, rounded;
+  double min_precision = 1e-12;
+  assert(precision > min_precision);
+  rounded_up = ceil(number / precision) * precision;
+  rounded = coco_double_round(number / precision) * precision;
+  if (coco_double_almost_equal(rounded, rounded_up, precision))
+    return rounded_up;
+  else {
+    if (coco_double_almost_equal(number - rounded, 0, min_precision))
+      return rounded;
+    else
+      return rounded_up;
+  }
 }
 
 /**
@@ -2495,13 +2678,6 @@ static int coco_double_to_int(const double number) {
   else {
     return (int)(number + 0.5);
   }
-}
-
-/**
- * @brief  Returns 1 if |a - b| < precision and 0 otherwise.
- */
-static int coco_double_almost_equal(const double a, const double b, const double precision) {
-  return (fabs(a - b) < precision);
 }
 
 /**@}*/
@@ -2580,8 +2756,8 @@ static int coco_vector_isfinite(const double *x, const size_t dim) {
  * @param constraint_values Vector of contraints values resulting from evaluation.
  */
 static int coco_is_feasible(coco_problem_t *problem,
-                     const double *x,
-                     double *constraint_values) {
+                            const double *x,
+                            double *constraint_values) {
 
   size_t i;
   double *cons_values = constraint_values;
@@ -2600,8 +2776,7 @@ static int coco_is_feasible(coco_problem_t *problem,
   if (constraint_values == NULL)
      cons_values = coco_allocate_vector(problem->number_of_constraints);
 
-  problem->evaluate_constraint(problem, x, cons_values);
-  /* coco_evaluate_constraint(problem, x, cons_values) increments problem->evaluations_constraints counter */
+  problem->evaluate_constraint(problem, x, cons_values, 0);
 
   for(i = 0; i < coco_problem_get_number_of_constraints(problem); ++i) {
     if (cons_values[i] > 0.0) {
@@ -2773,38 +2948,42 @@ static int coco_vector_is_zero(const double *x, const size_t dim) {
 /**@}*/
 
 /***********************************************************************************************************/
-#line 17 "code-experiments/src/coco_suite.c"
+#line 17 "coco_suite.c"
 
-#line 1 "code-experiments/src/suite_bbob.c"
+#line 1 "suite_bbob_noisy.c"
 /**
- * @file suite_bbob.c
+ * @file suite_bbob_noisy.c
  * @brief Implementation of the bbob suite containing 24 noiseless single-objective functions in 6
  * dimensions.
  */
-
-#line 8 "code-experiments/src/suite_bbob.c"
-
-#line 1 "code-experiments/src/f_attractive_sector.c"
+#line 1 "transform_obj_gaussian_noise.c"
 /**
- * @file f_attractive_sector.c
- * @brief Implementation of the attractive sector function and problem.
+ * @file transform_obj_uniform_noise.c
+ * @brief Implementation of the Uniform noise model
+ */
+#line 6 "transform_obj_gaussian_noise.c"
+#line 1 "suite_bbob_noisy_utilities.c"
+/**
+ * @file suite_noisy_utilities.c 
+ * @brief Implementation of some functions (mostly handling instances) used by the bi-objective suites. 
+ * These are used throughout the COCO code base but should not be used by any external code.
  */
 
-#include <assert.h>
-#include <math.h>
-
-#line 10 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/coco_problem.c"
+#line 8 "suite_bbob_noisy_utilities.c"
+#line 9 "suite_bbob_noisy_utilities.c"
+#line 10 "suite_bbob_noisy_utilities.c"
+#line 1 "coco_problem.c"
 /**
  * @file coco_problem.c
  * @brief Definitions of functions regarding COCO problems.
  */
 
 #include <float.h>
-#line 8 "code-experiments/src/coco_problem.c"
-#line 9 "code-experiments/src/coco_problem.c"
+#line 8 "coco_problem.c"
+#line 9 "coco_problem.c"
 
-#line 11 "code-experiments/src/coco_problem.c"
+#line 11 "coco_problem.c"
+
 
 /***********************************************************************************************************/
 
@@ -2831,7 +3010,7 @@ void coco_evaluate_function(coco_problem_t *problem, const double *x, double *y)
   
   assert(problem != NULL);
   assert(problem->evaluate_function != NULL);
-  
+
   /* Set objective vector to INFINITY if the decision vector contains any INFINITY values */
   for (i = 0; i < coco_problem_get_dimension(problem); i++) {
     if (coco_is_inf(x[i])) {
@@ -2875,12 +3054,15 @@ void coco_evaluate_function(coco_problem_t *problem, const double *x, double *y)
  * @param x The decision vector.
  * @param y The vector of constraints that is the result of the evaluation.
  */
-void coco_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
+void coco_evaluate_constraint_optional_update(coco_problem_t *problem,
+                                              const double *x,
+                                              double *y,
+                                              int update_counter) {
   /* implements a safer version of problem->evaluate(problem, x, y) */
   size_t i, j;
   assert(problem != NULL);
   if (problem->evaluate_constraint == NULL) {
-    coco_error("coco_evaluate_constraint(): No constraint function implemented for problem %s",
+    coco_error("coco_evaluate_constraint_optional_update(): No constraint function implemented for problem %s",
         problem->problem_id);
   }
   
@@ -2900,8 +3082,14 @@ void coco_evaluate_constraint(coco_problem_t *problem, const double *x, double *
     return;
   }
   
-  problem->evaluate_constraint(problem, x, y);
-  problem->evaluations_constraints++;
+  problem->evaluate_constraint(problem, x, y, update_counter);
+  if (update_counter)
+    problem->evaluations_constraints++;
+
+}
+
+void coco_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
+  coco_evaluate_constraint_optional_update(problem, x, y, 1);
 }
 
 /**
@@ -2925,7 +3113,6 @@ static void bbob_evaluate_gradient(coco_problem_t *problem, const double *x, dou
  * Evaluates and logs the given solution (as the coco_evaluate_function), but does not return the evaluated
  * value.
  *
- * @note None of the observers implements this function yet!
  * @note x must point to a correctly sized allocated memory region.
 
  * @param problem The given COCO problem.
@@ -2951,7 +3138,6 @@ static coco_problem_t *coco_problem_allocate(const size_t number_of_variables,
                                              const size_t number_of_constraints) {
   coco_problem_t *problem;
   problem = (coco_problem_t *) coco_allocate_memory(sizeof(*problem));
-  
   /* Initialize fields to sane/safe defaults */
   problem->initial_solution = NULL;
   problem->evaluate_function = NULL;
@@ -2959,6 +3145,7 @@ static coco_problem_t *coco_problem_allocate(const size_t number_of_variables,
   problem->evaluate_gradient = NULL;
   problem->recommend_solution = NULL;
   problem->problem_free_function = NULL;
+
   problem->number_of_variables = number_of_variables;
   problem->number_of_objectives = number_of_objectives;
   problem->number_of_constraints = number_of_constraints;
@@ -2966,12 +3153,18 @@ static coco_problem_t *coco_problem_allocate(const size_t number_of_variables,
   problem->largest_values_of_interest = coco_allocate_vector(number_of_variables);
   problem->number_of_integer_variables = 0; /* No integer variables by default */
 
+  problem->is_noisy = 0;
+  problem->last_noise_free_values = NULL;
+  if (number_of_objectives > 0)
+    problem->last_noise_free_values = coco_allocate_vector(number_of_objectives);
   if (number_of_objectives > 1) {
+    problem->is_opt_known = 0;        /* Optimum of multi-objective problems is unknown by default */
     problem->best_parameter = NULL;
     problem->best_value = coco_allocate_vector(number_of_objectives);
     problem->nadir_value = coco_allocate_vector(number_of_objectives);
   }
   else {
+    problem->is_opt_known = 1;        /* Optimum of single-objective problems is known by default */
     problem->best_parameter = coco_allocate_vector(number_of_variables);
     problem->best_value = coco_allocate_vector(1);
     problem->nadir_value = NULL;
@@ -3020,6 +3213,7 @@ static coco_problem_t *coco_problem_duplicate(const coco_problem_t *other) {
   if (other->initial_solution)
     problem->initial_solution = coco_duplicate_vector(other->initial_solution, other->number_of_variables);
 
+  problem->is_opt_known = other->is_opt_known;
   if (other->best_value)
     for (i = 0; i < problem->number_of_objectives; ++i) {
       problem->best_value[i] = other->best_value[i];
@@ -3106,17 +3300,19 @@ void coco_problem_free(coco_problem_t *problem) {
       coco_free_memory(problem->data);
     if (problem->initial_solution != NULL)
       coco_free_memory(problem->initial_solution);
+    if (problem->last_noise_free_values != NULL)
+      coco_free_memory(problem->last_noise_free_values);
     problem->smallest_values_of_interest = NULL;
     problem->largest_values_of_interest = NULL;
     problem->best_parameter = NULL;
+    problem->data = NULL;
     problem->best_value = NULL;
     problem->nadir_value = NULL;
     problem->suite = NULL;
-    problem->data = NULL;
     problem->initial_solution = NULL;
     coco_free_memory(problem);
   }
-}
+} 
 
 /***********************************************************************************************************/
 
@@ -3412,18 +3608,44 @@ void bbob_problem_best_parameter_print(const coco_problem_t *problem) {
   }
 }
 
+/* We need a forward declaration of this for `bbob_biobj_problem_best_parameter_print` */
+static void logger_biobj_evaluate(coco_problem_t *problem, const double *x, double *y);
+
+
 void bbob_biobj_problem_best_parameter_print(const coco_problem_t *problem) {
   size_t i;
   FILE *file;
   coco_problem_t *problem1, *problem2;
+
+  /* THIS IS AN UGLY HACK!
+   *
+   * For a biobjective problem that has been wrapped with a logger, we cannot
+   * access the ->data member of the original problem. But we need access in
+   * order to access the underlying single objective functions.
+   *
+   * There's no easy way to check if a problem is wrapped by a logger, here we
+   * rely on checking if the ->evaluate_function is the logger one.
+   *
+   */
+  if (problem->evaluate_function == &logger_biobj_evaluate) {
+    coco_warning("I'm sorry, Dave. I’m afraid I can’t do that.");
+    /* In case this function was called previously, overwrite any results. */
+    file = fopen("._bbob_biobj_problem_best_parameter.txt", "w");
+    if (file != NULL) {
+      fclose(file);
+    }
+    return;
+  }
+
   assert(problem != NULL);
-  assert(problem->data != NULL);
   problem1 = ((coco_problem_stacked_data_t *) problem->data)->problem1;
-  problem2 = ((coco_problem_stacked_data_t *) problem->data)->problem2;
   assert(problem1 != NULL);
-  assert(problem2 != NULL);
   assert(problem1->best_parameter != NULL);
+
+  problem2 = ((coco_problem_stacked_data_t *) problem->data)->problem2;
+  assert(problem2 != NULL);
   assert(problem2->best_parameter != NULL);
+
   file = fopen("._bbob_biobj_problem_best_parameter.txt", "w");
   if (file != NULL) {
     for (i = 0; i < problem->number_of_variables; ++i)
@@ -3478,16 +3700,16 @@ static void coco_problem_transformed_evaluate_function(coco_problem_t *problem, 
 }
 
 /**
- * @brief Calls the coco_evaluate_constraint function on the inner problem.
+ * @brief Calls the coco_evaluate_constraint_optional_update function on the inner problem.
  */
-static void coco_problem_transformed_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
+static void coco_problem_transformed_evaluate_constraint(coco_problem_t *problem, const double *x, double *y, int update_counter) {
   coco_problem_transformed_data_t *data;
   assert(problem != NULL);
   assert(problem->data != NULL);
   data = (coco_problem_transformed_data_t *) problem->data;
   assert(data->inner_problem != NULL);
 
-  coco_evaluate_constraint(data->inner_problem, x, y);
+  coco_evaluate_constraint_optional_update(data->inner_problem, x, y, update_counter);
 }
 
 static void bbob_problem_transformed_evaluate_gradient(coco_problem_t *problem, const double *x, double *y) {
@@ -3629,9 +3851,9 @@ static void coco_problem_stacked_evaluate_function(coco_problem_t *problem, cons
 }
 
 /**
- * @brief Calls the coco_evaluate_constraint function on the underlying problems.
+ * @brief Calls the coco_evaluate_constraint_optional_update function on the underlying problems.
  */
-static void coco_problem_stacked_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
+static void coco_problem_stacked_evaluate_constraint(coco_problem_t *problem, const double *x, double *y, int update_counter) {
   coco_problem_stacked_data_t* data = (coco_problem_stacked_data_t*) problem->data;
 
   const size_t number_of_constraints_problem1 = coco_problem_get_number_of_constraints(data->problem1);
@@ -3640,9 +3862,9 @@ static void coco_problem_stacked_evaluate_constraint(coco_problem_t *problem, co
       == number_of_constraints_problem1 + number_of_constraints_problem2);
 
   if (number_of_constraints_problem1 > 0)
-    coco_evaluate_constraint(data->problem1, x, y);
+    coco_evaluate_constraint_optional_update(data->problem1, x, y, update_counter);
   if (number_of_constraints_problem2 > 0)
-    coco_evaluate_constraint(data->problem2, x, &y[number_of_constraints_problem1]);
+    coco_evaluate_constraint_optional_update(data->problem2, x, &y[number_of_constraints_problem1], update_counter);
   
 }
 
@@ -3763,8 +3985,8 @@ static coco_problem_t *coco_problem_stacked_allocate(coco_problem_t *problem1,
 /**@}*/
 
 /***********************************************************************************************************/
-#line 11 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/suite_bbob_legacy_code.c"
+#line 11 "suite_bbob_noisy_utilities.c"
+#line 1 "suite_bbob_legacy_code.c"
 /**
  * @file suite_bbob_legacy_code.c
  * @brief Legacy code from BBOB2009 required to replicate the 2009 functions.
@@ -3776,7 +3998,7 @@ static coco_problem_t *coco_problem_stacked_allocate(coco_problem_t *problem1,
 #include <math.h>
 #include <stdio.h>
 #include <assert.h>
-#line 13 "code-experiments/src/suite_bbob_legacy_code.c"
+#line 13 "suite_bbob_legacy_code.c"
 
 /** @brief Maximal dimension used in BBOB2009. */
 #define SUITE_BBOB2009_MAX_DIM 40
@@ -3989,117 +4211,304 @@ static double bbob2009_compute_fopt(const size_t function, const size_t instance
   bbob2009_gauss(&gval2, 1, rrseed + 1);
   return bbob2009_fmin(1000., bbob2009_fmax(-1000., bbob2009_round(100. * 100. * gval / gval2) / 100.));
 }
-#line 12 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_obj_oscillate.c"
+#line 12 "suite_bbob_noisy_utilities.c"
+
+/***********************************************************************************************************/
 /**
- * @file transform_obj_oscillate.c
- * @brief Implementation of oscillating the objective value.
+ * @name Methods and global variables needed to perform random sampling
+ */
+/**{@*/
+static long _RANDNSEED = 30; /** < @brief Random seed for sampling Uniform noise*/
+static long _RANDSEED = 30;  /** < @brief Random seed for sampling Gaussian noise*/
+
+/**
+ * @brief Increases the normal random seed by one unit
+ * Needed to sample different values at each time
+ */
+void increase_random_n_seed(void){
+  _RANDNSEED += 1;
+  if (_RANDNSEED > (long) 1.0e9)
+    _RANDNSEED = 1;
+}
+
+/**
+ * @brief Increases the uniform random seed by one unit
+ * Needed to sample different values at each time
+ */
+void increase_random_seed(void){
+  _RANDSEED += 1;
+  if (_RANDSEED > (long) 1.0e9)
+    _RANDSEED = 1;
+}
+
+/**
+ * @brief Resets both random seeds to the initial values
+ */
+void coco_reset_seeds(void){
+  _RANDSEED = 30;
+  _RANDNSEED = 30;
+}
+
+/**
+ * @brief Returns a sample from the gaussian distribution 
+ * using the legacy code for random number generations
+ * Returns a double
+ */
+double coco_sample_gaussian_noise(void){
+  double gaussian_noise;
+  double gaussian_noise_ptr[1] = {0.0};
+  increase_random_n_seed();
+  bbob2009_gauss(&gaussian_noise_ptr[0], 1, _RANDNSEED);
+  gaussian_noise = gaussian_noise_ptr[0];
+  return gaussian_noise;
+}
+
+
+/**
+ * @brief Returns a sample from the uniform distribution 
+ * using the legacy code for random number generations
+ * Returns a double
+ */
+double coco_sample_uniform_noise(void){
+  double uniform_noise_term;
+  double noise_vector[1] = {0.0};
+  increase_random_seed();
+  bbob2009_unif(&noise_vector[0], 1, _RANDSEED);
+  uniform_noise_term = noise_vector[0];
+  return uniform_noise_term;
+}
+/**@}*/
+
+/***********************************************************************************************************/
+/**
+ * @name Methods regarding boundary handling
+ */
+
+/**
+ * @brief Applies a penalty to solution outside the feasible hypercube 
+ */
+/**@{*/
+double coco_boundary_handling(coco_problem_t * problem, const double * x){ 
+  double penalty, lower_bound, upper_bound;
+  size_t dimension;
+  penalty = 0.0;
+  for(dimension = 0; dimension < problem->number_of_variables; dimension ++ ){
+    lower_bound = problem->smallest_values_of_interest[dimension];
+    upper_bound = problem->largest_values_of_interest[dimension];
+    if(x[dimension] > upper_bound){
+      penalty += x[dimension] - upper_bound;
+    }
+    else if(x[dimension] < lower_bound){
+      penalty += fabs(x[dimension] - lower_bound);
+    }
+  }
+  return 100.0 * penalty;
+}
+/**@}*/
+
+/***********************************************************************************************************/
+#line 7 "transform_obj_gaussian_noise.c"
+
+/**
+ @brief Data type for transform_obj_gaussian_noise
+ */
+typedef struct{
+    double beta;    
+} transform_obj_gaussian_noise_data_t;
+
+
+/**
+ * @brief Evaluates the transformed objective function by applying gaussian multiplicative noise.
+ */
+static void transform_obj_gaussian_noise_evaluate_function(
+        coco_problem_t *problem,
+        const double *x, 
+        double *y 
+    ){
+    coco_problem_t *inner_problem = coco_problem_transformed_get_inner_problem(problem);    
+    double fopt = *(inner_problem -> best_value);
+    transform_obj_gaussian_noise_data_t *data;
+    data = (transform_obj_gaussian_noise_data_t *) coco_problem_transformed_get_data(problem);
+    double gaussian_noise = coco_sample_gaussian_noise();
+    gaussian_noise = exp(data -> beta * gaussian_noise);
+    double tol = 1e-8;
+    inner_problem -> evaluate_function(inner_problem, x, y);
+    for(size_t i = 0; i < problem -> number_of_objectives; i++){
+        problem -> last_noise_free_values[i] = y[i];
+    }
+    *(y) = *(y) - fopt;
+    *(y) = *(y) * gaussian_noise  + 1.01 * tol;
+    *(y) = *(y) + fopt + coco_boundary_handling(problem, x);
+}
+
+
+/**
+ * @brief Allocates a noisy problem with gaussian noise.
+ */
+static coco_problem_t *transform_obj_gaussian_noise(
+        coco_problem_t *inner_problem,
+        const double beta
+    ){
+    coco_problem_t *problem;
+    transform_obj_gaussian_noise_data_t *data;
+    data = (transform_obj_gaussian_noise_data_t *) coco_allocate_memory(sizeof(*data));
+    data -> beta = beta;
+    problem = coco_problem_transformed_allocate(inner_problem, data, 
+        NULL, "gaussian_noise_model");
+    problem->evaluate_function = transform_obj_gaussian_noise_evaluate_function;
+    problem->is_noisy = 1;
+    return problem;
+
+}
+#line 7 "suite_bbob_noisy.c"
+#line 1 "transform_obj_uniform_noise.c"
+/**
+ * @file transform_obj_uniform_noise.c
+ * @brief Implementation of the Uniform noise model
+ */
+#line 6 "transform_obj_uniform_noise.c"
+#line 7 "transform_obj_uniform_noise.c"
+
+
+/**
+ @brief Data type for transform_obj_uniform_noise
+ */
+typedef struct{
+    double alpha;
+    double beta;    
+} transform_obj_uniform_noise_data_t;
+
+
+/**
+ * @brief Evaluates the transformed objective function by applying uniform multiplicative noise.
+ */
+static void transform_obj_uniform_noise_evaluate_function(
+        coco_problem_t *problem,
+        const double *x, 
+        double *y 
+    ){    
+    double uniform_noise_term1, uniform_noise_term2;
+    coco_problem_t *inner_problem = coco_problem_transformed_get_inner_problem(problem);    
+    double fopt = *(inner_problem -> best_value);
+    transform_obj_uniform_noise_data_t *data;
+    data = (transform_obj_uniform_noise_data_t *) coco_problem_transformed_get_data(problem);
+    uniform_noise_term1 = coco_sample_uniform_noise();
+    uniform_noise_term2 = coco_sample_uniform_noise();
+    double uniform_noise_factor = pow(uniform_noise_term1, data -> beta);
+    inner_problem -> evaluate_function(inner_problem, x, y);
+    for(size_t i = 0; i < problem -> number_of_objectives; i++){
+        problem -> last_noise_free_values[i] = y[i];
+    }
+    *(y) = *(y) - fopt;
+    double scaling_factor = 1e9/(*(y) + 1e-99);
+    scaling_factor = pow(scaling_factor, data -> alpha * uniform_noise_term2);
+    scaling_factor = scaling_factor > 1 ? scaling_factor : 1;
+    double uniform_noise = uniform_noise_factor * scaling_factor;
+    double tol = 1e-8;
+    *(y) = *(y) * uniform_noise + 1.01 * tol; 
+    *(y) = *(y) + fopt + coco_boundary_handling(problem, x);
+}
+
+/**
+ * @brief Allocates a noisy problem with uniform noise.
+ */
+static coco_problem_t *transform_obj_uniform_noise(
+        coco_problem_t *inner_problem,
+        const double alpha,
+        const double beta
+    ){
+    coco_problem_t *problem;
+    transform_obj_uniform_noise_data_t *data;
+    data = (transform_obj_uniform_noise_data_t *) coco_allocate_memory(sizeof(*data));
+    data -> alpha = alpha;
+    data -> beta = beta;
+    problem = coco_problem_transformed_allocate(inner_problem, data, 
+        NULL, "uniform_noise_model");
+    problem->evaluate_function = transform_obj_uniform_noise_evaluate_function;
+    problem->is_noisy = 1;
+    return problem;
+}
+#line 8 "suite_bbob_noisy.c"
+#line 1 "transform_obj_cauchy_noise.c"
+/**
+ * @file transform_obj_cauchy_noise.c
+ * @brief Implementation of the Cauchy noise model
+ */
+#line 6 "transform_obj_cauchy_noise.c"
+#line 7 "transform_obj_cauchy_noise.c"
+
+
+/**
+ @brief Data type for transform_obj_cauchy_noise
+ */
+typedef struct{
+    double alpha;
+    double p;    
+} transform_obj_cauchy_noise_data_t;
+
+
+/**
+ * @brief Evaluates the transformed objective function by applying cauchy additive noise.
+ */
+static void transform_obj_cauchy_noise_evaluate_function(
+        coco_problem_t *problem,
+        const double *x, 
+        double *y 
+    ){
+    coco_problem_t *inner_problem = coco_problem_transformed_get_inner_problem(problem);    
+    transform_obj_cauchy_noise_data_t *data;
+    data = (transform_obj_cauchy_noise_data_t *) coco_problem_transformed_get_data(problem);
+    double uniform_indicator, numerator_normal_variate, denominator_normal_variate;
+    uniform_indicator = coco_sample_uniform_noise();
+    numerator_normal_variate = coco_sample_gaussian_noise();
+    denominator_normal_variate = coco_sample_gaussian_noise();
+    denominator_normal_variate = fabs(denominator_normal_variate  + 1e-199);
+    double cauchy_noise = numerator_normal_variate / (denominator_normal_variate);
+    cauchy_noise = uniform_indicator < data -> p ?  1e3 + cauchy_noise : 1e3;
+    cauchy_noise = data -> alpha * cauchy_noise;
+    cauchy_noise = cauchy_noise > 0 ? cauchy_noise : 0.;
+    double tol = 1e-8;
+    inner_problem -> evaluate_function(inner_problem, x, y);
+    for(size_t i = 0; i < problem -> number_of_objectives; i++){
+        problem -> last_noise_free_values[i] = y[i];
+    }
+    *(y) = *(y) + cauchy_noise + 1.01 * tol + coco_boundary_handling(problem, x);
+}
+
+/**
+ * @brief Allocates a noisy problem with cauchy noise.
+ */
+static coco_problem_t *transform_obj_cauchy_noise(
+        coco_problem_t *inner_problem,
+        const double alpha,
+        const double p
+    ){
+    coco_problem_t *problem;
+    transform_obj_cauchy_noise_data_t *data;
+    data = (transform_obj_cauchy_noise_data_t *) coco_allocate_memory(sizeof(*data));
+    data -> alpha = alpha;
+    data -> p = p;
+    problem = coco_problem_transformed_allocate(inner_problem, data, 
+        NULL, "cauchy_noise_model");
+    problem->evaluate_function = transform_obj_cauchy_noise_evaluate_function;
+    problem->is_noisy = 1;
+    return problem;
+}
+#line 9 "suite_bbob_noisy.c"
+
+#line 1 "f_different_powers.c"
+/**
+ * @file f_different_powers.c
+ * @brief Implementation of the different powers function and problem.
  */
 
 #include <assert.h>
 #include <math.h>
 
-#line 10 "code-experiments/src/transform_obj_oscillate.c"
-#line 11 "code-experiments/src/transform_obj_oscillate.c"
-
-/**
- * @brief Evaluates the transformation.
- */
-static void transform_obj_oscillate_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  static const double factor = 0.1;
-  size_t i;
-
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-  coco_evaluate_function(coco_problem_transformed_get_inner_problem(problem), x, y);
-
-  for (i = 0; i < problem->number_of_objectives; i++) {
-      if (y[i] != 0) {
-          double log_y;
-          log_y = log(fabs(y[i])) / factor;
-          if (y[i] > 0) {
-              y[i] = pow(exp(log_y + 0.49 * (sin(log_y) + sin(0.79 * log_y))), factor);
-          } else {
-              y[i] = -pow(exp(log_y + 0.49 * (sin(0.55 * log_y) + sin(0.31 * log_y))), factor);
-          }
-      }
-  }
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_obj_oscillate(coco_problem_t *inner_problem) {
-  coco_problem_t *problem;
-  problem = coco_problem_transformed_allocate(inner_problem, NULL, NULL, "transform_obj_oscillate");
-  problem->evaluate_function = transform_obj_oscillate_evaluate;
-  /* Compute best value */
-  /* Maybe not the most efficient solution */
-  transform_obj_oscillate_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-#line 13 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_obj_power.c"
-/**
- * @file transform_obj_power.c
- * @brief Implementation of raising the objective value to the power of a given exponent.
- */
-
-#include <assert.h>
-#include <math.h>
-
-#line 10 "code-experiments/src/transform_obj_power.c"
-#line 11 "code-experiments/src/transform_obj_power.c"
-
-/**
- * @brief Data type for transform_obj_power.
- */
-typedef struct {
-  double exponent;
-} transform_obj_power_data_t;
-
-/**
- * @brief Evaluates the transformation.
- */
-static void transform_obj_power_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  transform_obj_power_data_t *data;
-  size_t i;
-
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  data = (transform_obj_power_data_t *) coco_problem_transformed_get_data(problem);
-  coco_evaluate_function(coco_problem_transformed_get_inner_problem(problem), x, y);
-
-  for (i = 0; i < problem->number_of_objectives; i++) {
-      y[i] = pow(y[i], data->exponent);
-  }
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_obj_power(coco_problem_t *inner_problem, const double exponent) {
-  transform_obj_power_data_t *data;
-  coco_problem_t *problem;
-
-  data = (transform_obj_power_data_t *) coco_allocate_memory(sizeof(*data));
-  data->exponent = exponent;
-
-  problem = coco_problem_transformed_allocate(inner_problem, data, NULL, "transform_obj_power");
-  problem->evaluate_function = transform_obj_power_evaluate;
-  /* Compute best value */
-  transform_obj_power_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-#line 14 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_obj_shift.c"
+#line 10 "f_different_powers.c"
+#line 11 "f_different_powers.c"
+#line 12 "f_different_powers.c"
+#line 1 "transform_obj_shift.c"
 /**
  * @file transform_obj_shift.c
  * @brief Implementation of shifting the objective value by the given offset.
@@ -4107,8 +4516,8 @@ static coco_problem_t *transform_obj_power(coco_problem_t *inner_problem, const 
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_obj_shift.c"
-#line 10 "code-experiments/src/transform_obj_shift.c"
+#line 9 "transform_obj_shift.c"
+#line 10 "transform_obj_shift.c"
 
 /**
  * @brief Data type for transform_obj_shift.
@@ -4183,8 +4592,8 @@ static coco_problem_t *transform_obj_shift(coco_problem_t *inner_problem, const 
     
   return problem;
 }
-#line 15 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_vars_affine.c"
+#line 13 "f_different_powers.c"
+#line 1 "transform_vars_affine.c"
 /**
  * @file transform_vars_affine.c
  * @brief Implementation of performing an affine transformation on decision values.
@@ -4200,8 +4609,8 @@ static coco_problem_t *transform_obj_shift(coco_problem_t *inner_problem, const 
 
 #include <assert.h>
 
-#line 17 "code-experiments/src/transform_vars_affine.c"
-#line 18 "code-experiments/src/transform_vars_affine.c"
+#line 17 "transform_vars_affine.c"
+#line 18 "transform_vars_affine.c"
 
 /**
  * @brief Data type for transform_vars_affine.
@@ -4252,7 +4661,7 @@ static void transform_vars_affine_evaluate_function(coco_problem_t *problem, con
 /**
  * @brief Evaluates the transformed constraint.
  */
-static void transform_vars_affine_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
+static void transform_vars_affine_evaluate_constraint(coco_problem_t *problem, const double *x, double *y, int update_counter) {
   size_t i, j;  
   transform_vars_affine_data_t *data;
   coco_problem_t *inner_problem;
@@ -4273,7 +4682,7 @@ static void transform_vars_affine_evaluate_constraint(coco_problem_t *problem, c
       data->x[i] += x[j] * current_row[j];
     }
   }
-  coco_evaluate_constraint(inner_problem, data->x, y);
+  inner_problem->evaluate_constraint(inner_problem, data->x, y, update_counter);
 }
 
 /**
@@ -4396,8 +4805,8 @@ static coco_problem_t *transform_vars_affine(coco_problem_t *inner_problem,
 
   return problem;
 }
-#line 16 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_vars_shift.c"
+#line 14 "f_different_powers.c"
+#line 1 "transform_vars_shift.c"
 /**
  * @file transform_vars_shift.c
  * @brief Implementation of shifting all decision values by an offset.
@@ -4405,8 +4814,8 @@ static coco_problem_t *transform_vars_affine(coco_problem_t *inner_problem,
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_vars_shift.c"
-#line 10 "code-experiments/src/transform_vars_shift.c"
+#line 9 "transform_vars_shift.c"
+#line 10 "transform_vars_shift.c"
 
 /**
  * @brief Data type for transform_vars_shift.
@@ -4454,7 +4863,7 @@ static void transform_vars_shift_evaluate_function(coco_problem_t *problem, cons
 /**
  * @brief Evaluates the transformed constraint function.
  */
-static void transform_vars_shift_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
+static void transform_vars_shift_evaluate_constraint(coco_problem_t *problem, const double *x, double *y, int update_counter) {
   size_t i;
   transform_vars_shift_data_t *data;
   coco_problem_t *inner_problem;
@@ -4470,7 +4879,7 @@ static void transform_vars_shift_evaluate_constraint(coco_problem_t *problem, co
   for (i = 0; i < problem->number_of_variables; ++i) {
     data->shifted_x[i] = x[i] - data->offset[i];
   }
-  coco_evaluate_constraint(inner_problem, data->shifted_x, y);
+  inner_problem->evaluate_constraint(inner_problem, data->shifted_x, y, update_counter);
 }
 
 /**
@@ -4544,8 +4953,8 @@ static coco_problem_t *transform_vars_shift(coco_problem_t *inner_problem,
       
   return problem;
 }
-#line 17 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_vars_permutation.c"
+#line 15 "f_different_powers.c"
+#line 1 "transform_vars_permutation.c"
 /**
  * @file transform_vars_permutation.c
  * @brief Implementation of permuting the decision values.
@@ -4553,9 +4962,9 @@ static coco_problem_t *transform_vars_shift(coco_problem_t *inner_problem,
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_vars_permutation.c"
-#line 10 "code-experiments/src/transform_vars_permutation.c"
-#line 1 "code-experiments/src/transform_vars_permutation_helpers.c"
+#line 9 "transform_vars_permutation.c"
+#line 10 "transform_vars_permutation.c"
+#line 1 "transform_vars_permutation_helpers.c"
 /**
  * @file transform_vars_permutation_helpers.c
  * @brief implements functions needed by transform_vars_permutation.c
@@ -4563,10 +4972,10 @@ static coco_problem_t *transform_vars_shift(coco_problem_t *inner_problem,
 
 #include <stdio.h>
 #include <assert.h>
-#line 9 "code-experiments/src/transform_vars_permutation_helpers.c"
+#line 9 "transform_vars_permutation_helpers.c"
 
-#line 11 "code-experiments/src/transform_vars_permutation_helpers.c"
-#line 12 "code-experiments/src/transform_vars_permutation_helpers.c"
+#line 11 "transform_vars_permutation_helpers.c"
+#line 12 "transform_vars_permutation_helpers.c"
 
 #include <time.h> /*tmp*/
 
@@ -4747,7 +5156,7 @@ size_t coco_get_nb_swaps(size_t dimension, const char *suite_name){
     return (size_t) NULL;
   }
 }
-#line 11 "code-experiments/src/transform_vars_permutation.c"
+#line 11 "transform_vars_permutation.c"
 
 
 /**
@@ -4830,8 +5239,8 @@ static coco_problem_t *transform_vars_inverse_permutation(coco_problem_t *inner_
     problem->evaluate_function = transform_vars_inverse_permutation_evaluate;
     return problem;
 }
-#line 18 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_vars_blockrotation.c"
+#line 16 "f_different_powers.c"
+#line 1 "transform_vars_blockrotation.c"
 /**
  * @file transform_vars_blockrotation.c
  * @brief Implementation of performing a block-rotation transformation on
@@ -4844,9 +5253,9 @@ static coco_problem_t *transform_vars_inverse_permutation(coco_problem_t *inner_
 
 #include <assert.h>
 
-#line 14 "code-experiments/src/transform_vars_blockrotation.c"
-#line 15 "code-experiments/src/transform_vars_blockrotation.c"
-#line 1 "code-experiments/src/transform_vars_blockrotation_helpers.c"
+#line 14 "transform_vars_blockrotation.c"
+#line 15 "transform_vars_blockrotation.c"
+#line 1 "transform_vars_blockrotation_helpers.c"
 /**
  * @file transform_vars_blockrotation_helpers.c
  * @brief implements functions needed by transform_vars_blockrotation.c
@@ -4854,10 +5263,10 @@ static coco_problem_t *transform_vars_inverse_permutation(coco_problem_t *inner_
 
 #include <stdio.h>
 #include <assert.h>
-#line 9 "code-experiments/src/transform_vars_blockrotation_helpers.c"
+#line 9 "transform_vars_blockrotation_helpers.c"
 
-#line 11 "code-experiments/src/transform_vars_blockrotation_helpers.c"
-#line 12 "code-experiments/src/transform_vars_blockrotation_helpers.c"
+#line 11 "transform_vars_blockrotation_helpers.c"
+#line 12 "transform_vars_blockrotation_helpers.c"
 
 #include <time.h> /*tmp*/
 
@@ -5012,8 +5421,8 @@ static size_t *coco_get_block_sizes(size_t *nb_blocks, size_t dimension, const c
     return NULL;
   }
 }
-#line 16 "code-experiments/src/transform_vars_blockrotation.c"
-#line 17 "code-experiments/src/transform_vars_blockrotation.c"
+#line 16 "transform_vars_blockrotation.c"
+#line 17 "transform_vars_blockrotation.c"
 
 /**
  * @brief Data type for transform_vars_blockrotation.
@@ -5180,114 +5589,8 @@ static coco_problem_t *transform_vars_blockrotation(
   }
   return problem;
 }
-#line 19 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_vars_conditioning.c"
-/**
- * @file transform_vars_conditioning.c
- * @brief Implementation of conditioning decision values.
- */
-
-#include <math.h>
-#include <assert.h>
-
-#line 10 "code-experiments/src/transform_vars_conditioning.c"
-#line 11 "code-experiments/src/transform_vars_conditioning.c"
-
-/**
- * @brief Data type for transform_vars_conditioning.
- */
-typedef struct {
-  double *x;
-  double alpha;
-} transform_vars_conditioning_data_t;
-
-/**
- * @brief Evaluates the transformation.
- */
-static void transform_vars_conditioning_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  size_t i;
-  transform_vars_conditioning_data_t *data;
-  coco_problem_t *inner_problem;
-
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  data = (transform_vars_conditioning_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  for (i = 0; i < problem->number_of_variables; ++i) {
-    /* OME: We could precalculate the scaling coefficients if we
-     * really wanted to.
-     */
-    data->x[i] = pow(data->alpha, 0.5 * (double) (long) i / ((double) (long) problem->number_of_variables - 1.0))
-        * x[i];
-  }
-  coco_evaluate_function(inner_problem, data->x, y);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Evaluates the gradient of the transformed function.
- */
-static void transform_vars_conditioning_evaluate_gradient(coco_problem_t *problem, const double *x, double *y) {
-  size_t i;
-  transform_vars_conditioning_data_t *data;
-  coco_problem_t *inner_problem;
-  double *gradient;
-
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  data = (transform_vars_conditioning_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  gradient = coco_allocate_vector(inner_problem->number_of_variables);
-  
-  for (i = 0; i < problem->number_of_variables; ++i) {
-    gradient[i] = pow(data->alpha, 0.5 * (double) (long) i / ((double) (long) problem->number_of_variables - 1.0));
-    data->x[i] = gradient[i] * x[i];
-  }
-  bbob_evaluate_gradient(inner_problem, data->x, y);
-  
-  for (i = 0; i < inner_problem->number_of_variables; ++i)
-    gradient[i] *= y[i];
-  
-  for (i = 0; i < inner_problem->number_of_variables; ++i)
-    y[i] = gradient[i];
-    
-  coco_free_memory(gradient);
-}
-
-static void transform_vars_conditioning_free(void *thing) {
-  transform_vars_conditioning_data_t *data = (transform_vars_conditioning_data_t *) thing;
-  coco_free_memory(data->x);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_vars_conditioning(coco_problem_t *inner_problem, const double alpha) {
-  transform_vars_conditioning_data_t *data;
-  coco_problem_t *problem;
-
-  data = (transform_vars_conditioning_data_t *) coco_allocate_memory(sizeof(*data));
-  data->x = coco_allocate_vector(inner_problem->number_of_variables);
-  data->alpha = alpha;
-  problem = coco_problem_transformed_allocate(inner_problem, data, transform_vars_conditioning_free, "transform_vars_conditioning");
-  problem->evaluate_function = transform_vars_conditioning_evaluate;
-  problem->evaluate_gradient = transform_vars_conditioning_evaluate_gradient;
-
-  if (coco_problem_best_parameter_not_zero(inner_problem)) {
-    coco_warning("transform_vars_conditioning(): 'best_parameter' not updated, set to NAN");
-    coco_vector_set_to_nan(inner_problem->best_parameter, inner_problem->number_of_variables);
-  }  return problem;
-}
-#line 20 "code-experiments/src/f_attractive_sector.c"
-#line 1 "code-experiments/src/transform_obj_norm_by_dim.c"
+#line 17 "f_different_powers.c"
+#line 1 "transform_obj_norm_by_dim.c"
 /**
  * @file transform_obj_norm_by_dim.c
  * @brief Implementation of normalizing the raw fitness functions by the dimensions
@@ -5296,8 +5599,8 @@ static coco_problem_t *transform_vars_conditioning(coco_problem_t *inner_problem
 
 #include <assert.h>
 
-#line 10 "code-experiments/src/transform_obj_norm_by_dim.c"
-#line 11 "code-experiments/src/transform_obj_norm_by_dim.c"
+#line 10 "transform_obj_norm_by_dim.c"
+#line 11 "transform_obj_norm_by_dim.c"
 
 /**
  * @brief Evaluates the transformation.
@@ -5321,1319 +5624,7 @@ static coco_problem_t *transform_obj_norm_by_dim(coco_problem_t *inner_problem) 
   problem->evaluate_function = transform_obj_norm_by_dim_evaluate;
   return problem;
 }
-#line 21 "code-experiments/src/f_attractive_sector.c"
-
-/**
- * @brief Data type for the attractive sector problem.
- */
-typedef struct {
-  double *xopt;
-} f_attractive_sector_data_t;
-
-/**
- * @brief Implements the attractive sector function without connections to any COCO structures.
- */
-static double f_attractive_sector_raw(const double *x,
-                                      const size_t number_of_variables,
-                                      f_attractive_sector_data_t *data) {
-  size_t i;
-  double result;
-
-  if (coco_vector_contains_nan(x, number_of_variables))
-  	return NAN;
-
-  result = 0.0;
-  for (i = 0; i < number_of_variables; ++i) {
-    if (data->xopt[i] * x[i] > 0.0) {
-      result += 100.0 * 100.0 * x[i] * x[i];
-    } else {
-      result += x[i] * x[i];
-    }
-  }
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_attractive_sector_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_attractive_sector_raw(x, problem->number_of_variables, (f_attractive_sector_data_t *) problem->data);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Frees the attractive sector data object.
- */
-static void f_attractive_sector_free(coco_problem_t *problem) {
-  f_attractive_sector_data_t *data;
-  data = (f_attractive_sector_data_t *) problem->data;
-  coco_free_memory(data->xopt);
-  problem->problem_free_function = NULL;
-  coco_problem_free(problem);
-}
-
-/**
- * @brief Allocates the basic attractive sector problem.
- */
-static coco_problem_t *f_attractive_sector_allocate(const size_t number_of_variables, const double *xopt) {
-
-  f_attractive_sector_data_t *data;
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("attractive sector function",
-      f_attractive_sector_evaluate, f_attractive_sector_free, number_of_variables, -5.0, 5.0, 0.0);
-  coco_problem_set_id(problem, "%s_d%02lu", "attractive_sector", number_of_variables);
-
-  data = (f_attractive_sector_data_t *) coco_allocate_memory(sizeof(*data));
-  data->xopt = coco_duplicate_vector(xopt, number_of_variables);
-  problem->data = data;
-
-  /* Compute best solution */
-  f_attractive_sector_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB attractive sector problem.
- */
-static coco_problem_t *f_attractive_sector_bbob_problem_allocate(const size_t function,
-                                                                 const size_t dimension,
-                                                                 const size_t instance,
-                                                                 const long rseed,
-                                                                 const char *problem_id_template,
-                                                                 const char *problem_name_template) {
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-  size_t i, j, k;
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double *current_row, **rot1, **rot2;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-
-  /* Compute affine transformation M from two rotation matrices */
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  rot2 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
-  bbob2009_compute_rotation(rot2, rseed, dimension);
-  for (i = 0; i < dimension; ++i) {
-    b[i] = 0.0;
-    current_row = M + i * dimension;
-    for (j = 0; j < dimension; ++j) {
-      current_row[j] = 0.0;
-      for (k = 0; k < dimension; ++k) {
-        double exponent = 1.0 * (int) k / ((double) (long) dimension - 1.0);
-        current_row[j] += rot1[i][k] * pow(sqrt(10.0), exponent) * rot2[k][j];
-      }
-    }
-  }
-  bbob2009_free_matrix(rot1, dimension);
-  bbob2009_free_matrix(rot2, dimension);
-
-  problem = f_attractive_sector_allocate(dimension, xopt);
-  problem = transform_obj_oscillate(problem);
-  problem = transform_obj_power(problem, 0.9);
-  problem = transform_obj_shift(problem, fopt);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  coco_free_memory(xopt);
-  return problem;
-}
-
-
-static coco_problem_t *f_attractive_sector_permblockdiag_bbob_problem_allocate(const size_t function,
-                                                                       const size_t dimension,
-                                                                       const size_t instance,
-                                                                       const long rseed,
-                                                                       const char *problem_id_template,
-                                                                       const char *problem_name_template) {
-  
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-  double **B1, **B2;
-  const double *const *B1_copy;
-  const double *const *B2_copy;
-  const double condition = 10.0;
-  size_t *P11, *P12, *P21, *P22;
-  size_t *block_sizes1, *block_sizes2;/* each of R and Q might have its own parameter values */
-  size_t nb_blocks1, nb_blocks2;
-  size_t swap_range1, swap_range2;
-  size_t nb_swaps1, nb_swaps2;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-
-  block_sizes1 = coco_get_block_sizes(&nb_blocks1, dimension, "bbob-largescale");
-  block_sizes2 = coco_get_block_sizes(&nb_blocks2, dimension, "bbob-largescale");
-  swap_range1 = coco_get_swap_range(dimension, "bbob-largescale");
-  swap_range2 = coco_get_swap_range(dimension, "bbob-largescale");
-  nb_swaps1 = coco_get_nb_swaps(dimension, "bbob-largescale");
-  nb_swaps2 = coco_get_nb_swaps(dimension, "bbob-largescale");
-
-  B1 = coco_allocate_blockmatrix(dimension, block_sizes1, nb_blocks1);
-  B2 = coco_allocate_blockmatrix(dimension, block_sizes2, nb_blocks2);
-  B1_copy = (const double *const *)B1;  /* Wassim: silences the warning, not sure it prevents the modification of B at all levels*/
-  B2_copy = (const double *const *)B2;
-  coco_compute_blockrotation(B1, rseed + 1000000, dimension, block_sizes1, nb_blocks1);
-  coco_compute_blockrotation(B2, rseed, dimension, block_sizes2, nb_blocks2);
-
-  P11 = coco_allocate_vector_size_t(dimension);
-  P12 = coco_allocate_vector_size_t(dimension);
-  P21 = coco_allocate_vector_size_t(dimension);
-  P22 = coco_allocate_vector_size_t(dimension);
-  coco_compute_truncated_uniform_swap_permutation(P11, rseed + 2000000, dimension, nb_swaps1, swap_range1);
-  coco_compute_truncated_uniform_swap_permutation(P12, rseed + 3000000, dimension, nb_swaps1, swap_range1);
-  coco_compute_truncated_uniform_swap_permutation(P21, rseed + 4000000, dimension, nb_swaps2, swap_range2);
-  coco_compute_truncated_uniform_swap_permutation(P22, rseed + 5000000, dimension, nb_swaps2, swap_range2);
-
-  problem = f_attractive_sector_allocate(dimension, xopt);
-  problem = transform_obj_norm_by_dim(problem);
-  problem = transform_obj_oscillate(problem);
-  problem = transform_obj_power(problem, 0.9);
-  problem = transform_obj_shift(problem, fopt);
-
-  problem = transform_vars_permutation(problem, P22, dimension);
-  problem = transform_vars_blockrotation(problem, B1_copy, dimension, block_sizes1, nb_blocks1);
-  problem = transform_vars_permutation(problem, P21, dimension);
-  problem = transform_vars_conditioning(problem, condition);
-  problem = transform_vars_permutation(problem, P12, dimension);
-  problem = transform_vars_blockrotation(problem, B2_copy, dimension, block_sizes2, nb_blocks2);
-  problem = transform_vars_permutation(problem, P11, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-  
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-  
-  coco_free_block_matrix(B1, dimension);
-  coco_free_block_matrix(B2, dimension);
-  coco_free_memory(P11);
-  coco_free_memory(P12);
-  coco_free_memory(P21);
-  coco_free_memory(P22);
-  coco_free_memory(block_sizes1);
-  coco_free_memory(block_sizes2);
-  coco_free_memory(xopt);
-  return problem;
-}
-#line 10 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_bent_cigar.c"
-/**
- * @file f_bent_cigar.c
- * @brief Implementation of the bent cigar function and problem.
- */
-
-#include <stdio.h>
-#include <assert.h>
-
-#line 10 "code-experiments/src/f_bent_cigar.c"
-#line 11 "code-experiments/src/f_bent_cigar.c"
-#line 12 "code-experiments/src/f_bent_cigar.c"
-#line 13 "code-experiments/src/f_bent_cigar.c"
-#line 14 "code-experiments/src/f_bent_cigar.c"
-#line 1 "code-experiments/src/transform_vars_asymmetric.c"
-/**
- * @file transform_vars_asymmetric.c
- * @brief Implementation of performing an asymmetric transformation on decision values.
- * @author ??
- * @author Paul Dufosse
- * @note Edited to fulfill needs from the constrained test bed.
- */
-
-#include <math.h>
-#include <assert.h>
-
-#line 13 "code-experiments/src/transform_vars_asymmetric.c"
-#line 14 "code-experiments/src/transform_vars_asymmetric.c"
-#line 1 "code-experiments/src/brentq.c"
-/*
-    This is a modification of the original file:
-    Written by Charles Harris charles.harris@sdl.usu.edu
-
-    Edited by Paul Dufosse paul.dufosse@inria.fr
-    - make it standalone
-      - removing SciPy-dependent stuff
-      - merging with zeros.h declaration file
-    - wrapping in brentinv(f, y, ...)
-      - automatic range interval computation [xa, xb]
-      - assume f has fixed point in 0
-
-    Copyright (c) 2001-2002 Enthought, Inc. 2003-2022, SciPy Developers.
-    All rights reserved.
-
-    Redistribution and use in source and binary forms, with or without
-    modification, are permitted provided that the following conditions
-    are met:
-
-    1. Redistributions of source code must retain the above copyright
-       notice, this list of conditions and the following disclaimer.
-
-    2. Redistributions in binary form must reproduce the above
-       copyright notice, this list of conditions and the following
-       disclaimer in the documentation and/or other materials provided
-       with the distribution.
-
-    3. Neither the name of the copyright holder nor the names of its
-       contributors may be used to endorse or promote products derived
-       from this software without specific prior written permission.
-
-    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
-    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
-    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
-    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
-    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
-    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
-    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
-    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
-    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
-    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
- */
-
-#include <math.h>
-
-typedef double (*callback_type)(double, void*);
-
-static double brentq(callback_type f, double y, double xa, double xb, double xtol,
-                     double rtol, int iter, void *func_data);
-
-static double brentinv(callback_type f, double y, void *func_data);
-
-#define MIN(a, b) ((a) < (b) ? (a) : (b))
-
-/*
-  Note: signbit is in the C99 math library and we compile with C89 standard.
-*/
-#ifndef signbit
-#define signbit(x)((x) < 0 ? 1 : 0)
-#endif
-
-/*
-  At the top of the loop the situation is the following:
-
-    1. the root is bracketed between xa and xb
-    2. xa is the most recent estimate
-    3. xp is the previous estimate
-    4. |fp| < |fb|
-
-  The order of xa and xp doesn't matter, but assume xp < xb. Then xa lies to
-  the right of xp and the assumption is that xa is increasing towards the root.
-  In this situation we will attempt quadratic extrapolation as long as the
-  condition
-
-  *  |fa| < |fp| < |fb|
-
-  is satisfied. That is, the function value is decreasing as we go along.
-  Note the 4 above implies that the right inequality already holds.
-
-  The first check is that xa is still to the left of the root. If not, xb is
-  replaced by xp and the interval reverses, with xb < xa. In this situation
-  we will try linear interpolation. That this has happened is signaled by the
-  equality xb == xp;
-
-  The second check is that |fa| < |fb|. If this is not the case, we swap
-  xa and xb and resort to bisection.
-
-*/
-
-double brentq(callback_type f, double y, double xa, double xb, double xtol, double rtol,
-       int iter, void *func_data)  {
-
-    double xpre = xa, xcur = xb;
-    double xblk = 0., fpre, fcur, fblk = 0., spre = 0., scur = 0., sbis;
-    /* the tolerance is 2*delta */
-    double delta;
-    double stry, dpre, dblk;
-    int i;
-
-    fpre = (*f)(xpre, func_data) - y;
-    fcur = (*f)(xcur, func_data) - y;
-    if (fpre*fcur > 0) {
-        /* Sign error */
-        return NAN;
-    }
-    if (fpre == 0) {
-        /* Converged */
-        return xpre;
-    }
-    if (fcur == 0) {
-        /* Converged*/
-        return xcur;
-    }
-
-    for (i = 0; i < iter; i++) {
-        if (fpre != 0 && fcur != 0 &&
-	    (signbit(fpre) != signbit(fcur))) {
-            xblk = xpre;
-            fblk = fpre;
-            spre = scur = xcur - xpre;
-        }
-        if (fabs(fblk) < fabs(fcur)) {
-            xpre = xcur;
-            xcur = xblk;
-            xblk = xpre;
-
-            fpre = fcur;
-            fcur = fblk;
-            fblk = fpre;
-        }
-
-        delta = (xtol + rtol*fabs(xcur))/2;
-        sbis = (xblk - xcur)/2;
-        if (fcur == 0 || fabs(sbis) < delta) {
-            /* Converged*/
-            return xcur;
-        }
-
-        if (fabs(spre) > delta && fabs(fcur) < fabs(fpre)) {
-            if (xpre == xblk) {
-                /* interpolate */
-                stry = -fcur*(xcur - xpre)/(fcur - fpre);
-            }
-            else {
-                /* extrapolate */
-                dpre = (fpre - fcur)/(xpre - xcur);
-                dblk = (fblk - fcur)/(xblk - xcur);
-                stry = -fcur*(fblk*dblk - fpre*dpre)
-                    /(dblk*dpre*(fblk - fpre));
-            }
-            if (2*fabs(stry) < MIN(fabs(spre), 3*fabs(sbis) - delta)) {
-                /* good short step */
-                spre = scur;
-                scur = stry;
-            } else {
-                /* bisect */
-                spre = sbis;
-                scur = sbis;
-            }
-        }
-        else {
-            /* bisect */
-            spre = sbis;
-            scur = sbis;
-        }
-
-        xpre = xcur; fpre = fcur;
-        if (fabs(scur) > delta) {
-            xcur += scur;
-        }
-        else {
-            xcur += (sbis > 0 ? delta : -delta);
-        }
-
-        fcur = (*f)(xcur, func_data) - y;
-    }
-    /* Iterations exceeded*/
-    return xcur;
-}
-
-/*
-  Inverse of one-dimensional function x such that y = T(x).
-
-  The transformation T is assumed to have fixed point at 0.
-  The method uses Brent's method (brentq) and the initial interval [a, b], a < b,
-  is computed such that:
-    - either a > 0 or b < 0
-    - either a=y or b=y
-  proceeding with halving/doubling.
-*/
-
-double brentinv(callback_type f, double y, void *func_data) {
-    double xres, xmin, xmax, fval;
-
-    fval = (*f)(y, func_data);
-    xmax = y;
-    xmin = y;
-
-    if (y > 0) {
-        if (fval > y) {
-            while (fval > y) {
-                xmin = xmin / 2;
-                fval = (*f)(xmin, func_data);
-            }
-        } else {
-            while (fval < y) {
-                xmax = xmax * 2;
-                fval = (*f)(xmax, func_data);
-            }
-        }
-    } else {
-        if (fval > y) {
-            while (fval > y) {
-                xmin = xmin * 2;
-                fval = (*f)(xmin, func_data);
-            }
-        } else {
-            while (fval < y) {
-                xmax = xmax / 2;
-                fval = (*f)(xmax, func_data);
-            }
-        }
-    }
-
-    xres = brentq(f, y, xmin, xmax, 1E-14, 1E-10, 200, func_data);
-    return xres;
-}
-#line 15 "code-experiments/src/transform_vars_asymmetric.c"
-
-/**
- * @brief Data type for transform_vars_asymmetric.
- */
-typedef struct {
-  double *x;
-  double beta;
-} transform_vars_asymmetric_data_t;
-
-/**
- * @brief Data type for univariate function tasy_uv.
- */
-typedef struct {
-  double beta;
-  size_t i;
-  size_t n;
-} tasy_data;
-
-/**
- * @brief Univariate asymmetric non-linear transformation.
- */
-static double tasy_uv(double xi, tasy_data *d) {
-  double yi;
-  double exponent;
-  if (xi > 0.0) {
-        exponent = 1.0
-            + ((d->beta * (double) (long) d->i) / ((double) (long) d->n - 1.0)) * sqrt(xi);
-        yi = pow(xi, exponent);
-      } else {
-        yi = xi;
-      }
-  return yi;
-}
-
-/**
- * @brief Inverse of asymmetric non-linear transformation tasy_uv obtained with brentq.
- */
-static double tasy_uv_inv(double yi, tasy_data *d) {
-  double xi;
-  xi = brentinv((callback_type) &tasy_uv, yi, d);
-  return xi;
-}
-
-
-/**
- * @brief Multivariate, coordinate-wise, asymmetric non-linear transformation.
- */
-static void tasy(transform_vars_asymmetric_data_t *data,
-                                              const double *x,
-                                              size_t number_of_variables) {
-  size_t i;
-  tasy_data *d;
-  d = coco_allocate_memory(sizeof(*d));
-
-  d->beta = data->beta;
-  d->n = number_of_variables;
-
-  for (i = 0; i < number_of_variables; ++i) {
-      d->i = i;
-      data->x[i] = tasy_uv(x[i], d);
-  }
-  coco_free_memory(d);
-}
-
-
-/**
- * @brief Evaluates the transformed function.
- */
-static void transform_vars_asymmetric_evaluate_function(coco_problem_t *problem, 
-                                                        const double *x, 
-                                                        double *y) {
-
-  double *cons_values;
-  int is_feasible;
-  transform_vars_asymmetric_data_t *data;
-  coco_problem_t *inner_problem;
-  
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  data = (transform_vars_asymmetric_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  tasy(data, x, problem->number_of_variables);
-  
-  coco_evaluate_function(inner_problem, data->x, y);
-  
-  if (problem->number_of_constraints > 0) {
-    cons_values = coco_allocate_vector(problem->number_of_constraints);
-    is_feasible = coco_is_feasible(problem, x, cons_values);
-    coco_free_memory(cons_values);    
-    if (is_feasible)
-      assert(y[0] + 1e-13 >= problem->best_value[0]);
-  }
-  else assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Evaluates the transformed constraint.
- */
-static void transform_vars_asymmetric_evaluate_constraint(coco_problem_t *problem, 
-                                                          const double *x, 
-                                                          double *y) {
-  transform_vars_asymmetric_data_t *data;
-  coco_problem_t *inner_problem;
-  
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_constraints(problem));
-  	return;
-  }
-
-  data = (transform_vars_asymmetric_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  tasy(data, x, problem->number_of_variables);
-
-  coco_evaluate_constraint(inner_problem, data->x, y);
-}
-
-static void transform_vars_asymmetric_free(void *thing) {
-  transform_vars_asymmetric_data_t *data = (transform_vars_asymmetric_data_t *) thing;
-  coco_free_memory(data->x);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_vars_asymmetric(coco_problem_t *inner_problem, const double beta) {
-  transform_vars_asymmetric_data_t *data;
-  coco_problem_t *problem;
-  
-  data = (transform_vars_asymmetric_data_t *) coco_allocate_memory(sizeof(*data));
-  data->x = coco_allocate_vector(inner_problem->number_of_variables);
-  data->beta = beta;
-  problem = coco_problem_transformed_allocate(inner_problem, data, 
-    transform_vars_asymmetric_free, "transform_vars_asymmetric");
-    
-  if (inner_problem->number_of_objectives > 0)
-    problem->evaluate_function = transform_vars_asymmetric_evaluate_function;
-    
-  if (inner_problem->number_of_constraints > 0)
-    problem->evaluate_constraint = transform_vars_asymmetric_evaluate_constraint;
-  
-  if (inner_problem->number_of_objectives > 0 && coco_problem_best_parameter_not_zero(inner_problem)) {
-    coco_warning("transform_vars_asymmetric(): 'best_parameter' not updated, set to NAN");
-    coco_vector_set_to_nan(inner_problem->best_parameter, inner_problem->number_of_variables);
-  }
-  return problem;
-}
-
-/**
- * @brief Applies the inverse of the asymmetric transformation tasy to the initial solution.
- * 
- *        Takes xopt as input to check the solution remains in the bounds
- *        If not, a curve search is performed
- *        xopt is needed because transform_vars_shift is not yet called
- *        in f_{function}_rotated_c_linear_cons_bbob_problem_allocate
- */
-static void transform_inv_initial_asymmetric(coco_problem_t *problem, const double *xopt) {
-  size_t i;
-  size_t j;
-  int is_in_bounds;
-  double di;
-  double xi;
-  double *sol = NULL;
-  double halving_factor = .5;
-
-  transform_vars_asymmetric_data_t *data;
-  tasy_data *d;
-
-  sol = coco_allocate_vector(problem->number_of_variables);
-  d = coco_allocate_memory(sizeof(*d));
-
-  data = (transform_vars_asymmetric_data_t *) coco_problem_transformed_get_data(problem);
-
-  d->beta = data->beta;
-  d->n = problem->number_of_variables;
-
-  j = 0;
-  while (1) {
-
-    for (i = 0; i < problem->number_of_variables; ++i) {
-      d->i = i;
-      di = tasy_uv_inv(problem->initial_solution[i] * pow(halving_factor, (double) (long) j), d);
-      xi = di + xopt[i];
-      is_in_bounds = (int) (-5.0 < xi  && xi < 5.0);
-      /* Line search for the inverse-transformed feasible initial solution
-         to remain within the bounds
-        */
-      if (!is_in_bounds) {
-        j = j + 1;
-        break;
-      }
-      sol[i] = di;
-    }
-    if (!is_in_bounds && !coco_is_nan(di)){
-      continue;
-    }
-    else {
-      break;
-    }   
-  }
-  if (!coco_vector_contains_nan(sol, problem->number_of_variables)) {
-    for (i = 0; i < problem->number_of_variables; ++i) {
-      problem->initial_solution[i] = sol[i];
-    }
-  }
-  
-  coco_free_memory(d);
-  coco_free_memory(sol);
-}
-#line 15 "code-experiments/src/f_bent_cigar.c"
-#line 16 "code-experiments/src/f_bent_cigar.c"
-
-/**
- * @brief Implements the bent cigar function without connections to any COCO structures.
- */
-static double f_bent_cigar_raw(const double *x, const size_t number_of_variables) {
-
-  static const double condition = 1.0e6;
-  size_t i;
-  double result;
-  
-  if (coco_vector_contains_nan(x, number_of_variables))
-    return NAN;
-
-  result = x[0] * x[0];
-  for (i = 1; i < number_of_variables; ++i) {
-    result += condition * x[i] * x[i];
-  }
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_bent_cigar_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_bent_cigar_raw(x, problem->number_of_variables);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-  
-}
-
-/**
- * @brief Evaluates the gradient of the bent cigar function.
- */
-static void f_bent_cigar_evaluate_gradient(coco_problem_t *problem, const double *x, double *y) {
-
-  static const double condition = 1.0e6;
-  size_t i;
-
-  y[0] = 2.0 * x[0];
-  for (i = 1; i < problem->number_of_variables; ++i)
-    y[i] = 2.0 * condition * x[i];
-
-}
-
-/**
- * @brief Allocates the basic bent cigar problem.
- */
-static coco_problem_t *f_bent_cigar_allocate(const size_t number_of_variables) {
-
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("bent cigar function",
-      f_bent_cigar_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
-  problem->evaluate_gradient = f_bent_cigar_evaluate_gradient;
-  coco_problem_set_id(problem, "%s_d%02lu", "bent_cigar", number_of_variables);
-
-  /* Compute best solution */
-  f_bent_cigar_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB bent cigar problem.
- */
-static coco_problem_t *f_bent_cigar_bbob_problem_allocate(const size_t function,
-                                                          const size_t dimension,
-                                                          const size_t instance,
-                                                          const long rseed,
-                                                          const char *problem_id_template,
-                                                          const char *problem_name_template) {
-
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double **rot1;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed + 1000000, dimension);
-
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
-  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
-  bbob2009_free_matrix(rot1, dimension);
-
-  problem = f_bent_cigar_allocate(dimension);
-  problem = transform_obj_shift(problem, fopt);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_asymmetric(problem, 0.5);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "3-ill-conditioned");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  coco_free_memory(xopt);
-  return problem;
-}
-
-/**
- * @brief Creates the bent cigar problem for the constrained BBOB suite.
- */
-static coco_problem_t *f_bent_cigar_cons_bbob_problem_allocate(const size_t function,
-                                                          const size_t dimension,
-                                                          const size_t instance,
-                                                          const long rseed,
-                                                          const char *problem_id_template,
-                                                          const char *problem_name_template) {
-
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double **rot1;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed + 1000000, dimension);
-
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
-  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
-  bbob2009_free_matrix(rot1, dimension);
-
-  problem = f_bent_cigar_allocate(dimension);
-  problem = transform_obj_shift(problem, fopt);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-  
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "3-ill-conditioned");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  coco_free_memory(xopt);
-  return problem;
-}
-#line 11 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_bueche_rastrigin.c"
-/**
- * @file f_bueche_rastrigin.c
- * @brief Implementation of the Bueche-Rastrigin function and problem.
- */
-
-#include <math.h>
-#include <assert.h>
-
-#line 10 "code-experiments/src/f_bueche_rastrigin.c"
-#line 11 "code-experiments/src/f_bueche_rastrigin.c"
-#line 12 "code-experiments/src/f_bueche_rastrigin.c"
-#line 1 "code-experiments/src/transform_vars_brs.c"
-/**
- * @file transform_vars_brs.c
- * @brief Implementation of the ominous 's_i scaling' of the BBOB Bueche-Rastrigin problem.
- */
-
-#include <math.h>
-#include <assert.h>
-
-#line 10 "code-experiments/src/transform_vars_brs.c"
-#line 11 "code-experiments/src/transform_vars_brs.c"
-
-/**
- * @brief Data type for transform_vars_brs.
- */
-typedef struct {
-  double *x;
-} transform_vars_brs_data_t;
-
-/**
- * @brief Evaluates the transformation.
- */
-static void transform_vars_brs_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  size_t i;
-  double factor;
-  transform_vars_brs_data_t *data;
-  coco_problem_t *inner_problem;
-
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  data = (transform_vars_brs_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  for (i = 0; i < problem->number_of_variables; ++i) {
-    /* Function documentation says we should compute 10^(0.5 *
-     * (i-1)/(D-1)). Instead we compute the equivalent
-     * sqrt(10)^((i-1)/(D-1)) just like the legacy code.
-     */
-    factor = pow(sqrt(10.0), (double) (long) i / ((double) (long) problem->number_of_variables - 1.0));
-    /* Documentation specifies odd indices and starts indexing
-     * from 1, we use all even indices since C starts indexing
-     * with 0.
-     */
-    if (x[i] > 0.0 && i % 2 == 0) {
-      factor *= 10.0;
-    }
-    data->x[i] = factor * x[i];
-  }
-  coco_evaluate_function(inner_problem, data->x, y);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Frees the data object.
- */
-static void transform_vars_brs_free(void *thing) {
-  transform_vars_brs_data_t *data = (transform_vars_brs_data_t *) thing;
-  coco_free_memory(data->x);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_vars_brs(coco_problem_t *inner_problem) {
-  transform_vars_brs_data_t *data;
-  coco_problem_t *problem;
-
-  data = (transform_vars_brs_data_t *) coco_allocate_memory(sizeof(*data));
-  data->x = coco_allocate_vector(inner_problem->number_of_variables);
-  problem = coco_problem_transformed_allocate(inner_problem, data, transform_vars_brs_free, "transform_vars_brs");
-  problem->evaluate_function = transform_vars_brs_evaluate;
-
-  if (coco_problem_best_parameter_not_zero(inner_problem)) {
-    coco_warning("transform_vars_brs(): 'best_parameter' not updated, set to NAN");
-    coco_vector_set_to_nan(inner_problem->best_parameter, inner_problem->number_of_variables);
-  }
-  return problem;
-}
-#line 13 "code-experiments/src/f_bueche_rastrigin.c"
-#line 1 "code-experiments/src/transform_vars_oscillate.c"
-/**
- * @file transform_vars_oscillate.c
- * @brief Implementation of oscillating the decision values.
- * @author ??
- * @author Paul Dufosse
- * @note Edited to fulfill needs from the constrained test bed.
- */
-
-#include <math.h>
-#include <assert.h>
-
-#line 13 "code-experiments/src/transform_vars_oscillate.c"
-#line 14 "code-experiments/src/transform_vars_oscillate.c"
-#line 15 "code-experiments/src/transform_vars_oscillate.c"
-
-/**
- * @brief Data type for transform_vars_oscillate.
- */
-typedef struct {
-  double alpha;
-  double *oscillated_x;
-} transform_vars_oscillate_data_t;
-
-/**
- * @brief Data type for univariate function tosz_uv
- */
-typedef struct {
-  double alpha;
-} tosz_data;
-
-/**
- * @brief Univariate oscillating non-linear transformation.
- */
-static double tosz_uv(double xi, tosz_data *d) {
-  double yi;
-  double tmp, base;
-  if (xi > 0.0) {
-      tmp = log(xi) / d->alpha;
-      base = exp(tmp + 0.49 * (sin(tmp) + sin(0.79 * tmp)));
-      yi = pow(base, d->alpha);
-    } else if (xi < 0.0) {
-      tmp = log(-xi) / d->alpha;
-      base = exp(tmp + 0.49 * (sin(0.55 * tmp) + sin(0.31 * tmp)));
-      yi = -pow(base, d->alpha);
-    } else {
-      yi = 0.0;
-    }
-  return yi;
-}
-
-/**
- * @brief Inverse of oscillating non-linear transformation tosz_uv obtained with brentq.
- */
-static double tosz_uv_inv(double yi, tosz_data *d) {
-  double xi;
-  xi = brentinv((callback_type) &tosz_uv, yi, d);
-  return xi;
-}
-
-/**
- * @brief Multivariate, coordinate-wise, oscillating non-linear transformation.
- */
-static void tosz(transform_vars_oscillate_data_t *data,
-                                              const double *x,
-                                              size_t number_of_variables) {
-  size_t i;
-  tosz_data *d;
-  d = coco_allocate_memory(sizeof(*d));
-
-  d->alpha = data->alpha;
-
-  for (i = 0; i < number_of_variables; ++i) {
-    data->oscillated_x[i] = tosz_uv(x[i], d);
-  }
-  coco_free_memory(d);
-}
-
-
-/**
- * @brief Evaluates the transformed objective functions.
- */
-static void transform_vars_oscillate_evaluate_function(coco_problem_t *problem, const double *x, double *y) {
-  double *cons_values;
-  int is_feasible;
-  transform_vars_oscillate_data_t *data;
-  coco_problem_t *inner_problem;
-  
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  data = (transform_vars_oscillate_data_t *) coco_problem_transformed_get_data(problem);
-
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  tosz(data, x, problem->number_of_variables);
-
-  coco_evaluate_function(inner_problem, data->oscillated_x, y);
-  
-  if (problem->number_of_constraints > 0) {
-    cons_values = coco_allocate_vector(problem->number_of_constraints);
-    is_feasible = coco_is_feasible(problem, x, cons_values);
-    coco_free_memory(cons_values);    
-    if (is_feasible)
-      assert(y[0] + 1e-13 >= problem->best_value[0]);
-  }
-  else assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Evaluates the transformed constraints.
- */
-static void transform_vars_oscillate_evaluate_constraint(coco_problem_t *problem, const double *x, double *y) {
-  transform_vars_oscillate_data_t *data;
-  coco_problem_t *inner_problem;
-  
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_constraints(problem));
-  	return;
-  }
-
-  data = (transform_vars_oscillate_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  tosz(data, x, problem->number_of_variables);
-
-  coco_evaluate_constraint(inner_problem, data->oscillated_x, y);
-}
-
-/**
- * @brief Frees the data object.
- */
-static void transform_vars_oscillate_free(void *thing) {
-  transform_vars_oscillate_data_t *data = (transform_vars_oscillate_data_t *) thing;
-  coco_free_memory(data->oscillated_x);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_vars_oscillate(coco_problem_t *inner_problem) {
-  transform_vars_oscillate_data_t *data;
-  coco_problem_t *problem;
-  data = (transform_vars_oscillate_data_t *) coco_allocate_memory(sizeof(*data));
-  data->alpha = 0.1;
-  data->oscillated_x = coco_allocate_vector(inner_problem->number_of_variables);
-
-  problem = coco_problem_transformed_allocate(inner_problem, data, 
-    transform_vars_oscillate_free, "transform_vars_oscillate");
-    
-  if (inner_problem->number_of_objectives > 0)
-    problem->evaluate_function = transform_vars_oscillate_evaluate_function;
-    
-  if (inner_problem->number_of_constraints > 0)
-    problem->evaluate_constraint = transform_vars_oscillate_evaluate_constraint;
-
-  return problem;
-}
-
-/**
- * @brief Applies the inverse of the oscillating transformation tasy(tosz(.)) to the initial solution.
- * 
- *        Takes xopt as input to check the solution remains in the bounds
- *        If not, a curve search is performed
- *        xopt is needed because transform_vars_shift is not yet called
- *        in f_{function}_rotated_c_linear_cons_bbob_problem_allocate
- */
-static void transform_inv_initial_oscillate(coco_problem_t *problem, const double *xopt) {
-  size_t i;
-  size_t j;
-  int is_in_bounds;
-  double di = 0.0;
-  double xi;
-  double *sol = NULL;
-  double halving_factor = .5;
-
-  transform_vars_oscillate_data_t *data;
-  tosz_data *d;
-
-  sol = coco_allocate_vector(problem->number_of_variables);
-  d = coco_allocate_memory(sizeof(*d));
-
-  data = (transform_vars_oscillate_data_t *) coco_problem_transformed_get_data(problem);
-  d->alpha = data->alpha;
-
-  j = 0;
-  while (1) {
-
-    for (i = 0; i < problem->number_of_variables; ++i) {
-      di = tosz_uv_inv(problem->initial_solution[i] * pow(halving_factor, (double) (long) j), d);
-      xi = di + xopt[i];
-      is_in_bounds = (int) (-5.0 < xi  && xi < 5.0);
-      /* Line search for the inverse-transformed feasible initial solution
-         to remain within the bounds
-        */
-      if (!is_in_bounds) {
-        j = j + 1;
-        break;
-      }
-      sol[i] = di;
-    }
-    if (!is_in_bounds && !coco_is_nan(di)){
-      continue;
-    }
-    else {
-      break;
-    }   
-  }
-  if (!coco_vector_contains_nan(sol, problem->number_of_variables)) {
-    for (i = 0; i < problem->number_of_variables; ++i) {
-      problem->initial_solution[i] = sol[i];
-    }
-  }
-  coco_free_memory(d);
-  coco_free_memory(sol);
-}
-
-#line 14 "code-experiments/src/f_bueche_rastrigin.c"
-#line 15 "code-experiments/src/f_bueche_rastrigin.c"
-#line 16 "code-experiments/src/f_bueche_rastrigin.c"
-#line 1 "code-experiments/src/transform_obj_penalize.c"
-/**
- * @file transform_obj_penalize.c
- * @brief Implementation of adding a penalty to the objective value for solutions outside of the ROI in the
- * decision space.
- */
-
-#include <assert.h>
-
-#line 10 "code-experiments/src/transform_obj_penalize.c"
-#line 11 "code-experiments/src/transform_obj_penalize.c"
-
-/**
- * @brief Data type for transform_obj_penalize.
- */
-typedef struct {
-  double factor;
-} transform_obj_penalize_data_t;
-
-/**
- * @brief Evaluates the transformation.
- */
-static void transform_obj_penalize_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  transform_obj_penalize_data_t *data = (transform_obj_penalize_data_t *) coco_problem_transformed_get_data(problem);
-  const double *lower_bounds = problem->smallest_values_of_interest;
-  const double *upper_bounds = problem->largest_values_of_interest;
-  double penalty = 0.0;
-  size_t i;
-
-  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
-  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
-  	return;
-  }
-
-  for (i = 0; i < problem->number_of_variables; ++i) {
-    const double c1 = x[i] - upper_bounds[i];
-    const double c2 = lower_bounds[i] - x[i];
-    assert(lower_bounds[i] < upper_bounds[i]);
-    if (c1 > 0.0) {
-      penalty += c1 * c1;
-    } else if (c2 > 0.0) {
-      penalty += c2 * c2;
-    }
-  }
-  assert(coco_problem_transformed_get_inner_problem(problem) != NULL);
-  coco_evaluate_function(coco_problem_transformed_get_inner_problem(problem), x, y);
-
-  for (i = 0; i < problem->number_of_objectives; ++i) {
-    y[i] += data->factor * penalty;
-  }
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_obj_penalize(coco_problem_t *inner_problem, const double factor) {
-  coco_problem_t *problem;
-  transform_obj_penalize_data_t *data;
-  assert(inner_problem != NULL);
-
-  data = (transform_obj_penalize_data_t *) coco_allocate_memory(sizeof(*data));
-  data->factor = factor;
-  problem = coco_problem_transformed_allocate(inner_problem, data, NULL, "transform_obj_penalize");
-  problem->evaluate_function = transform_obj_penalize_evaluate;
-  /* No need to update the best value as the best parameter is feasible */
-  return problem;
-}
-#line 17 "code-experiments/src/f_bueche_rastrigin.c"
-#line 18 "code-experiments/src/f_bueche_rastrigin.c"
-
-/**
- * @brief Implements the Bueche-Rastrigin function without connections to any COCO structures.
- */
-static double f_bueche_rastrigin_raw(const double *x, const size_t number_of_variables) {
-
-  double tmp = 0., tmp2 = 0.;
-  size_t i;
-  double result;
-
-  if (coco_vector_contains_nan(x, number_of_variables))
-  	return NAN;
-
-  for (i = 0; i < number_of_variables; ++i) {
-    tmp += cos(2 * coco_pi * x[i]);
-    tmp2 += x[i] * x[i];
-  }
-  result = 10.0 * ((double) (long) number_of_variables - tmp) + tmp2 + 0;
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_bueche_rastrigin_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_bueche_rastrigin_raw(x, problem->number_of_variables);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Allocates the basic Bueche-Rastrigin problem.
- */
-static coco_problem_t *f_bueche_rastrigin_allocate(const size_t number_of_variables) {
-
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("Bueche-Rastrigin function",
-      f_bueche_rastrigin_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
-  coco_problem_set_id(problem, "%s_d%02lu", "bueche-rastrigin", number_of_variables);
-
-  /* Compute best solution */
-  f_bueche_rastrigin_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB Bueche-Rastrigin problem.
- */
-static coco_problem_t *f_bueche_rastrigin_bbob_problem_allocate(const size_t function,
-                                                                const size_t dimension,
-                                                                const size_t instance,
-                                                                const long rseed,
-                                                                const char *problem_id_template,
-                                                                const char *problem_name_template) {
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-
-  const double penalty_factor = 100.0;
-  size_t i;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-
-  /* OME: This step is in the legacy C code but _not_ in the function description. */
-  for (i = 0; i < dimension; i += 2) {
-    xopt[i] = fabs(xopt[i]);
-  }
-
-  problem = f_bueche_rastrigin_allocate(dimension);
-  problem = transform_vars_brs(problem);
-  problem = transform_vars_oscillate(problem);
-  problem = transform_vars_shift(problem, xopt, 0);
-
-  /*if large scale test-bed, normalize by dim*/
-  if (coco_strfind(problem_name_template, "BBOB large-scale suite") >= 0){
-    problem = transform_obj_norm_by_dim(problem);
-  }
-  problem = transform_obj_shift(problem, fopt);
-  problem = transform_obj_penalize(problem, penalty_factor);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "1-separable");
-
-  coco_free_memory(xopt);
-  return problem;
-}
-#line 12 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_different_powers.c"
-/**
- * @file f_different_powers.c
- * @brief Implementation of the different powers function and problem.
- */
-
-#include <assert.h>
-#include <math.h>
-
-#line 10 "code-experiments/src/f_different_powers.c"
-#line 11 "code-experiments/src/f_different_powers.c"
-#line 12 "code-experiments/src/f_different_powers.c"
-#line 13 "code-experiments/src/f_different_powers.c"
-#line 14 "code-experiments/src/f_different_powers.c"
-#line 15 "code-experiments/src/f_different_powers.c"
-#line 16 "code-experiments/src/f_different_powers.c"
-#line 17 "code-experiments/src/f_different_powers.c"
-#line 18 "code-experiments/src/f_different_powers.c"
+#line 18 "f_different_powers.c"
 
 /**
  * @brief Implements the different powers function without connections to any COCO structures.
@@ -6873,167 +5864,8 @@ static coco_problem_t *f_different_powers_permblockdiag_bbob_problem_allocate(co
   coco_free_memory(xopt);
   return problem;
 }
-#line 13 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_discus.c"
-/**
- * @file f_discus.c
- * @brief Implementation of the discus function and problem.
- */
-
-#include <assert.h>
-
-#line 9 "code-experiments/src/f_discus.c"
-#line 10 "code-experiments/src/f_discus.c"
-#line 11 "code-experiments/src/f_discus.c"
-#line 12 "code-experiments/src/f_discus.c"
-#line 13 "code-experiments/src/f_discus.c"
-#line 14 "code-experiments/src/f_discus.c"
-#line 15 "code-experiments/src/f_discus.c"
-
-/**
- * @brief Implements the discus function without connections to any COCO structures.
- */
-static double f_discus_raw(const double *x, const size_t number_of_variables) {
-
-  static const double condition = 1.0e6;
-  size_t i;
-  double result;
-  
-  if (coco_vector_contains_nan(x, number_of_variables))
-    return NAN;
-    
-  result = condition * x[0] * x[0];
-  for (i = 1; i < number_of_variables; ++i) {
-    result += x[i] * x[i];
-  }
-
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_discus_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_discus_raw(x, problem->number_of_variables);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Evaluates the gradient of the discus function.
- */
-static void f_discus_evaluate_gradient(coco_problem_t *problem, 
-                                       const double *x, 
-                                       double *y) {
-
-  static const double condition = 1.0e6;
-  size_t i;
-
-  y[0] = condition * 2.0 * x[0];
-  for (i = 1; i < problem->number_of_variables; ++i)
-    y[i] = 2.0 * x[i];
-
-}
-
-/**
- * @brief Allocates the basic discus problem.
- */
-static coco_problem_t *f_discus_allocate(const size_t number_of_variables) {
-
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("discus function",
-      f_discus_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
-  problem->evaluate_gradient = f_discus_evaluate_gradient;
-  coco_problem_set_id(problem, "%s_d%02lu", "discus", number_of_variables);
-
-  /* Compute best solution */
-  f_discus_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB discus problem.
- */
-static coco_problem_t *f_discus_bbob_problem_allocate(const size_t function,
-                                                      const size_t dimension,
-                                                      const size_t instance,
-                                                      const long rseed,
-                                                      const char *problem_id_template,
-                                                      const char *problem_name_template) {
-
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double **rot1;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
-  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
-  bbob2009_free_matrix(rot1, dimension);
-
-  problem = f_discus_allocate(dimension);
-  problem = transform_vars_oscillate(problem);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-  problem = transform_obj_shift(problem, fopt);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "3-ill-conditioned");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  coco_free_memory(xopt);
-  return problem;
-}
-
-/**
- * @brief Creates the discus problem for the constrained BBOB suite.
- */
-static coco_problem_t *f_discus_cons_bbob_problem_allocate(const size_t function,
-                                                      const size_t dimension,
-                                                      const size_t instance,
-                                                      const long rseed,
-                                                      const char *problem_id_template,
-                                                      const char *problem_name_template) {
-
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double **rot1;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
-  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
-  bbob2009_free_matrix(rot1, dimension);
-
-  problem = f_discus_allocate(dimension);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-  problem = transform_obj_shift(problem, fopt);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "3-ill-conditioned");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  coco_free_memory(xopt);
-  return problem;
-}
-#line 14 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_ellipsoid.c"
+#line 11 "suite_bbob_noisy.c"
+#line 1 "f_ellipsoid.c"
 /**
  * @file f_ellipsoid.c
  * @brief Implementation of the ellipsoid function and problem.
@@ -7043,22 +5875,494 @@ static coco_problem_t *f_discus_cons_bbob_problem_allocate(const size_t function
 #include <math.h>
 #include <assert.h>
 
-#line 11 "code-experiments/src/f_ellipsoid.c"
-#line 12 "code-experiments/src/f_ellipsoid.c"
-#line 13 "code-experiments/src/f_ellipsoid.c"
-#line 14 "code-experiments/src/f_ellipsoid.c"
-#line 15 "code-experiments/src/f_ellipsoid.c"
-#line 16 "code-experiments/src/f_ellipsoid.c"
-#line 17 "code-experiments/src/f_ellipsoid.c"
-#line 18 "code-experiments/src/f_ellipsoid.c"
-#line 19 "code-experiments/src/f_ellipsoid.c"
+#line 11 "f_ellipsoid.c"
+#line 12 "f_ellipsoid.c"
+#line 1 "transform_vars_oscillate.c"
+/**
+ * @file transform_vars_oscillate.c
+ * @brief Implementation of oscillating the decision values.
+ * @author ??
+ * @author Paul Dufosse
+ * @note Edited to fulfill needs from the constrained test bed.
+ */
+
+#include <math.h>
+#include <assert.h>
+
+#line 13 "transform_vars_oscillate.c"
+#line 14 "transform_vars_oscillate.c"
+#line 1 "brentq.c"
+/*
+    This is a modification of the original file:
+    Written by Charles Harris charles.harris@sdl.usu.edu
+
+    Edited by Paul Dufosse paul.dufosse@inria.fr
+    - make it standalone
+      - removing SciPy-dependent stuff
+      - merging with zeros.h declaration file
+    - wrapping in brentinv(f, y, ...)
+      - automatic range interval computation [xa, xb]
+      - assume f has fixed point in 0
+
+    Copyright (c) 2001-2002 Enthought, Inc. 2003-2022, SciPy Developers.
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without
+    modification, are permitted provided that the following conditions
+    are met:
+
+    1. Redistributions of source code must retain the above copyright
+       notice, this list of conditions and the following disclaimer.
+
+    2. Redistributions in binary form must reproduce the above
+       copyright notice, this list of conditions and the following
+       disclaimer in the documentation and/or other materials provided
+       with the distribution.
+
+    3. Neither the name of the copyright holder nor the names of its
+       contributors may be used to endorse or promote products derived
+       from this software without specific prior written permission.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+    "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+ */
+
+#include <math.h>
+
+typedef double (*callback_type)(double, void*);
+
+static double brentq(callback_type f, double y, double xa, double xb, double xtol,
+                     double rtol, int iter, void *func_data);
+
+static double brentinv(callback_type f, double y, void *func_data);
+
+#define MIN(a, b) ((a) < (b) ? (a) : (b))
+
+/*
+  Note: signbit is in the C99 math library and we compile with C89 standard.
+*/
+#ifndef signbit
+#define signbit(x)((x) < 0 ? 1 : 0)
+#endif
+
+/*
+  At the top of the loop the situation is the following:
+
+    1. the root is bracketed between xa and xb
+    2. xa is the most recent estimate
+    3. xp is the previous estimate
+    4. |fp| < |fb|
+
+  The order of xa and xp doesn't matter, but assume xp < xb. Then xa lies to
+  the right of xp and the assumption is that xa is increasing towards the root.
+  In this situation we will attempt quadratic extrapolation as long as the
+  condition
+
+  *  |fa| < |fp| < |fb|
+
+  is satisfied. That is, the function value is decreasing as we go along.
+  Note the 4 above implies that the right inequality already holds.
+
+  The first check is that xa is still to the left of the root. If not, xb is
+  replaced by xp and the interval reverses, with xb < xa. In this situation
+  we will try linear interpolation. That this has happened is signaled by the
+  equality xb == xp;
+
+  The second check is that |fa| < |fb|. If this is not the case, we swap
+  xa and xb and resort to bisection.
+
+*/
+
+double brentq(callback_type f, double y, double xa, double xb, double xtol, double rtol,
+       int iter, void *func_data)  {
+
+    double xpre = xa, xcur = xb;
+    double xblk = 0., fpre, fcur, fblk = 0., spre = 0., scur = 0., sbis;
+    /* the tolerance is 2*delta */
+    double delta;
+    double stry, dpre, dblk;
+    int i;
+
+    fpre = (*f)(xpre, func_data) - y;
+    fcur = (*f)(xcur, func_data) - y;
+    if (fpre*fcur > 0) {
+        /* Sign error */
+        return NAN;
+    }
+    if (fpre == 0) {
+        /* Converged */
+        return xpre;
+    }
+    if (fcur == 0) {
+        /* Converged*/
+        return xcur;
+    }
+
+    for (i = 0; i < iter; i++) {
+        if (fpre != 0 && fcur != 0 &&
+	    (signbit(fpre) != signbit(fcur))) {
+            xblk = xpre;
+            fblk = fpre;
+            spre = scur = xcur - xpre;
+        }
+        if (fabs(fblk) < fabs(fcur)) {
+            xpre = xcur;
+            xcur = xblk;
+            xblk = xpre;
+
+            fpre = fcur;
+            fcur = fblk;
+            fblk = fpre;
+        }
+
+        delta = (xtol + rtol*fabs(xcur))/2;
+        sbis = (xblk - xcur)/2;
+        if (fcur == 0 || fabs(sbis) < delta) {
+            /* Converged*/
+            return xcur;
+        }
+
+        if (fabs(spre) > delta && fabs(fcur) < fabs(fpre)) {
+            if (xpre == xblk) {
+                /* interpolate */
+                stry = -fcur*(xcur - xpre)/(fcur - fpre);
+            }
+            else {
+                /* extrapolate */
+                dpre = (fpre - fcur)/(xpre - xcur);
+                dblk = (fblk - fcur)/(xblk - xcur);
+                stry = -fcur*(fblk*dblk - fpre*dpre)
+                    /(dblk*dpre*(fblk - fpre));
+            }
+            if (2*fabs(stry) < MIN(fabs(spre), 3*fabs(sbis) - delta)) {
+                /* good short step */
+                spre = scur;
+                scur = stry;
+            } else {
+                /* bisect */
+                spre = sbis;
+                scur = sbis;
+            }
+        }
+        else {
+            /* bisect */
+            spre = sbis;
+            scur = sbis;
+        }
+
+        xpre = xcur; fpre = fcur;
+        if (fabs(scur) > delta) {
+            xcur += scur;
+        }
+        else {
+            xcur += (sbis > 0 ? delta : -delta);
+        }
+
+        fcur = (*f)(xcur, func_data) - y;
+    }
+    /* Iterations exceeded*/
+    return xcur;
+}
+
+/*
+  Inverse of one-dimensional function x such that y = T(x).
+
+  The transformation T is assumed to have fixed point at 0.
+  The method uses Brent's method (brentq) and the initial interval [a, b], a < b,
+  is computed such that:
+    - either a > 0 or b < 0
+    - either a=y or b=y
+  proceeding with halving/doubling.
+*/
+
+double brentinv(callback_type f, double y, void *func_data) {
+    double xres, xmin, xmax, fval;
+
+    fval = (*f)(y, func_data);
+    xmax = y;
+    xmin = y;
+
+    if (y > 0) {
+        if (fval > y) {
+            while (fval > y) {
+                xmin = xmin / 2;
+                fval = (*f)(xmin, func_data);
+            }
+        } else {
+            while (fval < y) {
+                xmax = xmax * 2;
+                fval = (*f)(xmax, func_data);
+            }
+        }
+    } else {
+        if (fval > y) {
+            while (fval > y) {
+                xmin = xmin * 2;
+                fval = (*f)(xmin, func_data);
+            }
+        } else {
+            while (fval < y) {
+                xmax = xmax / 2;
+                fval = (*f)(xmax, func_data);
+            }
+        }
+    }
+
+    xres = brentq(f, y, xmin, xmax, 1E-14, 1E-10, 200, func_data);
+    return xres;
+}
+#line 15 "transform_vars_oscillate.c"
+
+/**
+ * @brief Data type for transform_vars_oscillate.
+ */
+typedef struct {
+  double alpha;
+  double *oscillated_x;
+} transform_vars_oscillate_data_t;
+
+/**
+ * @brief Data type for univariate function tosz_uv
+ */
+typedef struct {
+  double alpha;
+} tosz_data;
+
+/**
+ * @brief Univariate oscillating non-linear transformation.
+ */
+static double tosz_uv(double xi, tosz_data *d) {
+  double yi;
+  double tmp, base;
+  if (xi > 0.0) {
+      tmp = log(xi) / d->alpha;
+      base = exp(tmp + 0.49 * (sin(tmp) + sin(0.79 * tmp)));
+      yi = pow(base, d->alpha);
+    } else if (xi < 0.0) {
+      tmp = log(-xi) / d->alpha;
+      base = exp(tmp + 0.49 * (sin(0.55 * tmp) + sin(0.31 * tmp)));
+      yi = -pow(base, d->alpha);
+    } else {
+      yi = 0.0;
+    }
+  return yi;
+}
+
+/**
+ * @brief Inverse of oscillating non-linear transformation tosz_uv obtained with brentq.
+ */
+static double tosz_uv_inv(double yi, tosz_data *d) {
+  double xi;
+  xi = brentinv((callback_type) &tosz_uv, yi, d);
+  return xi;
+}
+
+/**
+ * @brief Multivariate, coordinate-wise, oscillating non-linear transformation.
+ */
+static void tosz(transform_vars_oscillate_data_t *data,
+                                              const double *x,
+                                              size_t number_of_variables) {
+  size_t i;
+  tosz_data *d;
+  d = coco_allocate_memory(sizeof(*d));
+
+  d->alpha = data->alpha;
+
+  for (i = 0; i < number_of_variables; ++i) {
+    data->oscillated_x[i] = tosz_uv(x[i], d);
+  }
+  coco_free_memory(d);
+}
+
+
+/**
+ * @brief Evaluates the transformed objective functions.
+ */
+static void transform_vars_oscillate_evaluate_function(coco_problem_t *problem, const double *x, double *y) {
+  double *cons_values;
+  int is_feasible;
+  transform_vars_oscillate_data_t *data;
+  coco_problem_t *inner_problem;
+  
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  data = (transform_vars_oscillate_data_t *) coco_problem_transformed_get_data(problem);
+
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  tosz(data, x, problem->number_of_variables);
+
+  coco_evaluate_function(inner_problem, data->oscillated_x, y);
+  
+  if (problem->number_of_constraints > 0) {
+    cons_values = coco_allocate_vector(problem->number_of_constraints);
+    is_feasible = coco_is_feasible(problem, x, cons_values);
+    coco_free_memory(cons_values);    
+    if (is_feasible)
+      assert(y[0] + 1e-13 >= problem->best_value[0]);
+  }
+  else assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Evaluates the transformed constraints.
+ */
+static void transform_vars_oscillate_evaluate_constraint(coco_problem_t *problem,
+                                                         const double *x,
+                                                         double *y,
+                                                         int update_counter) {
+  static const double alpha = 0.1;
+  double tmp, base, *oscillated_x;
+  size_t i;
+  transform_vars_oscillate_data_t *data;
+  coco_problem_t *inner_problem;
+  
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_constraints(problem));
+  	return;
+  }
+
+  data = (transform_vars_oscillate_data_t *) coco_problem_transformed_get_data(problem);
+  oscillated_x = data->oscillated_x; /* short cut to make code more readable */
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  for (i = 0; i < problem->number_of_variables; ++i) {
+    if (x[i] > 0.0) {
+      tmp = log(x[i]) / alpha;
+      base = exp(tmp + 0.49 * (sin(tmp) + sin(0.79 * tmp)));
+      oscillated_x[i] = pow(base, alpha);
+    } else if (x[i] < 0.0) {
+      tmp = log(-x[i]) / alpha;
+      base = exp(tmp + 0.49 * (sin(0.55 * tmp) + sin(0.31 * tmp)));
+      oscillated_x[i] = -pow(base, alpha);
+    } else {
+      oscillated_x[i] = 0.0;
+    }
+  }
+  inner_problem->evaluate_constraint(inner_problem, oscillated_x, y, update_counter);
+}
+
+/**
+ * @brief Frees the data object.
+ */
+static void transform_vars_oscillate_free(void *thing) {
+  transform_vars_oscillate_data_t *data = (transform_vars_oscillate_data_t *) thing;
+  coco_free_memory(data->oscillated_x);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_vars_oscillate(coco_problem_t *inner_problem) {
+  transform_vars_oscillate_data_t *data;
+  coco_problem_t *problem;
+  data = (transform_vars_oscillate_data_t *) coco_allocate_memory(sizeof(*data));
+  data->alpha = 0.1;
+  data->oscillated_x = coco_allocate_vector(inner_problem->number_of_variables);
+
+  problem = coco_problem_transformed_allocate(inner_problem, data, 
+    transform_vars_oscillate_free, "transform_vars_oscillate");
+    
+  if (inner_problem->number_of_objectives > 0)
+    problem->evaluate_function = transform_vars_oscillate_evaluate_function;
+    
+  if (inner_problem->number_of_constraints > 0)
+    problem->evaluate_constraint = transform_vars_oscillate_evaluate_constraint;
+
+  return problem;
+}
+
+/**
+ * @brief Applies the inverse of the oscillating transformation tasy(tosz(.)) to the initial solution.
+ * 
+ *        Takes xopt as input to check the solution remains in the bounds
+ *        If not, a curve search is performed
+ *        xopt is needed because transform_vars_shift is not yet called
+ *        in f_{function}_rotated_c_linear_cons_bbob_problem_allocate
+ */
+static void transform_inv_initial_oscillate(coco_problem_t *problem, const double *xopt) {
+  size_t i;
+  size_t j;
+  int is_in_bounds;
+  double di = 0.0;
+  double xi;
+  double *sol = NULL;
+  double halving_factor = .5;
+
+  transform_vars_oscillate_data_t *data;
+  tosz_data *d;
+
+  sol = coco_allocate_vector(problem->number_of_variables);
+  d = coco_allocate_memory(sizeof(*d));
+
+  data = (transform_vars_oscillate_data_t *) coco_problem_transformed_get_data(problem);
+  d->alpha = data->alpha;
+
+  j = 0;
+  while (1) {
+
+    for (i = 0; i < problem->number_of_variables; ++i) {
+      di = tosz_uv_inv(problem->initial_solution[i] * pow(halving_factor, (double) (long) j), d);
+      xi = di + xopt[i];
+      is_in_bounds = (int) (-5.0 < xi  && xi < 5.0);
+      /* Line search for the inverse-transformed feasible initial solution
+         to remain within the bounds
+        */
+      if (!is_in_bounds) {
+        j = j + 1;
+        break;
+      }
+      sol[i] = di;
+    }
+    if (!is_in_bounds && !coco_is_nan(di)){
+      continue;
+    }
+    else {
+      break;
+    }   
+  }
+  if (!coco_vector_contains_nan(sol, problem->number_of_variables)) {
+    for (i = 0; i < problem->number_of_variables; ++i) {
+      problem->initial_solution[i] = sol[i];
+    }
+  }
+  coco_free_memory(d);
+  coco_free_memory(sol);
+}
+
+#line 13 "f_ellipsoid.c"
+#line 14 "f_ellipsoid.c"
+#line 15 "f_ellipsoid.c"
+#line 16 "f_ellipsoid.c"
+#line 17 "f_ellipsoid.c"
+#line 18 "f_ellipsoid.c"
+#line 19 "f_ellipsoid.c"
+
+/**
+ * @brief Data type for the ellipsoid problem. 
+ */
+typedef struct {
+  double conditioning;
+}f_ellipsoid_data_t;
 
 /**
  * @brief Implements the ellipsoid function without connections to any COCO structures.
  */
-static double f_ellipsoid_raw(const double *x, const size_t number_of_variables) {
+static double f_ellipsoid_raw(const double *x, const size_t number_of_variables, f_ellipsoid_data_t *data) {
 
-  static const double condition = 1.0e6;
   size_t i = 0;
   double result;
     
@@ -7068,7 +6372,7 @@ static double f_ellipsoid_raw(const double *x, const size_t number_of_variables)
   result = x[i] * x[i];
   for (i = 1; i < number_of_variables; ++i) {
     const double exponent = 1.0 * (double) (long) i / ((double) (long) number_of_variables - 1.0);
-    result += pow(condition, exponent) * x[i] * x[i];
+    result += pow(data->conditioning, exponent) * x[i] * x[i];
   }
 
   return result;
@@ -7079,7 +6383,7 @@ static double f_ellipsoid_raw(const double *x, const size_t number_of_variables)
  */
 static void f_ellipsoid_evaluate(coco_problem_t *problem, const double *x, double *y) {
   assert(problem->number_of_objectives == 1);
-  y[0] = f_ellipsoid_raw(x, problem->number_of_variables);
+  y[0] = f_ellipsoid_raw(x, problem->number_of_variables, (f_ellipsoid_data_t *) problem->data);
   assert(y[0] + 1e-13 >= problem->best_value[0]);
 }
 
@@ -7090,13 +6394,11 @@ static void f_ellipsoid_evaluate_gradient(coco_problem_t *problem,
                                           const double *x, 
                                           double *y) {
 
-  static const double condition = 1.0e6;
   double exponent;
   size_t i = 0;
-  
   for (i = 0; i < problem->number_of_variables; ++i) {
     exponent = 1.0 * (double) (long) i / ((double) (long) problem->number_of_variables - 1.0);
-    y[i] = 2.0*pow(condition, exponent) * x[i];
+    y[i] = 2.0*pow( ((f_ellipsoid_data_t *) problem->data) -> conditioning, exponent) * x[i];
   }
  
 }
@@ -7104,13 +6406,16 @@ static void f_ellipsoid_evaluate_gradient(coco_problem_t *problem,
 /**
  * @brief Allocates the basic ellipsoid problem.
  */
-static coco_problem_t *f_ellipsoid_allocate(const size_t number_of_variables) {
+static coco_problem_t *f_ellipsoid_allocate(const size_t number_of_variables, const double conditioning) {
 
   coco_problem_t *problem = coco_problem_allocate_from_scalars("ellipsoid function",
       f_ellipsoid_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
   problem->evaluate_gradient = f_ellipsoid_evaluate_gradient;
   coco_problem_set_id(problem, "%s_d%02lu", "ellipsoid", number_of_variables);
-
+  f_ellipsoid_data_t *data;
+  data = (f_ellipsoid_data_t *) coco_allocate_memory(sizeof(*data));
+  data->conditioning = conditioning;
+  problem->data = data;
   /* Compute best solution */
   f_ellipsoid_evaluate(problem, problem->best_parameter, problem->best_value);
   return problem;
@@ -7132,7 +6437,7 @@ static coco_problem_t *f_ellipsoid_bbob_problem_allocate(const size_t function,
   fopt = bbob2009_compute_fopt(function, instance);
   bbob2009_compute_xopt(xopt, rseed, dimension);
 
-  problem = f_ellipsoid_allocate(dimension);
+  problem = f_ellipsoid_allocate(dimension, 1.0e6);
   problem = transform_vars_oscillate(problem);
   problem = transform_vars_shift(problem, xopt, 0);
 
@@ -7157,15 +6462,19 @@ static coco_problem_t *f_ellipsoid_rotated_bbob_problem_allocate(const size_t fu
                                                                  const size_t dimension,
                                                                  const size_t instance,
                                                                  const long rseed,
+                                                                 const void *args,
                                                                  const char *problem_id_template,
                                                                  const char *problem_name_template) {
   double *xopt, fopt;
   coco_problem_t *problem = NULL;
   
+  f_ellipsoid_args_t *f_ellipsoid_args;
+  f_ellipsoid_args = ((f_ellipsoid_args_t *) args);
   double *M = coco_allocate_vector(dimension * dimension);
   double *b = coco_allocate_vector(dimension);
   double **rot1;
 
+  double conditioning = f_ellipsoid_args -> conditioning;
   xopt = coco_allocate_vector(dimension);
   bbob2009_compute_xopt(xopt, rseed, dimension);
   fopt = bbob2009_compute_fopt(function, instance);
@@ -7174,13 +6483,11 @@ static coco_problem_t *f_ellipsoid_rotated_bbob_problem_allocate(const size_t fu
   bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
   bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
   bbob2009_free_matrix(rot1, dimension);
-
-  problem = f_ellipsoid_allocate(dimension);
+  problem = f_ellipsoid_allocate(dimension, conditioning);
   problem = transform_vars_oscillate(problem);
   problem = transform_vars_affine(problem, M, b, dimension);
   problem = transform_vars_shift(problem, xopt, 0);
   problem = transform_obj_shift(problem, fopt);
-
   coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
   coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
   coco_problem_set_type(problem, "3-ill-conditioned");
@@ -7228,14 +6535,14 @@ static coco_problem_t *f_ellipsoid_permblockdiag_bbob_problem_allocate(const siz
   coco_compute_truncated_uniform_swap_permutation(P1, rseed + 2000000, dimension, nb_swaps, swap_range);
   coco_compute_truncated_uniform_swap_permutation(P2, rseed + 3000000, dimension, nb_swaps, swap_range);
 
-  problem = f_ellipsoid_allocate(dimension);
+  problem = f_ellipsoid_allocate(dimension, 1.0e6);
   problem = transform_vars_oscillate(problem);
   problem = transform_vars_permutation(problem, P2, dimension);
   problem = transform_vars_blockrotation(problem, B_copy, dimension, block_sizes, nb_blocks);
   problem = transform_vars_permutation(problem, P1, dimension);
   problem = transform_vars_shift(problem, xopt, 0);
 
-  
+
   problem = transform_obj_norm_by_dim(problem);
   problem = transform_obj_shift(problem, fopt);
   
@@ -7267,7 +6574,8 @@ static coco_problem_t *f_ellipsoid_cons_bbob_problem_allocate(const size_t funct
   fopt = bbob2009_compute_fopt(function, instance);
   bbob2009_compute_xopt(xopt, rseed, dimension);
 
-  problem = f_ellipsoid_allocate(dimension);
+  problem = f_ellipsoid_allocate(dimension, 1.0e6);
+
   /* TODO (NH): fopt -= problem->evaluate(all_zeros(dimension)) */
   problem = transform_vars_shift(problem, xopt, 0);
   problem = transform_obj_shift(problem, fopt);
@@ -7306,7 +6614,7 @@ static coco_problem_t *f_ellipsoid_rotated_cons_bbob_problem_allocate(const size
   bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
   bbob2009_free_matrix(rot1, dimension);
 
-  problem = f_ellipsoid_allocate(dimension);
+  problem = f_ellipsoid_allocate(dimension, 1.0e6);
   problem = transform_vars_affine(problem, M, b, dimension);
   problem = transform_vars_shift(problem, xopt, 0);
   problem = transform_obj_shift(problem, fopt);
@@ -7320,8 +6628,8 @@ static coco_problem_t *f_ellipsoid_rotated_cons_bbob_problem_allocate(const size
   coco_free_memory(xopt);
   return problem;
 }
-#line 15 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_gallagher.c"
+#line 12 "suite_bbob_noisy.c"
+#line 1 "f_gallagher.c"
 /**
  * @file f_gallagher.c
  * @brief Implementation of the Gallagher function and problem.
@@ -7330,15 +6638,15 @@ static coco_problem_t *f_ellipsoid_rotated_cons_bbob_problem_allocate(const size
 #include <assert.h>
 #include <math.h>
 
-#line 10 "code-experiments/src/f_gallagher.c"
-#line 11 "code-experiments/src/f_gallagher.c"
-#line 12 "code-experiments/src/f_gallagher.c"
-#line 13 "code-experiments/src/f_gallagher.c"
-#line 14 "code-experiments/src/f_gallagher.c"
-#line 15 "code-experiments/src/f_gallagher.c"
-#line 16 "code-experiments/src/f_gallagher.c"
-#line 17 "code-experiments/src/f_gallagher.c"
-#line 1 "code-experiments/src/transform_vars_scale.c"
+#line 10 "f_gallagher.c"
+#line 11 "f_gallagher.c"
+#line 12 "f_gallagher.c"
+#line 13 "f_gallagher.c"
+#line 14 "f_gallagher.c"
+#line 15 "f_gallagher.c"
+#line 16 "f_gallagher.c"
+#line 17 "f_gallagher.c"
+#line 1 "transform_vars_scale.c"
 /**
  * @file transform_vars_scale.c
  * @brief Implementation of scaling decision values by a given factor.
@@ -7346,8 +6654,8 @@ static coco_problem_t *f_ellipsoid_rotated_cons_bbob_problem_allocate(const size
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_vars_scale.c"
-#line 10 "code-experiments/src/transform_vars_scale.c"
+#line 9 "transform_vars_scale.c"
+#line 10 "transform_vars_scale.c"
 
 /**
  * @brief Data type for transform_vars_scale.
@@ -7412,10 +6720,295 @@ static coco_problem_t *transform_vars_scale(coco_problem_t *inner_problem, const
   } /* else error? */
   return problem;
 }
-#line 18 "code-experiments/src/f_gallagher.c"
-#line 19 "code-experiments/src/f_gallagher.c"
+#line 18 "f_gallagher.c"
+#line 19 "f_gallagher.c"
 
-#line 1 "code-experiments/src/f_sphere.c"
+#line 1 "transform_vars_conditioning.c"
+/**
+ * @file transform_vars_conditioning.c
+ * @brief Implementation of conditioning decision values.
+ */
+
+#include <math.h>
+#include <assert.h>
+
+#line 10 "transform_vars_conditioning.c"
+#line 11 "transform_vars_conditioning.c"
+
+/**
+ * @brief Data type for transform_vars_conditioning.
+ */
+typedef struct {
+  double *x;
+  double alpha;
+} transform_vars_conditioning_data_t;
+
+/**
+ * @brief Evaluates the transformation.
+ */
+static void transform_vars_conditioning_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  size_t i;
+  transform_vars_conditioning_data_t *data;
+  coco_problem_t *inner_problem;
+
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  data = (transform_vars_conditioning_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  for (i = 0; i < problem->number_of_variables; ++i) {
+    /* OME: We could precalculate the scaling coefficients if we
+     * really wanted to.
+     */
+    data->x[i] = pow(data->alpha, 0.5 * (double) (long) i / ((double) (long) problem->number_of_variables - 1.0))
+        * x[i];
+  }
+  coco_evaluate_function(inner_problem, data->x, y);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Evaluates the gradient of the transformed function.
+ */
+static void transform_vars_conditioning_evaluate_gradient(coco_problem_t *problem, const double *x, double *y) {
+  size_t i;
+  transform_vars_conditioning_data_t *data;
+  coco_problem_t *inner_problem;
+  double *gradient;
+
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  data = (transform_vars_conditioning_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  gradient = coco_allocate_vector(inner_problem->number_of_variables);
+  
+  for (i = 0; i < problem->number_of_variables; ++i) {
+    gradient[i] = pow(data->alpha, 0.5 * (double) (long) i / ((double) (long) problem->number_of_variables - 1.0));
+    data->x[i] = gradient[i] * x[i];
+  }
+  bbob_evaluate_gradient(inner_problem, data->x, y);
+  
+  for (i = 0; i < inner_problem->number_of_variables; ++i)
+    gradient[i] *= y[i];
+  
+  for (i = 0; i < inner_problem->number_of_variables; ++i)
+    y[i] = gradient[i];
+    
+  coco_free_memory(gradient);
+}
+
+static void transform_vars_conditioning_free(void *thing) {
+  transform_vars_conditioning_data_t *data = (transform_vars_conditioning_data_t *) thing;
+  coco_free_memory(data->x);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_vars_conditioning(coco_problem_t *inner_problem, const double alpha) {
+  transform_vars_conditioning_data_t *data;
+  coco_problem_t *problem;
+
+  data = (transform_vars_conditioning_data_t *) coco_allocate_memory(sizeof(*data));
+  data->x = coco_allocate_vector(inner_problem->number_of_variables);
+  data->alpha = alpha;
+  problem = coco_problem_transformed_allocate(inner_problem, data, transform_vars_conditioning_free, "transform_vars_conditioning");
+  problem->evaluate_function = transform_vars_conditioning_evaluate;
+  problem->evaluate_gradient = transform_vars_conditioning_evaluate_gradient;
+
+  if (coco_problem_best_parameter_not_zero(inner_problem)) {
+    coco_warning("transform_vars_conditioning(): 'best_parameter' not updated, set to NAN");
+    coco_vector_set_to_nan(inner_problem->best_parameter, inner_problem->number_of_variables);
+  }  return problem;
+}
+#line 21 "f_gallagher.c"
+#line 1 "transform_obj_oscillate.c"
+/**
+ * @file transform_obj_oscillate.c
+ * @brief Implementation of oscillating the objective value.
+ */
+
+#include <assert.h>
+#include <math.h>
+
+#line 10 "transform_obj_oscillate.c"
+#line 11 "transform_obj_oscillate.c"
+
+/**
+ * @brief Evaluates the transformation.
+ */
+static void transform_obj_oscillate_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  static const double factor = 0.1;
+  size_t i;
+
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+  coco_evaluate_function(coco_problem_transformed_get_inner_problem(problem), x, y);
+
+  for (i = 0; i < problem->number_of_objectives; i++) {
+      if (y[i] != 0) {
+          double log_y;
+          log_y = log(fabs(y[i])) / factor;
+          if (y[i] > 0) {
+              y[i] = pow(exp(log_y + 0.49 * (sin(log_y) + sin(0.79 * log_y))), factor);
+          } else {
+              y[i] = -pow(exp(log_y + 0.49 * (sin(0.55 * log_y) + sin(0.31 * log_y))), factor);
+          }
+      }
+  }
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_obj_oscillate(coco_problem_t *inner_problem) {
+  coco_problem_t *problem;
+  problem = coco_problem_transformed_allocate(inner_problem, NULL, NULL, "transform_obj_oscillate");
+  problem->evaluate_function = transform_obj_oscillate_evaluate;
+  /* Compute best value */
+  /* Maybe not the most efficient solution */
+  transform_obj_oscillate_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+#line 22 "f_gallagher.c"
+#line 1 "transform_obj_power.c"
+/**
+ * @file transform_obj_power.c
+ * @brief Implementation of raising the objective value to the power of a given exponent.
+ */
+
+#include <assert.h>
+#include <math.h>
+
+#line 10 "transform_obj_power.c"
+#line 11 "transform_obj_power.c"
+
+/**
+ * @brief Data type for transform_obj_power.
+ */
+typedef struct {
+  double exponent;
+} transform_obj_power_data_t;
+
+/**
+ * @brief Evaluates the transformation.
+ */
+static void transform_obj_power_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  transform_obj_power_data_t *data;
+  size_t i;
+
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  data = (transform_obj_power_data_t *) coco_problem_transformed_get_data(problem);
+  coco_evaluate_function(coco_problem_transformed_get_inner_problem(problem), x, y);
+
+  for (i = 0; i < problem->number_of_objectives; i++) {
+      y[i] = pow(y[i], data->exponent);
+  }
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_obj_power(coco_problem_t *inner_problem, const double exponent) {
+  transform_obj_power_data_t *data;
+  coco_problem_t *problem;
+
+  data = (transform_obj_power_data_t *) coco_allocate_memory(sizeof(*data));
+  data->exponent = exponent;
+
+  problem = coco_problem_transformed_allocate(inner_problem, data, NULL, "transform_obj_power");
+  problem->evaluate_function = transform_obj_power_evaluate;
+  /* Compute best value */
+  transform_obj_power_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+#line 23 "f_gallagher.c"
+#line 1 "transform_obj_penalize.c"
+/**
+ * @file transform_obj_penalize.c
+ * @brief Implementation of adding a penalty to the objective value for solutions outside of the ROI in the
+ * decision space.
+ */
+
+#include <assert.h>
+
+#line 10 "transform_obj_penalize.c"
+#line 11 "transform_obj_penalize.c"
+
+/**
+ * @brief Data type for transform_obj_penalize.
+ */
+typedef struct {
+  double factor;
+} transform_obj_penalize_data_t;
+
+/**
+ * @brief Evaluates the transformation.
+ */
+static void transform_obj_penalize_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  transform_obj_penalize_data_t *data = (transform_obj_penalize_data_t *) coco_problem_transformed_get_data(problem);
+  const double *lower_bounds = problem->smallest_values_of_interest;
+  const double *upper_bounds = problem->largest_values_of_interest;
+  double penalty = 0.0;
+  size_t i;
+
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  for (i = 0; i < problem->number_of_variables; ++i) {
+    const double c1 = x[i] - upper_bounds[i];
+    const double c2 = lower_bounds[i] - x[i];
+    assert(lower_bounds[i] < upper_bounds[i]);
+    if (c1 > 0.0) {
+      penalty += c1 * c1;
+    } else if (c2 > 0.0) {
+      penalty += c2 * c2;
+    }
+  }
+  assert(coco_problem_transformed_get_inner_problem(problem) != NULL);
+  coco_evaluate_function(coco_problem_transformed_get_inner_problem(problem), x, y);
+
+  for (i = 0; i < problem->number_of_objectives; ++i) {
+    y[i] += data->factor * penalty;
+  }
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_obj_penalize(coco_problem_t *inner_problem, const double factor) {
+  coco_problem_t *problem;
+  transform_obj_penalize_data_t *data;
+  assert(inner_problem != NULL);
+
+  data = (transform_obj_penalize_data_t *) coco_allocate_memory(sizeof(*data));
+  data->factor = factor;
+  problem = coco_problem_transformed_allocate(inner_problem, data, NULL, "transform_obj_penalize");
+  problem->evaluate_function = transform_obj_penalize_evaluate;
+  /* No need to update the best value as the best parameter is feasible */
+  return problem;
+}
+#line 24 "f_gallagher.c"
+
+#line 1 "f_sphere.c"
 /**
  * @file f_sphere.c
  * @brief Implementation of the sphere function and problem.
@@ -7424,12 +7017,12 @@ static coco_problem_t *transform_vars_scale(coco_problem_t *inner_problem, const
 #include <stdio.h>
 #include <assert.h>
 
-#line 10 "code-experiments/src/f_sphere.c"
-#line 11 "code-experiments/src/f_sphere.c"
-#line 12 "code-experiments/src/f_sphere.c"
-#line 13 "code-experiments/src/f_sphere.c"
-#line 14 "code-experiments/src/f_sphere.c"
-#line 15 "code-experiments/src/f_sphere.c"
+#line 10 "f_sphere.c"
+#line 11 "f_sphere.c"
+#line 12 "f_sphere.c"
+#line 13 "f_sphere.c"
+#line 14 "f_sphere.c"
+#line 15 "f_sphere.c"
 
 /**
  * @brief Implements the sphere function without connections to any COCO structures.
@@ -7520,8 +7113,8 @@ static coco_problem_t *f_sphere_bbob_problem_allocate(const size_t function,
   return problem;
 }
 
-#line 21 "code-experiments/src/f_gallagher.c"
-#line 1 "code-experiments/src/transform_vars_gallagher_blockrotation.c"
+#line 26 "f_gallagher.c"
+#line 1 "transform_vars_gallagher_blockrotation.c"
 /**
  * @file transform_vars_gallagher_blockrotation.c
  * @brief Implementation of performing a block-rotation transformation on decision values for the Gallagher function.
@@ -7531,9 +7124,9 @@ static coco_problem_t *f_sphere_bbob_problem_allocate(const size_t function,
 
 #include <assert.h>
 
-#line 11 "code-experiments/src/transform_vars_gallagher_blockrotation.c"
-#line 12 "code-experiments/src/transform_vars_gallagher_blockrotation.c"
-#line 13 "code-experiments/src/transform_vars_gallagher_blockrotation.c"
+#line 11 "transform_vars_gallagher_blockrotation.c"
+#line 12 "transform_vars_gallagher_blockrotation.c"
+#line 13 "transform_vars_gallagher_blockrotation.c"
 /* #include "coco_utilities.c" */
 
 
@@ -7645,7 +7238,7 @@ static coco_problem_t *transform_vars_gallagher_blockrotation(coco_problem_t *in
 }
 
 
-#line 22 "code-experiments/src/f_gallagher.c"
+#line 27 "f_gallagher.c"
 /**
  * @brief A random permutation type for the Gallagher problem.
  *
@@ -7664,6 +7257,7 @@ typedef struct {
   double *xopt;
   double **rotation, **x_local, **arr_scales;
   size_t number_of_peaks;
+  double penalty_scale;
   double *peak_values;
   coco_problem_free_function_t old_free_problem;
 } f_gallagher_data_t;
@@ -7704,6 +7298,7 @@ static double f_gallagher_raw(const double *x, const size_t number_of_variables,
       f_pen += tmp * tmp;
     }
   }
+  f_pen = f_pen * data -> penalty_scale;
   f_add = f_pen;
   /* Transformation in search space */
   /* TODO: this should rather be done in f_gallagher */
@@ -7775,7 +7370,7 @@ static coco_problem_t *f_gallagher_bbob_problem_allocate(const size_t function,
                                                          const size_t dimension,
                                                          const size_t instance,
                                                          const long rseed,
-                                                         const size_t number_of_peaks,
+                                                         const void *args,
                                                          const char *problem_id_template,
                                                          const char *problem_name_template) {
 
@@ -7801,52 +7396,59 @@ static coco_problem_t *f_gallagher_bbob_problem_allocate(const size_t function,
   f_gallagher_permutation_t *rperm;
   double *random_numbers;
 
+  f_gallagher_args_t *f_gallagher_args;
+  f_gallagher_args = ((f_gallagher_args_t *) args);
+
+  size_t number_of_peaks = f_gallagher_args->number_of_peaks;
+  double penalty_scale = f_gallagher_args->penalty_scale;
   data = (f_gallagher_data_t *) coco_allocate_memory(sizeof(*data));
+
   /* Allocate temporary storage and space for the rotation matrices */
   data->number_of_peaks = number_of_peaks;
+  data->penalty_scale = penalty_scale;
   data->xopt = coco_allocate_vector(dimension);
   data->rotation = bbob2009_allocate_matrix(dimension, dimension);
-  data->x_local = bbob2009_allocate_matrix(dimension, number_of_peaks);
-  data->arr_scales = bbob2009_allocate_matrix(number_of_peaks, dimension);
+  data->x_local = bbob2009_allocate_matrix(dimension, data->number_of_peaks);
+  data->arr_scales = bbob2009_allocate_matrix(data->number_of_peaks, dimension);
 
-  if (number_of_peaks == peaks_101) {
+  if (data->number_of_peaks == peaks_101) {
     maxcondition1 = sqrt(maxcondition1);
     b = 10.;
     c = 5.;
-  } else if (number_of_peaks == peaks_21) {
+  } else if (data->number_of_peaks == peaks_21) {
     b = 9.8;
     c = 4.9;
   } else {
     coco_error("f_gallagher_bbob_problem_allocate(): '%lu' is a non-supported number of peaks",
-    		(unsigned long) number_of_peaks);
+    		(unsigned long) data->number_of_peaks);
   }
   data->rseed = rseed;
   bbob2009_compute_rotation(data->rotation, rseed, dimension);
 
   /* Initialize all the data of the inner problem */
-  random_numbers = coco_allocate_vector(number_of_peaks * dimension); /* This is large enough for all cases below */
-  bbob2009_unif(random_numbers, number_of_peaks - 1, data->rseed);
-  rperm = (f_gallagher_permutation_t *) coco_allocate_memory(sizeof(*rperm) * (number_of_peaks - 1));
-  for (i = 0; i < number_of_peaks - 1; ++i) {
+  random_numbers = coco_allocate_vector(data->number_of_peaks * dimension); /* This is large enough for all cases below */
+  bbob2009_unif(random_numbers, data->number_of_peaks - 1, data->rseed);
+  rperm = (f_gallagher_permutation_t *) coco_allocate_memory(sizeof(*rperm) * (data->number_of_peaks - 1));
+  for (i = 0; i < data->number_of_peaks - 1; ++i) {
     rperm[i].value = random_numbers[i];
     rperm[i].index = i;
   }
-  qsort(rperm, number_of_peaks - 1, sizeof(*rperm), f_gallagher_compare_doubles);
+  qsort(rperm, data->number_of_peaks - 1, sizeof(*rperm), f_gallagher_compare_doubles);
 
   /* Random permutation */
-  arrCondition = coco_allocate_vector(number_of_peaks);
+  arrCondition = coco_allocate_vector(data->number_of_peaks);
   arrCondition[0] = maxcondition1;
-  data->peak_values = coco_allocate_vector(number_of_peaks);
+  data->peak_values = coco_allocate_vector(data->number_of_peaks);
   data->peak_values[0] = 10;
-  for (i = 1; i < number_of_peaks; ++i) {
-    arrCondition[i] = pow(maxcondition, (double) (rperm[i - 1].index) / ((double) (number_of_peaks - 2)));
-    data->peak_values[i] = (double) (i - 1) / (double) (number_of_peaks - 2) * (fitvalues[1] - fitvalues[0])
+  for (i = 1; i < data->number_of_peaks; ++i) {
+    arrCondition[i] = pow(maxcondition, (double) (rperm[i - 1].index) / ((double) (data->number_of_peaks - 2)));
+    data->peak_values[i] = (double) (i - 1) / (double) (data->number_of_peaks - 2) * (fitvalues[1] - fitvalues[0])
         + fitvalues[0];
   }
   coco_free_memory(rperm);
 
   rperm = (f_gallagher_permutation_t *) coco_allocate_memory(sizeof(*rperm) * dimension);
-  for (i = 0; i < number_of_peaks; ++i) {
+  for (i = 0; i < data->number_of_peaks; ++i) {
     bbob2009_unif(random_numbers, dimension, data->rseed + (long) (1000 * i));
     for (j = 0; j < dimension; ++j) {
       rperm[j].value = random_numbers[j];
@@ -7860,11 +7462,11 @@ static coco_problem_t *f_gallagher_bbob_problem_allocate(const size_t function,
   }
   coco_free_memory(rperm);
 
-  bbob2009_unif(random_numbers, dimension * number_of_peaks, data->rseed);
+  bbob2009_unif(random_numbers, dimension * data->number_of_peaks, data->rseed);
   for (i = 0; i < dimension; ++i) {
     data->xopt[i] = 0.8 * (b * random_numbers[i] - c);
     problem->best_parameter[i] = 0.8 * (b * random_numbers[i] - c);
-    for (j = 0; j < number_of_peaks; ++j) {
+    for (j = 0; j < data->number_of_peaks; ++j) {
       data->x_local[i][j] = 0.;
       for (k = 0; k < dimension; ++k) {
         data->x_local[i][j] += data->rotation[i][k] * (b * random_numbers[j * dimension + k] - c);
@@ -8182,8 +7784,8 @@ static coco_problem_t *f_gallagher_permblockdiag_bbob_problem_allocate(const siz
   coco_free_memory(best_param_after_rotation);
   return problem;
 }
-#line 16 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_griewank_rosenbrock.c"
+#line 13 "suite_bbob_noisy.c"
+#line 1 "f_griewank_rosenbrock.c"
 /**
  * @file f_griewank_rosenbrock.c
  * @brief Implementation of the Griewank-Rosenbrock function and problem.
@@ -8193,21 +7795,28 @@ static coco_problem_t *f_gallagher_permblockdiag_bbob_problem_allocate(const siz
 #include <assert.h>
 #include <math.h>
 
-#line 11 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 12 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 13 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 14 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 15 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 16 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 17 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 18 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 19 "code-experiments/src/f_griewank_rosenbrock.c"
-#line 20 "code-experiments/src/f_griewank_rosenbrock.c"
+#line 11 "f_griewank_rosenbrock.c"
+#line 12 "f_griewank_rosenbrock.c"
+#line 13 "f_griewank_rosenbrock.c"
+#line 14 "f_griewank_rosenbrock.c"
+#line 15 "f_griewank_rosenbrock.c"
+#line 16 "f_griewank_rosenbrock.c"
+#line 17 "f_griewank_rosenbrock.c"
+#line 18 "f_griewank_rosenbrock.c"
+#line 19 "f_griewank_rosenbrock.c"
+#line 20 "f_griewank_rosenbrock.c"
+
+/**
+ * @brief Data type for the griewank rosenbrock problem
+ */
+typedef struct{
+  double facftrue;
+} f_griewank_rosenbrock_data_t;
 
 /**
  * @brief Implements the Griewank-Rosenbrock function without connections to any COCO structures.
  */
-static double f_griewank_rosenbrock_raw(const double *x, const size_t number_of_variables) {
+static double f_griewank_rosenbrock_raw(const double *x, const size_t number_of_variables, f_griewank_rosenbrock_data_t * data) {
 
   size_t i = 0;
   double tmp = 0;
@@ -8224,7 +7833,7 @@ static double f_griewank_rosenbrock_raw(const double *x, const size_t number_of_
     tmp = 100.0 * c1 * c1 + c2 * c2;
     result += tmp / 4000. - cos(tmp);
   }
-  result = 10. + 10. * result / (double) (number_of_variables - 1);
+  result = data->facftrue + data->facftrue * result / (double) (number_of_variables - 1);
 
   return result;
 }
@@ -8234,19 +7843,24 @@ static double f_griewank_rosenbrock_raw(const double *x, const size_t number_of_
  */
 static void f_griewank_rosenbrock_evaluate(coco_problem_t *problem, const double *x, double *y) {
   assert(problem->number_of_objectives == 1);
-  y[0] = f_griewank_rosenbrock_raw(x, problem->number_of_variables);
+  y[0] = f_griewank_rosenbrock_raw(x, problem->number_of_variables, (f_griewank_rosenbrock_data_t *) problem -> data);
   assert(y[0] + 1e-13 >= problem->best_value[0]);
 }
 
 /**
  * @brief Allocates the basic Griewank-Rosenbrock problem.
  */
-static coco_problem_t *f_griewank_rosenbrock_allocate(const size_t number_of_variables) {
+static coco_problem_t *f_griewank_rosenbrock_allocate(const size_t number_of_variables, double facftrue) {
 
   coco_problem_t *problem = coco_problem_allocate_from_scalars("Griewank Rosenbrock function",
       f_griewank_rosenbrock_evaluate, NULL, number_of_variables, -5.0, 5.0, 1);
   coco_problem_set_id(problem, "%s_d%02lu", "griewank_rosenbrock", number_of_variables);
 
+
+  f_griewank_rosenbrock_data_t *data;
+  data = (f_griewank_rosenbrock_data_t *) coco_allocate_memory(sizeof(*data));
+  data->facftrue = facftrue;
+  problem->data = data;
   /* Compute best solution */
   f_griewank_rosenbrock_evaluate(problem, problem->best_parameter, problem->best_value);
   return problem;
@@ -8259,6 +7873,7 @@ static coco_problem_t *f_griewank_rosenbrock_bbob_problem_allocate(const size_t 
                                                                    const size_t dimension,
                                                                    const size_t instance,
                                                                    const long rseed,
+                                                                   const void *args,
                                                                    const char *problem_id_template,
                                                                    const char *problem_name_template) {
   double fopt;
@@ -8285,7 +7900,10 @@ static coco_problem_t *f_griewank_rosenbrock_bbob_problem_allocate(const size_t 
     }
   }
 
-  problem = f_griewank_rosenbrock_allocate(dimension);
+
+  f_griewank_rosenbrock_args_t *f_griewank_rosenbrock_args;
+  f_griewank_rosenbrock_args = ((f_griewank_rosenbrock_args_t *) args);
+  problem = f_griewank_rosenbrock_allocate(dimension, f_griewank_rosenbrock_args->facftrue);
   problem = transform_obj_shift(problem, fopt);
   problem = transform_vars_shift(problem, shift, 0);
   bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
@@ -8320,6 +7938,7 @@ static coco_problem_t *f_griewank_rosenbrock_permblockdiag_bbob_bbob_problem_all
                                                                                       const size_t dimension,
                                                                                       const size_t instance,
                                                                                       const long rseed,
+                                                                                      const void *args,
                                                                                       const char *problem_id_template,
                                                                                       const char *problem_name_template) {
   double fopt;
@@ -8359,7 +7978,10 @@ static coco_problem_t *f_griewank_rosenbrock_permblockdiag_bbob_bbob_problem_all
   coco_compute_truncated_uniform_swap_permutation(P1, rseed + 2000000, dimension, nb_swaps, swap_range);
   coco_compute_truncated_uniform_swap_permutation(P2, rseed + 3000000, dimension, nb_swaps, swap_range);
   
-  problem = f_griewank_rosenbrock_allocate(dimension);
+  f_griewank_rosenbrock_args_t *f_griewank_rosenbrock_args;
+  f_griewank_rosenbrock_args = ((f_griewank_rosenbrock_args_t *) args);
+
+  problem = f_griewank_rosenbrock_allocate(dimension, f_griewank_rosenbrock_args->facftrue);
   problem = transform_vars_shift(problem, shift, 0);
   problem = transform_vars_scale(problem, scales);
   problem = transform_vars_permutation(problem, P2, dimension);
@@ -8399,9 +8021,2407 @@ static coco_problem_t *f_griewank_rosenbrock_permblockdiag_bbob_bbob_problem_all
   return problem;
 }
 
-#line 17 "code-experiments/src/suite_bbob.c"
-#line 18 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_katsuura.c"
+#line 14 "suite_bbob_noisy.c"
+#line 1 "f_rosenbrock.c"
+/**
+ * @file f_rosenbrock.c
+ * @brief Implementation of the Rosenbrock function and problem.
+ */
+
+#include <assert.h>
+
+#line 9 "f_rosenbrock.c"
+#line 10 "f_rosenbrock.c"
+#line 11 "f_rosenbrock.c"
+#line 12 "f_rosenbrock.c"
+#line 13 "f_rosenbrock.c"
+#line 14 "f_rosenbrock.c"
+#line 15 "f_rosenbrock.c"
+#line 16 "f_rosenbrock.c"
+#line 17 "f_rosenbrock.c"
+#line 18 "f_rosenbrock.c"
+
+/**
+ * @brief Implements the Rosenbrock function without connections to any COCO structures.
+ */
+static double f_rosenbrock_raw(const double *x, const size_t number_of_variables) {
+
+  size_t i = 0;
+  double result;
+  double s1 = 0.0, s2 = 0.0, tmp;
+
+  assert(number_of_variables > 1);
+
+  if (coco_vector_contains_nan(x, number_of_variables))
+  	return NAN;
+
+  for (i = 0; i < number_of_variables - 1; ++i) {
+    tmp = (x[i] * x[i] - x[i + 1]);
+    s1 += tmp * tmp;
+    tmp = (x[i] - 1.0);
+    s2 += tmp * tmp;
+  }
+  result = 100.0 * s1 + s2;
+
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_rosenbrock_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_rosenbrock_raw(x, problem->number_of_variables);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Allocates the basic Rosenbrock problem.
+ */
+static coco_problem_t *f_rosenbrock_allocate(const size_t number_of_variables) {
+
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("Rosenbrock function",
+      f_rosenbrock_evaluate, NULL, number_of_variables, -5.0, 5.0, 1.0);
+  coco_problem_set_id(problem, "%s_d%02lu", "rosenbrock", number_of_variables);
+
+  /* Compute best solution */
+  f_rosenbrock_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB Rosenbrock problem.
+ */
+static coco_problem_t *f_rosenbrock_bbob_problem_allocate(const size_t function,
+                                                          const size_t dimension,
+                                                          const size_t instance,
+                                                          const long rseed,
+                                                          const char *problem_id_template,
+                                                          const char *problem_name_template) {
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+  size_t i, block_size;
+  double *minus_one, factor;
+
+  minus_one = coco_allocate_vector(dimension);
+  xopt = coco_allocate_vector(dimension);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+  for (i = 0; i < dimension; ++i) {
+    minus_one[i] = -1.0;
+    xopt[i] *= 0.75;
+  }
+  fopt = bbob2009_compute_fopt(function, instance);
+  if (coco_strfind(problem_name_template, "BBOB large-scale suite") >= 0){
+    block_size = coco_rotation_matrix_block_size(dimension);
+    factor = coco_double_max(1.0, sqrt((double) block_size) / 8.0);
+  } else {
+    factor = coco_double_max(1.0, sqrt((double) dimension) / 8.0);
+  }
+
+  problem = f_rosenbrock_allocate(dimension);
+  problem = transform_vars_shift(problem, minus_one, 0);
+  problem = transform_vars_scale(problem, factor);
+  problem = transform_vars_shift(problem, xopt, 0);
+    
+  /*if large scale test-bed, normalize by dim*/
+  if (coco_strfind(problem_name_template, "BBOB large-scale suite") >= 0){
+        problem = transform_obj_norm_by_dim(problem);
+  }
+    
+  problem = transform_obj_shift(problem, fopt);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+
+  coco_free_memory(minus_one);
+  coco_free_memory(xopt);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB rotated Rosenbrock problem.
+ */
+static coco_problem_t *f_rosenbrock_rotated_bbob_problem_allocate(const size_t function,
+                                                                  const size_t dimension,
+                                                                  const size_t instance,
+                                                                  const long rseed,
+                                                                  const char *problem_id_template,
+                                                                  const char *problem_name_template) {
+
+  double fopt;
+  coco_problem_t *problem = NULL;
+  size_t row, column;
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double *current_row, **rot1, factor;
+  double tmp; /* Wassim: will serve to set the optimal solution "manually"*/
+
+  fopt = bbob2009_compute_fopt(function, instance);
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed, dimension);
+
+  factor = coco_double_max(1.0, sqrt((double) dimension) / 8.0);
+  /* Compute affine transformation */
+  for (row = 0; row < dimension; ++row) {
+    current_row = M + row * dimension;
+    for (column = 0; column < dimension; ++column) {
+      current_row[column] = factor * rot1[row][column];
+    }
+    b[row] = 0.5;
+  }
+  /*bbob2009_free_matrix(rot1, dimension);*/
+
+  problem = f_rosenbrock_allocate(dimension);
+  for (row = 0; row < dimension; row++) {
+    problem->best_parameter[row] = 0; /* Wassim: TODO: not a proper way of avoiding to trigger coco_warning("transform_vars_affine(): 'best_parameter' not updated, set to NAN")*/
+  }
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_obj_shift(problem, fopt);
+  for (column = 0; column < dimension; ++column) { /* Wassim: manually set xopt = rot1^T ones(dimension)/(2*factor) */
+    tmp = 0;
+    for (row = 0; row < dimension; ++row) {
+      tmp += rot1[row][column];
+    }
+    problem->best_parameter[column] = tmp / (2. * factor);
+  }
+
+  bbob2009_free_matrix(rot1, dimension);
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB permuted block-rotated Rosenbrock problem.
+ */
+static coco_problem_t *f_rosenbrock_permblockdiag_bbob_problem_allocate(const size_t function,
+                                                                        const size_t dimension,
+                                                                        const size_t instance,
+                                                                        const long rseed,
+                                                                        const char *problem_id_template,
+                                                                        const char *problem_name_template) {
+  
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+  double *minus_one, factor;
+  size_t i;
+
+  double **B;
+  const double *const *B_copy;
+  size_t *P1 = coco_allocate_vector_size_t(dimension);
+  size_t *P2 = coco_allocate_vector_size_t(dimension);
+  size_t *block_sizes;
+  size_t block_size;
+  size_t nb_blocks;
+  size_t swap_range;
+  size_t nb_swaps;
+  double *best_parameter = coco_allocate_vector(dimension); /* Manh: will serve to set the optimal solution "manually"*/
+
+  block_sizes = coco_get_block_sizes(&nb_blocks, dimension, "bbob-largescale");
+  block_size = coco_rotation_matrix_block_size(dimension);
+    
+  swap_range = coco_get_swap_range(dimension, "bbob-largescale");
+  nb_swaps = coco_get_nb_swaps(dimension, "bbob-largescale");
+
+  fopt = bbob2009_compute_fopt(function, instance);
+  factor = coco_double_max(1.0, sqrt((double) block_size) / 8.0);
+  minus_one = coco_allocate_vector(dimension);
+  xopt = coco_allocate_vector(dimension);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+  for (i = 0; i < dimension; ++i) {
+      minus_one[i] = -1.0;
+      xopt[i] *= 0.75;
+  }
+
+  B = coco_allocate_blockmatrix(dimension, block_sizes, nb_blocks);
+  B_copy = (const double *const *)B;
+
+  coco_compute_blockrotation(B, rseed, dimension, block_sizes, nb_blocks);
+  coco_compute_truncated_uniform_swap_permutation(P1, rseed + 2000000, dimension, nb_swaps, swap_range);
+  coco_compute_truncated_uniform_swap_permutation(P2, rseed + 3000000, dimension, nb_swaps, swap_range);
+
+  problem = f_rosenbrock_allocate(dimension);
+  problem = transform_vars_shift(problem, minus_one, 0);
+  problem = transform_vars_scale(problem, factor);
+  problem = transform_vars_permutation(problem, P2, dimension);
+  problem = transform_vars_blockrotation(problem, B_copy, dimension, block_sizes, nb_blocks);
+  problem = transform_vars_permutation(problem, P1, dimension);
+
+  problem = transform_vars_shift(problem, xopt, 0);
+  problem = transform_obj_norm_by_dim(problem);
+  problem = transform_obj_shift(problem, fopt);
+  
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+
+  coco_free_memory(xopt);
+  coco_free_memory(best_parameter);
+  coco_free_memory(minus_one);
+  coco_free_block_matrix(B, dimension);
+  coco_free_memory(P1);
+  coco_free_memory(P2);
+  coco_free_memory(block_sizes);
+  return problem;
+}
+
+
+#line 15 "suite_bbob_noisy.c"
+#line 1 "f_schaffers.c"
+/**
+ * @file f_schaffers.c
+ * @brief Implementation of the Schaffer's F7 function and problem, transformations not implemented for the
+ * moment.
+ */
+
+#include <stdio.h>
+#include <assert.h>
+#include <math.h>
+
+#line 12 "f_schaffers.c"
+#line 13 "f_schaffers.c"
+#line 14 "f_schaffers.c"
+#line 15 "f_schaffers.c"
+#line 1 "transform_vars_asymmetric.c"
+/**
+ * @file transform_vars_asymmetric.c
+ * @brief Implementation of performing an asymmetric transformation on decision values.
+ * @author ??
+ * @author Paul Dufosse
+ * @note Edited to fulfill needs from the constrained test bed.
+ */
+
+#include <math.h>
+#include <assert.h>
+
+#line 13 "transform_vars_asymmetric.c"
+#line 14 "transform_vars_asymmetric.c"
+#line 15 "transform_vars_asymmetric.c"
+
+/**
+ * @brief Data type for transform_vars_asymmetric.
+ */
+typedef struct {
+  double *x;
+  double beta;
+} transform_vars_asymmetric_data_t;
+
+/**
+ * @brief Data type for univariate function tasy_uv.
+ */
+typedef struct {
+  double beta;
+  size_t i;
+  size_t n;
+} tasy_data;
+
+/**
+ * @brief Univariate asymmetric non-linear transformation.
+ */
+static double tasy_uv(double xi, tasy_data *d) {
+  double yi;
+  double exponent;
+  if (xi > 0.0) {
+        exponent = 1.0
+            + ((d->beta * (double) (long) d->i) / ((double) (long) d->n - 1.0)) * sqrt(xi);
+        yi = pow(xi, exponent);
+      } else {
+        yi = xi;
+      }
+  return yi;
+}
+
+/**
+ * @brief Inverse of asymmetric non-linear transformation tasy_uv obtained with brentq.
+ */
+static double tasy_uv_inv(double yi, tasy_data *d) {
+  double xi;
+  xi = brentinv((callback_type) &tasy_uv, yi, d);
+  return xi;
+}
+
+
+/**
+ * @brief Multivariate, coordinate-wise, asymmetric non-linear transformation.
+ */
+static void tasy(transform_vars_asymmetric_data_t *data,
+                                              const double *x,
+                                              size_t number_of_variables) {
+  size_t i;
+  tasy_data *d;
+  d = coco_allocate_memory(sizeof(*d));
+
+  d->beta = data->beta;
+  d->n = number_of_variables;
+
+  for (i = 0; i < number_of_variables; ++i) {
+      d->i = i;
+      data->x[i] = tasy_uv(x[i], d);
+  }
+  coco_free_memory(d);
+}
+
+
+/**
+ * @brief Evaluates the transformed function.
+ */
+static void transform_vars_asymmetric_evaluate_function(coco_problem_t *problem, 
+                                                        const double *x, 
+                                                        double *y) {
+
+  double *cons_values;
+  int is_feasible;
+  transform_vars_asymmetric_data_t *data;
+  coco_problem_t *inner_problem;
+  
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  data = (transform_vars_asymmetric_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  tasy(data, x, problem->number_of_variables);
+  
+  coco_evaluate_function(inner_problem, data->x, y);
+  
+  if (problem->number_of_constraints > 0) {
+    cons_values = coco_allocate_vector(problem->number_of_constraints);
+    is_feasible = coco_is_feasible(problem, x, cons_values);
+    coco_free_memory(cons_values);    
+    if (is_feasible)
+      assert(y[0] + 1e-13 >= problem->best_value[0]);
+  }
+  else assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Evaluates the transformed constraint.
+ */
+static void transform_vars_asymmetric_evaluate_constraint(coco_problem_t *problem, 
+                                                          const double *x, 
+                                                          double *y,
+                                                          int update_counter) {
+  size_t i;
+  double exponent;
+  transform_vars_asymmetric_data_t *data;
+  coco_problem_t *inner_problem;
+  
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_constraints(problem));
+  	return;
+  }
+
+  data = (transform_vars_asymmetric_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  /* FIXME (OME): Old  pre-logger
+  tasy(data, x, problem->number_of_variables);
+
+  coco_evaluate_constraint(inner_problem, data->x, y);
+  */
+  for (i = 0; i < problem->number_of_variables; ++i) {
+    if (x[i] > 0.0) {
+      exponent = 1.0
+          + ((data->beta * (double) (long) i) / ((double) (long) problem->number_of_variables - 1.0)) * sqrt(x[i]);
+      data->x[i] = pow(x[i], exponent);
+    } else {
+      data->x[i] = x[i];
+    }
+  }
+  inner_problem->evaluate_constraint(inner_problem, data->x, y, update_counter);
+}
+
+static void transform_vars_asymmetric_free(void *thing) {
+  transform_vars_asymmetric_data_t *data = (transform_vars_asymmetric_data_t *) thing;
+  coco_free_memory(data->x);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_vars_asymmetric(coco_problem_t *inner_problem, const double beta) {
+  transform_vars_asymmetric_data_t *data;
+  coco_problem_t *problem;
+  
+  data = (transform_vars_asymmetric_data_t *) coco_allocate_memory(sizeof(*data));
+  data->x = coco_allocate_vector(inner_problem->number_of_variables);
+  data->beta = beta;
+  problem = coco_problem_transformed_allocate(inner_problem, data, 
+    transform_vars_asymmetric_free, "transform_vars_asymmetric");
+    
+  if (inner_problem->number_of_objectives > 0)
+    problem->evaluate_function = transform_vars_asymmetric_evaluate_function;
+    
+  if (inner_problem->number_of_constraints > 0)
+    problem->evaluate_constraint = transform_vars_asymmetric_evaluate_constraint;
+  
+  if (inner_problem->number_of_objectives > 0 && coco_problem_best_parameter_not_zero(inner_problem)) {
+    coco_warning("transform_vars_asymmetric(): 'best_parameter' not updated, set to NAN");
+    coco_vector_set_to_nan(inner_problem->best_parameter, inner_problem->number_of_variables);
+  }
+  return problem;
+}
+
+/**
+ * @brief Applies the inverse of the asymmetric transformation tasy to the initial solution.
+ * 
+ *        Takes xopt as input to check the solution remains in the bounds
+ *        If not, a curve search is performed
+ *        xopt is needed because transform_vars_shift is not yet called
+ *        in f_{function}_rotated_c_linear_cons_bbob_problem_allocate
+ */
+static void transform_inv_initial_asymmetric(coco_problem_t *problem, const double *xopt) {
+  size_t i;
+  size_t j;
+  int is_in_bounds;
+  double di;
+  double xi;
+  double *sol = NULL;
+  double halving_factor = .5;
+
+  transform_vars_asymmetric_data_t *data;
+  tasy_data *d;
+
+  sol = coco_allocate_vector(problem->number_of_variables);
+  d = coco_allocate_memory(sizeof(*d));
+
+  data = (transform_vars_asymmetric_data_t *) coco_problem_transformed_get_data(problem);
+
+  d->beta = data->beta;
+  d->n = problem->number_of_variables;
+
+  j = 0;
+  while (1) {
+
+    for (i = 0; i < problem->number_of_variables; ++i) {
+      d->i = i;
+      di = tasy_uv_inv(problem->initial_solution[i] * pow(halving_factor, (double) (long) j), d);
+      xi = di + xopt[i];
+      is_in_bounds = (int) (-5.0 < xi  && xi < 5.0);
+      /* Line search for the inverse-transformed feasible initial solution
+         to remain within the bounds
+        */
+      if (!is_in_bounds) {
+        j = j + 1;
+        break;
+      }
+      sol[i] = di;
+    }
+    if (!is_in_bounds && !coco_is_nan(di)){
+      continue;
+    }
+    else {
+      break;
+    }   
+  }
+  if (!coco_vector_contains_nan(sol, problem->number_of_variables)) {
+    for (i = 0; i < problem->number_of_variables; ++i) {
+      problem->initial_solution[i] = sol[i];
+    }
+  }
+  
+  coco_free_memory(d);
+  coco_free_memory(sol);
+}
+#line 16 "f_schaffers.c"
+#line 17 "f_schaffers.c"
+#line 18 "f_schaffers.c"
+#line 19 "f_schaffers.c"
+#line 20 "f_schaffers.c"
+#line 21 "f_schaffers.c"
+#line 22 "f_schaffers.c"
+
+/**
+ * @brief Data type for the schaffers problem
+ */
+typedef struct{
+  double conditioning;
+  double penalty_scale;
+} f_schaffers_data_t;
+
+/**
+ * @brief Implements the Schaffer's F7 function without connections to any COCO structures.
+ */
+static double f_schaffers_raw(const double *x, const size_t number_of_variables) {
+
+  size_t i = 0;
+  double result;
+
+  assert(number_of_variables > 1);
+
+  if (coco_vector_contains_nan(x, number_of_variables))
+  	return NAN;
+
+  /* Computation core */
+  result = 0.0;
+  for (i = 0; i < number_of_variables - 1; ++i) {
+    const double tmp = x[i] * x[i] + x[i + 1] * x[i + 1];
+    if (coco_is_inf(tmp) && coco_is_nan(sin(50.0 * pow(tmp, 0.1))))  /* sin(inf) -> nan */
+      /* the second condition is necessary to pass the integration tests under Windows and Linux */
+      return tmp;
+    result += pow(tmp, 0.25) * (1.0 + pow(sin(50.0 * pow(tmp, 0.1)), 2.0));
+  }
+  result = pow(result / ((double) (long) number_of_variables - 1.0), 2.0);
+
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_schaffers_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_schaffers_raw(x, problem->number_of_variables);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Allocates the basic Schaffer's F7 problem.
+ */
+static coco_problem_t *f_schaffers_allocate(const size_t number_of_variables) {
+
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("Schaffer's function",
+      f_schaffers_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
+  coco_problem_set_id(problem, "%s_d%02lu", "schaffers", number_of_variables);
+
+  /* Compute best solution */
+  f_schaffers_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB Schaffer's F7 problem.
+ */
+static coco_problem_t *f_schaffers_bbob_problem_allocate(const size_t function,
+                                                         const size_t dimension,
+                                                         const size_t instance,
+                                                         const long rseed,
+                                                         const void *args,
+                                                         const char *problem_id_template,
+                                                         const char *problem_name_template) {
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+  size_t i, j;
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double *current_row, **rot1, **rot2;
+
+  f_schaffers_args_t *f_schaffers_args;
+  f_schaffers_args = ((f_schaffers_args_t *) args);
+  f_schaffers_data_t *data;
+  data = (f_schaffers_data_t *) coco_allocate_memory(sizeof(*data));
+
+  data->conditioning = f_schaffers_args->conditioning;
+  data->penalty_scale = f_schaffers_args->penalty_scale;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  rot2 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
+  bbob2009_compute_rotation(rot2, rseed, dimension);
+  for (i = 0; i < dimension; ++i) {
+    b[i] = 0.0;
+    current_row = M + i * dimension;
+    for (j = 0; j < dimension; ++j) {
+      double exponent = 1.0 * (int) i / ((double) (long) dimension - 1.0);
+      current_row[j] = rot2[i][j] * pow(sqrt(data -> conditioning), exponent);
+    }
+  }
+
+  problem = f_schaffers_allocate(dimension);
+  problem = transform_obj_shift(problem, fopt);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_asymmetric(problem, 0.5);
+  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+  problem = transform_obj_penalize(problem, data->penalty_scale);
+
+  bbob2009_free_matrix(rot1, dimension);
+  bbob2009_free_matrix(rot2, dimension);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "4-multi-modal");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  coco_free_memory(xopt);
+  return problem;
+}
+
+
+/**
+ * @brief Creates the BBOB permuted block-rotated Schaffer's F7 problem.
+ */
+static coco_problem_t *f_schaffers_permblockdiag_bbob_problem_allocate(const size_t function,
+                                                                       const size_t dimension,
+                                                                       const size_t instance,
+                                                                       const long rseed,
+                                                                       const double conditioning,
+                                                                       const char *problem_id_template,
+                                                                       const char *problem_name_template) {
+    double *xopt, fopt;
+    coco_problem_t *problem = NULL;
+    double **B1;
+    double **B2;
+    const double *const *B1_copy;
+    const double *const *B2_copy;
+    size_t *P11 = coco_allocate_vector_size_t(dimension);
+    size_t *P21 = coco_allocate_vector_size_t(dimension);
+    size_t *P12 = coco_allocate_vector_size_t(dimension);
+    size_t *P22 = coco_allocate_vector_size_t(dimension);
+    size_t *block_sizes1;
+    size_t *block_sizes2;
+    size_t nb_blocks1;
+    size_t nb_blocks2;
+    size_t swap_range;
+    size_t nb_swaps;
+
+    const double penalty_factor = 10.0;
+
+    block_sizes1 = coco_get_block_sizes(&nb_blocks1, dimension, "bbob-largescale");
+    block_sizes2 = coco_get_block_sizes(&nb_blocks2, dimension, "bbob-largescale");
+    swap_range = coco_get_swap_range(dimension, "bbob-largescale");
+    nb_swaps = coco_get_nb_swaps(dimension, "bbob-largescale");
+    
+    xopt = coco_allocate_vector(dimension);
+    fopt = bbob2009_compute_fopt(function, instance);
+    bbob2009_compute_xopt(xopt, rseed, dimension);
+    
+    B1 = coco_allocate_blockmatrix(dimension, block_sizes1, nb_blocks1);
+    B2 = coco_allocate_blockmatrix(dimension, block_sizes2, nb_blocks2);
+    B1_copy = (const double *const *)B1;
+    B2_copy = (const double *const *)B2;
+    
+    coco_compute_blockrotation(B1, rseed + 1000000, dimension, block_sizes1, nb_blocks1);
+    coco_compute_blockrotation(B2, rseed, dimension, block_sizes2, nb_blocks2);
+    
+    coco_compute_truncated_uniform_swap_permutation(P11, rseed + 3000000, dimension, nb_swaps, swap_range);
+    coco_compute_truncated_uniform_swap_permutation(P21, rseed + 4000000, dimension, nb_swaps, swap_range);
+    coco_compute_truncated_uniform_swap_permutation(P12, rseed + 5000000, dimension, nb_swaps, swap_range);
+    coco_compute_truncated_uniform_swap_permutation(P22, rseed + 6000000, dimension, nb_swaps, swap_range);
+    
+    problem = f_schaffers_allocate(dimension);
+    problem = transform_vars_conditioning(problem, conditioning);
+    problem = transform_vars_permutation(problem, P21, dimension);
+    problem = transform_vars_blockrotation(problem, B2_copy, dimension, block_sizes2, nb_blocks2);
+    problem = transform_vars_permutation(problem, P11, dimension);
+    
+    problem = transform_vars_asymmetric(problem, 0.5);
+    problem = transform_vars_permutation(problem, P22, dimension);
+    problem = transform_vars_blockrotation(problem, B1_copy, dimension, block_sizes1, nb_blocks1);
+    problem = transform_vars_permutation(problem, P12, dimension);
+    
+    problem = transform_vars_shift(problem, xopt, 0);
+    /*problem = transform_obj_norm_by_dim(problem);*/ /* Wassim: there is already a normalization by dimension*/
+    problem = transform_obj_penalize(problem, penalty_factor);
+    problem = transform_obj_shift(problem, fopt);
+    
+    coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+    coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+    coco_problem_set_type(problem, "4-multi-modal");
+    
+    coco_free_block_matrix(B1, dimension);
+    coco_free_block_matrix(B2, dimension);
+    coco_free_memory(P11);
+    coco_free_memory(P21);
+    coco_free_memory(P12);
+    coco_free_memory(P22);
+    coco_free_memory(block_sizes1);
+    coco_free_memory(block_sizes2);
+    coco_free_memory(xopt);
+    return problem;
+}
+
+#line 16 "suite_bbob_noisy.c"
+#line 17 "suite_bbob_noisy.c"
+#line 1 "f_step_ellipsoid.c"
+/**
+ * @file f_step_ellipsoid.c
+ * @brief Implementation of the step ellipsoid function and problem.
+ *
+ * The BBOB step ellipsoid function intertwines the variable and objective transformations in such a way
+ * that it is hard to devise a composition of generic transformations to implement it. In the end one would
+ * have to implement several custom transformations which would be used solely by this problem. Therefore
+ * we opt to implement it as a monolithic function instead.
+ *
+ * TODO: It would be nice to have a generic step ellipsoid function to complement this one.
+ */
+#include <assert.h>
+#include <stdio.h>
+
+#line 16 "f_step_ellipsoid.c"
+#line 17 "f_step_ellipsoid.c"
+#line 18 "f_step_ellipsoid.c"
+#line 19 "f_step_ellipsoid.c"
+
+#line 21 "f_step_ellipsoid.c"
+#line 22 "f_step_ellipsoid.c"
+#line 23 "f_step_ellipsoid.c"
+#line 24 "f_step_ellipsoid.c"
+#line 25 "f_step_ellipsoid.c"
+#line 1 "transform_vars_round_step.c"
+/**
+ * @file transform_vars_round_step.c
+ * @brief Implementation of rounding the variables for the step-ellipsoid function
+ * TODO: should this be a helper function instead?
+ */
+
+#include <assert.h>
+
+#line 10 "transform_vars_round_step.c"
+#line 11 "transform_vars_round_step.c"
+#line 12 "transform_vars_round_step.c"
+
+/**
+ * @brief Data type for transform_vars_round_step.
+ */
+typedef struct {
+  double alpha;
+  double *rounded_x;
+} transform_vars_round_step_data_t;
+
+/**
+ * @brief Data type to be used in problem->versatile_data
+ */
+typedef struct {
+  double zhat_1; /**< @brief contains the value of \hat{z}_1 that is used to compute the fintess */ 
+} f_step_ellipsoid_versatile_data_t;
+
+
+/**
+ * @brief Evaluates the transformation.
+ */
+static void transform_vars_round_step_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  size_t i;
+  transform_vars_round_step_data_t *data;
+  coco_problem_t *inner_problem;
+  
+  data = (transform_vars_round_step_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+  /* multiplication by d to counter-balance the normalization by d*/
+  ((f_step_ellipsoid_versatile_data_t *) problem->versatile_data)->zhat_1 = fabs(x[0]) * (double) inner_problem->number_of_variables;/* TODO: Discuss: consider not pre-imptively multiplying by dim to not change the outcome of the max in the core function even though we might want to keep it as it is since otherwise, the sum part of the max may take over as dim increases */
+  for (i = 0; i < inner_problem->number_of_variables; ++i) {
+    if (fabs(x[i]) > 0.5){
+      data->rounded_x[i] = coco_double_round(x[i]);
+    } else {
+      data->rounded_x[i] = coco_double_round(data->alpha * x[i]) / data->alpha;
+    }
+  }
+  coco_evaluate_function(inner_problem, data->rounded_x, y);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Frees the data object.
+ */
+static void transform_vars_round_step_free(void *thing) {
+  transform_vars_round_step_data_t *data = (transform_vars_round_step_data_t *) thing;
+  coco_free_memory(data->rounded_x);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_vars_round_step(coco_problem_t *inner_problem, const double alpha) {
+  transform_vars_round_step_data_t *data;
+  coco_problem_t *problem;
+  size_t i;
+  
+  data = (transform_vars_round_step_data_t *) coco_allocate_memory(sizeof(*data));
+  data->rounded_x = coco_allocate_vector(inner_problem->number_of_variables + 1);
+  data->alpha = alpha;
+  
+  problem = coco_problem_transformed_allocate(inner_problem, data, transform_vars_round_step_free, "transform_vars_round_step");
+  problem->evaluate_function = transform_vars_round_step_evaluate;
+  /* Compute best parameter */
+  for (i = 0; i < problem->number_of_variables; i++) {
+    if (fabs(problem->best_parameter[i]) > 0.5) {
+      problem->best_parameter[i] = coco_double_round(problem->best_parameter[i]);
+    } else {
+      problem->best_parameter[i] = coco_double_round(data->alpha * problem->best_parameter[i]) / data->alpha;
+    }
+  }
+  return problem;
+}
+#line 26 "f_step_ellipsoid.c"
+#line 27 "f_step_ellipsoid.c"
+
+
+/**
+ * @brief Data type for the step ellipsoid problem.
+ */
+typedef struct {
+  double *x, *xx;
+  double *xopt, fopt, penalty_scale;
+  double **rot1, **rot2;
+} f_step_ellipsoid_data_t;
+
+/**
+ * @brief Implements the step ellipsoid function without connections to any COCO structures.
+ */
+static double f_step_ellipsoid_raw(const double *x, const size_t number_of_variables, const f_step_ellipsoid_data_t *data) {
+  
+  static const double condition = 100;
+  static const double alpha = 10.0;
+  size_t i, j;
+  double penalty = 0.0, x1;
+  double result;
+  
+  assert(number_of_variables > 1);
+
+  if (coco_vector_contains_nan(x, number_of_variables))
+  	return NAN;
+
+  for (i = 0; i < number_of_variables; ++i) {
+    double tmp;
+    tmp = fabs(x[i]) - 5.0;
+    if (tmp > 0.0)
+      penalty += tmp * tmp;
+  }
+  penalty = penalty * (data -> penalty_scale);
+  for (i = 0; i < number_of_variables; ++i) {
+    double c1;
+    data->x[i] = 0.0;
+    c1 = sqrt(pow(condition / 10., (double) i / (double) (number_of_variables - 1)));
+    for (j = 0; j < number_of_variables; ++j) {
+      data->x[i] += c1 * data->rot2[i][j] * (x[j] - data->xopt[j]);
+    }
+  }
+  x1 = data->x[0];
+  
+  for (i = 0; i < number_of_variables; ++i) {
+    if (fabs(data->x[i]) > 0.5) /* TODO: Documentation: no fabs() in documentation */
+      data->x[i] = coco_double_round(data->x[i]);
+    else
+      data->x[i] = coco_double_round(alpha * data->x[i]) / alpha;
+  }
+  
+  for (i = 0; i < number_of_variables; ++i) {
+    data->xx[i] = 0.0;
+    for (j = 0; j < number_of_variables; ++j) {
+      data->xx[i] += data->rot1[i][j] * data->x[j];
+    }
+  }
+  
+  /* Computation core */
+  result = 0.0;
+  for (i = 0; i < number_of_variables; ++i) {
+    double exponent;
+    exponent = (double) (long) i / ((double) (long) number_of_variables - 1.0);
+    result += pow(condition, exponent) * data->xx[i] * data->xx[i];
+  }
+  result = 0.1 * coco_double_max(fabs(x1) * 1.0e-4, result) + penalty + data->fopt;
+  
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_step_ellipsoid_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_step_ellipsoid_raw(x, problem->number_of_variables, (f_step_ellipsoid_data_t *) problem->data);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Frees the step ellipsoid data object.
+ */
+static void f_step_ellipsoid_free(coco_problem_t *problem) {
+  f_step_ellipsoid_data_t *data;
+  data = (f_step_ellipsoid_data_t *) problem->data;
+  coco_free_memory(data->x);
+  coco_free_memory(data->xx);
+  coco_free_memory(data->xopt);
+  bbob2009_free_matrix(data->rot1, problem->number_of_variables);
+  bbob2009_free_matrix(data->rot2, problem->number_of_variables);
+  /* Let the generic free problem code deal with all of the coco_problem_t fields */
+  problem->problem_free_function = NULL;
+  coco_problem_free(problem);
+}
+
+/**
+ * @brief Creates the BBOB step ellipsoid problem.
+ *
+ * @note There is no separate basic allocate function.
+ */
+static coco_problem_t *f_step_ellipsoid_bbob_problem_allocate(const size_t function,
+                                                              const size_t dimension,
+                                                              const size_t instance,
+                                                              const long rseed,
+                                                              const void *args,
+                                                              const char *problem_id_template,
+                                                              const char *problem_name_template) {
+  
+  f_step_ellipsoid_data_t *data;
+  size_t i;
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("step ellipsoid function",
+                                                               f_step_ellipsoid_evaluate, f_step_ellipsoid_free, dimension, -5.0, 5.0, 0);
+  
+  data = (f_step_ellipsoid_data_t *) coco_allocate_memory(sizeof(*data));
+  /* Allocate temporary storage and space for the rotation matrices */
+  data->x = coco_allocate_vector(dimension);
+  data->xx = coco_allocate_vector(dimension);
+  data->xopt = coco_allocate_vector(dimension);
+  data->rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  data->rot2 = bbob2009_allocate_matrix(dimension, dimension);
+
+  f_step_ellipsoid_args_t *f_step_ellipsoid_args;
+  f_step_ellipsoid_args = ((f_step_ellipsoid_args_t *) args);
+
+  double penalty_scale = f_step_ellipsoid_args->penalty_scale;
+  data->fopt = bbob2009_compute_fopt(function, instance);
+  data->penalty_scale = penalty_scale;
+  bbob2009_compute_xopt(data->xopt, rseed, dimension);
+  bbob2009_compute_rotation(data->rot1, rseed + 1000000, dimension);
+  bbob2009_compute_rotation(data->rot2, rseed, dimension);
+  
+  problem->data = data;
+  
+  /* Compute best solution
+   *
+   * OME: Dirty hack for now because I did not want to invert the
+   * transformations to find the best_parameter :/
+   */
+  for (i = 0; i < problem->number_of_variables; i++) {
+    problem->best_parameter[i] = data->xopt[i];
+  }
+  problem->best_value[0] = data->fopt;
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+  
+  return problem;
+}
+
+/**
+ * @brief Implements the step ellipsoid function without connections to any COCO structures.
+ */
+static double f_step_ellipsoid_core(const double *x, const size_t number_of_variables, f_step_ellipsoid_versatile_data_t *f_step_ellipsoid_versatile_data) {
+  
+  static const double condition = 100;
+  size_t i;
+  double result;
+  result = 0.0;
+  
+  for (i = 0; i < number_of_variables; ++i) {
+    double exponent;
+    exponent = (double) (long) i / ((double) (long) number_of_variables - 1.0);
+    result += pow(condition, exponent) * x[i] * x[i];
+  }
+  result = 0.1 * coco_double_max(f_step_ellipsoid_versatile_data->zhat_1 * 1.0e-4, result);
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the ls COCO problem.
+ */
+static void f_step_ellipsoid_permblock_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_step_ellipsoid_core(x, problem->number_of_variables, (f_step_ellipsoid_versatile_data_t *) problem->versatile_data);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief allows to free the versatile_data part of the problem.
+ */
+static void f_step_ellipsoid_versatile_data_free(coco_problem_t *problem) {
+  coco_free_memory((f_step_ellipsoid_versatile_data_t *) problem->versatile_data);
+  problem->versatile_data = NULL;
+  problem->problem_free_function = NULL;
+  coco_problem_free(problem);
+}
+
+/**
+ * @brief Allocates the basic step ellipsoid problem.
+ * an additional coordinate is added that will contain the value of \hat{z}_1 but that is ignored by functions other that f_step_ellipsoid_core and transform_vars_round_step. The latter sets it.
+ */
+static coco_problem_t *f_step_ellipsoid_allocate(const size_t number_of_variables) {
+  
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("step ellipsoid function",
+                                                               f_step_ellipsoid_permblock_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
+  problem->versatile_data = (f_step_ellipsoid_versatile_data_t *) coco_allocate_memory(sizeof(f_step_ellipsoid_versatile_data_t));
+  ((f_step_ellipsoid_versatile_data_t *) problem->versatile_data)->zhat_1 = 0;/*needed for xopt evaluation*/
+  /* add the free function of the allocated versatile_data*/
+  problem->problem_free_function = f_step_ellipsoid_versatile_data_free;
+  
+  coco_problem_set_id(problem, "%s_d%02lu", "step_ellipsoid", number_of_variables);
+  /* Compute best solution, here done outside after the zhat is set to the best_value */
+  f_step_ellipsoid_permblock_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB permuted block-rotated step ellipsoid problem.
+ *
+ * Wassim: TODO: consider implementing it sub-problem style
+ * Wassim: TODO: make the zhat1 value default to x1 when no transformation is applied and the data type defined here
+ */
+static coco_problem_t *f_step_ellipsoid_permblockdiag_bbob_problem_allocate(const size_t function,
+                                                                            const size_t dimension,
+                                                                            const size_t instance,
+                                                                            const long rseed,
+                                                                            const char *problem_id_template,
+                                                                            const char *problem_name_template) {
+  double alpha = 10.; /*parameter of rounding*/
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+  double **B1, **B2;
+  const double *const *B1_copy;
+  const double *const *B2_copy;
+  size_t *P11, *P12, *P21, *P22;
+  size_t *block_sizes1, *block_sizes2, nb_blocks1, nb_blocks2, swap_range1, swap_range2, nb_swaps1, nb_swaps2;
+  double penalty_factor = 1.;
+  
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+  
+  block_sizes1 = coco_get_block_sizes(&nb_blocks1, dimension, "bbob-largescale");
+  block_sizes2 = coco_get_block_sizes(&nb_blocks2, dimension, "bbob-largescale");
+  swap_range1 = coco_get_swap_range(dimension, "bbob-largescale");
+  swap_range2 = coco_get_swap_range(dimension, "bbob-largescale");
+  nb_swaps1 = coco_get_nb_swaps(dimension, "bbob-largescale");
+  nb_swaps2 = coco_get_nb_swaps(dimension, "bbob-largescale");
+
+  B1 = coco_allocate_blockmatrix(dimension, block_sizes1, nb_blocks1);
+  B2 = coco_allocate_blockmatrix(dimension, block_sizes2, nb_blocks2);
+  B1_copy = (const double *const *)B1;
+  B2_copy = (const double *const *)B2;
+  coco_compute_blockrotation(B1, rseed + 1000000, dimension, block_sizes1, nb_blocks1);
+  coco_compute_blockrotation(B2, rseed, dimension, block_sizes2, nb_blocks2);
+
+  P11 = coco_allocate_vector_size_t(dimension);
+  P12 = coco_allocate_vector_size_t(dimension);
+  P21 = coco_allocate_vector_size_t(dimension);
+  P22 = coco_allocate_vector_size_t(dimension);
+  coco_compute_truncated_uniform_swap_permutation(P11, rseed + 2000000, dimension, nb_swaps1, swap_range1);
+  coco_compute_truncated_uniform_swap_permutation(P12, rseed + 3000000, dimension, nb_swaps1, swap_range1);
+  coco_compute_truncated_uniform_swap_permutation(P21, rseed + 4000000, dimension, nb_swaps2, swap_range2);
+  coco_compute_truncated_uniform_swap_permutation(P22, rseed + 5000000, dimension, nb_swaps2, swap_range2);
+
+  problem = f_step_ellipsoid_allocate(dimension);
+
+  problem = transform_vars_permutation(problem, P22, dimension);
+  problem = transform_vars_blockrotation(problem, B1_copy, dimension, block_sizes1, nb_blocks1);
+  problem = transform_vars_permutation(problem, P21, dimension);
+  problem = transform_vars_round_step(problem, alpha);
+  
+  problem = transform_vars_conditioning(problem, 10.0);
+  problem = transform_vars_permutation(problem, P12, dimension);
+  problem = transform_vars_blockrotation(problem, B2_copy, dimension, block_sizes2, nb_blocks2);
+  problem = transform_vars_permutation(problem, P11, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+
+  problem = transform_obj_norm_by_dim(problem);
+  problem = transform_obj_penalize(problem, penalty_factor);
+  problem = transform_obj_shift(problem, fopt);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+
+  coco_free_block_matrix(B1, dimension);
+  coco_free_block_matrix(B2, dimension);
+  coco_free_memory(P11);
+  coco_free_memory(P12);
+  coco_free_memory(P21);
+  coco_free_memory(P22);
+  coco_free_memory(block_sizes1);
+  coco_free_memory(block_sizes2);
+  coco_free_memory(xopt);
+  
+  return problem;
+}
+#line 18 "suite_bbob_noisy.c"
+
+static coco_suite_t *coco_suite_allocate(const char *suite_name,
+                                         const size_t number_of_functions,
+                                         const size_t number_of_dimensions,
+                                         const size_t *dimensions,
+                                         const char *default_instances,
+                                         const int known_optima);
+
+/**
+ * @brief Sets the dimensions and default instances for the bbob suite.
+ */
+static coco_suite_t *suite_bbob_noisy_initialize(void) {
+
+  coco_suite_t *suite;
+  const size_t dimensions[] = { 2, 3, 5, 10, 20, 40 };
+  const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
+
+  /* IMPORTANT: Make sure to change the default instance for every new workshop! */
+  suite = coco_suite_allocate("bbob-noisy", 30, num_dimensions, dimensions, "year:2009", 1);
+
+  return suite;
+}
+
+
+
+/**
+ * @brief Sets the instances associated with years for the bbob suite.
+ */
+static const char *suite_bbob_noisy_get_instances_by_year(const int year) {
+
+  if (year <= 2009) {
+    return "1-15";
+  }
+  else {
+    coco_error("suite_bbob_noisy_get_instances_by_year(): year %d not defined for suite bbob-noisy", year);
+    return NULL;
+  }
+}
+
+
+/**
+ * @brief Creates and returns a BBOB problem without needing the actual bbob suite.
+ *
+ * Useful for other suites as well (see for example suite_biobj.c).
+ */
+static coco_problem_t *coco_get_bbob_noisy_problem(const size_t function,
+                                             const size_t dimension,
+                                             const size_t instance) {
+  coco_problem_t *problem = NULL;
+  coco_problem_t *inner_problem = NULL;
+
+  const char *problem_id_template = "bbob_noisy_f%lu_i%02lu_d%02lu";
+  const char *problem_name_template = "BBOB-NOISY suite problem f%lu instance %lu in %luD";
+
+  long rseed;
+  const long rseed_1  = (long) (1 + 10000 * instance);
+  const long rseed_8  = (long) (8 + 10000 * instance);
+  const long rseed_7  = (long) (7 + 10000 * instance);
+  const long rseed_10 = (long) (10 + 10000 * instance);
+  const long rseed_14 = (long) (14 + 10000 * instance);
+  const long rseed_17 = (long) (17 + 10000 * instance);
+  const long rseed_19 = (long) (19 + 10000 * instance);
+  const long rseed_21 = (long) (21 + 10000 * instance);
+
+
+  if (function == 101){
+    rseed = rseed_1;
+    inner_problem = f_sphere_bbob_problem_allocate(
+      function, 
+      dimension, 
+      instance, 
+      rseed, 
+      problem_id_template, 
+      problem_name_template         
+    );
+    double beta = 0.01;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  102){
+    rseed = rseed_1;
+    inner_problem = f_sphere_bbob_problem_allocate(
+      function, 
+      dimension, 
+      instance, 
+      rseed, 
+      problem_id_template, 
+      problem_name_template         
+    );
+    double alpha = 0.01 * (0.49 + 1 / (double) dimension);
+    double beta = 0.01;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  103){
+    rseed = rseed_1;
+    inner_problem = f_sphere_bbob_problem_allocate(
+      function, 
+      dimension, 
+      instance, 
+      rseed, 
+      problem_id_template, 
+      problem_name_template         
+    );
+    double alpha = 0.01;
+    double p = 0.05;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  104){
+    rseed = rseed_8;
+    inner_problem = f_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template   
+    );
+    double beta = 0.01;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  105){
+    rseed = rseed_8;
+    inner_problem = f_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template   
+    );
+    double alpha = 0.01 * (0.49 + 1 / (double) dimension);
+    double beta = 0.01;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  106){
+    rseed = rseed_8;
+    inner_problem = f_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template   
+    );
+    double alpha = 0.01;
+    double p = 0.05;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  107){
+    rseed = rseed_1;
+    inner_problem = f_sphere_bbob_problem_allocate(
+      function, 
+      dimension, 
+      instance, 
+      rseed, 
+      problem_id_template, 
+      problem_name_template         
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  108){
+    rseed = rseed_1;
+    inner_problem = f_sphere_bbob_problem_allocate(
+      function, 
+      dimension, 
+      instance, 
+      rseed, 
+      problem_id_template, 
+      problem_name_template         
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  109){
+    rseed = rseed_1;
+    inner_problem = f_sphere_bbob_problem_allocate(
+      function, 
+      dimension, 
+      instance, 
+      rseed, 
+      problem_id_template, 
+      problem_name_template         
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  110){
+    rseed = rseed_8;
+    inner_problem = f_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template 
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  111){
+    rseed = rseed_8;
+    inner_problem = f_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template 
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  112){
+    rseed = rseed_8;
+    inner_problem = f_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template 
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  113){
+    rseed = rseed_7;
+    f_step_ellipsoid_args_t args;
+    args.penalty_scale = 0.0;
+    inner_problem = f_step_ellipsoid_bbob_problem_allocate( 
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  114){
+    rseed = rseed_7;
+    f_step_ellipsoid_args_t args;
+    args.penalty_scale = 0.0;
+    inner_problem = f_step_ellipsoid_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  115){
+    rseed = rseed_7;
+    f_step_ellipsoid_args_t args;
+    args.penalty_scale = 0.0;
+    inner_problem = f_step_ellipsoid_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  116){
+    rseed = rseed_10;
+    f_ellipsoid_args_t args;
+    args.conditioning = 1.0e4;
+    inner_problem = f_ellipsoid_rotated_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  117){
+    rseed = rseed_10;
+    f_ellipsoid_args_t args;
+    args.conditioning = 1.0e4;
+    inner_problem = f_ellipsoid_rotated_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  118){rseed = rseed_10;
+    f_ellipsoid_args_t args;
+    args.conditioning = 1.0e4;
+    inner_problem = f_ellipsoid_rotated_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  119){
+    rseed = rseed_14;
+    inner_problem = f_different_powers_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  120){
+    rseed = rseed_14;
+    inner_problem = f_different_powers_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  121){
+    rseed = rseed_14;
+    inner_problem = f_different_powers_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  122){
+    rseed = rseed_17;
+    f_schaffers_args_t args;
+    args.conditioning = 10.0;
+    args.penalty_scale = 0.0;
+    inner_problem = f_schaffers_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  123){
+    rseed = rseed_17;
+    f_schaffers_args_t args;
+    args.conditioning = 10.0;
+    args.penalty_scale = 0.0;
+    inner_problem = f_schaffers_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args, 
+        problem_id_template,
+        problem_name_template
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  124){
+    rseed = rseed_17;
+    f_schaffers_args_t args;
+    args.conditioning = 10.0;
+    args.penalty_scale = 0.0;
+    inner_problem = f_schaffers_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,        
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  125){
+    rseed = rseed_19;
+    f_griewank_rosenbrock_args_t args;
+    args.facftrue = 1.0;
+    inner_problem = f_griewank_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  126){
+    rseed = rseed_19;
+    f_griewank_rosenbrock_args_t args;
+    args.facftrue = 1.0;
+    inner_problem = f_griewank_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  127){
+   rseed = rseed_19;
+    f_griewank_rosenbrock_args_t args;
+    args.facftrue = 1.0;
+    inner_problem = f_griewank_rosenbrock_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args, 
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  } else if (function ==  128){
+    rseed = rseed_21;
+    f_gallagher_args_t args;
+    args.penalty_scale = 0.0;
+    args.number_of_peaks = (size_t) 101;
+    inner_problem = f_gallagher_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double beta = 1.0;
+    problem = transform_obj_gaussian_noise(inner_problem, beta);
+  } else if (function ==  129){
+    rseed = rseed_21;
+    f_gallagher_args_t args;
+    args.penalty_scale = 0.0;
+    args.number_of_peaks = (size_t) 101;
+    inner_problem = f_gallagher_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 0.49 + 1.0 / (double) dimension;
+    double beta = 1.0;
+    problem = transform_obj_uniform_noise(inner_problem, alpha, beta);
+  } else if (function ==  130){
+    rseed = rseed_21;
+    f_gallagher_args_t args;
+    args.penalty_scale = 0.0;
+    args.number_of_peaks = (size_t) 101;
+    inner_problem = f_gallagher_bbob_problem_allocate(
+        function, 
+        dimension, 
+        instance, 
+        rseed,
+        &args,
+        problem_id_template, 
+        problem_name_template
+    );
+    double alpha = 1.0;
+    double p = 0.2;
+    problem = transform_obj_cauchy_noise(inner_problem, alpha, p);
+  }else {
+    coco_error("coco_get_bbob_noisy_problem(): cannot retrieve problem f%lu instance %lu in %luD",
+    		(unsigned long) function, (unsigned long) instance, (unsigned long) dimension);
+    return NULL; /* Never reached */
+  }
+  return problem;
+}
+
+/**
+ * @brief Returns the problem from the bbob suite that corresponds to the given parameters.
+ *
+ * @param suite The COCO suite.
+ * @param function Index of the function (starting from 0).
+ * @param dimension_idx Index of the dimension (starting from 0).
+ * @param instance_idx Index of the instance (starting from 0).
+ * @return The problem that corresponds to the given parameters.
+ */
+static coco_problem_t *suite_bbob_noisy_get_problem( coco_suite_t *suite,
+                                              const size_t function_idx,
+                                              const size_t dimension_idx,
+                                              const size_t instance_idx) {
+
+  coco_problem_t *problem = NULL;
+
+  const size_t function = suite->functions[function_idx];
+  const size_t dimension = suite->dimensions[dimension_idx];
+  const size_t instance = suite->instances[instance_idx];
+
+  problem = coco_get_bbob_noisy_problem(function, dimension, instance);
+
+  problem -> suite_dep_function = function;
+  problem -> suite_dep_instance = instance;
+  problem -> suite_dep_index = coco_suite_encode_problem_index(suite, function_idx, dimension_idx, instance_idx);
+  return problem;
+}
+#line 19 "coco_suite.c"
+#line 1 "suite_bbob.c"
+/**
+ * @file suite_bbob.c
+ * @brief Implementation of the bbob suite containing 24 noiseless single-objective functions in 6
+ * dimensions.
+ */
+
+#line 8 "suite_bbob.c"
+
+#line 1 "f_attractive_sector.c"
+/**
+ * @file f_attractive_sector.c
+ * @brief Implementation of the attractive sector function and problem.
+ */
+
+#include <assert.h>
+#include <math.h>
+
+#line 10 "f_attractive_sector.c"
+#line 11 "f_attractive_sector.c"
+#line 12 "f_attractive_sector.c"
+#line 13 "f_attractive_sector.c"
+#line 14 "f_attractive_sector.c"
+#line 15 "f_attractive_sector.c"
+#line 16 "f_attractive_sector.c"
+#line 17 "f_attractive_sector.c"
+#line 18 "f_attractive_sector.c"
+#line 19 "f_attractive_sector.c"
+#line 20 "f_attractive_sector.c"
+#line 21 "f_attractive_sector.c"
+
+/**
+ * @brief Data type for the attractive sector problem.
+ */
+typedef struct {
+  double *xopt;
+} f_attractive_sector_data_t;
+
+/**
+ * @brief Implements the attractive sector function without connections to any COCO structures.
+ */
+static double f_attractive_sector_raw(const double *x,
+                                      const size_t number_of_variables,
+                                      f_attractive_sector_data_t *data) {
+  size_t i;
+  double result;
+
+  if (coco_vector_contains_nan(x, number_of_variables))
+  	return NAN;
+
+  result = 0.0;
+  for (i = 0; i < number_of_variables; ++i) {
+    if (data->xopt[i] * x[i] > 0.0) {
+      result += 100.0 * 100.0 * x[i] * x[i];
+    } else {
+      result += x[i] * x[i];
+    }
+  }
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_attractive_sector_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_attractive_sector_raw(x, problem->number_of_variables, (f_attractive_sector_data_t *) problem->data);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Frees the attractive sector data object.
+ */
+static void f_attractive_sector_free(coco_problem_t *problem) {
+  f_attractive_sector_data_t *data;
+  data = (f_attractive_sector_data_t *) problem->data;
+  coco_free_memory(data->xopt);
+  problem->problem_free_function = NULL;
+  coco_problem_free(problem);
+}
+
+/**
+ * @brief Allocates the basic attractive sector problem.
+ */
+static coco_problem_t *f_attractive_sector_allocate(const size_t number_of_variables, const double *xopt) {
+
+  f_attractive_sector_data_t *data;
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("attractive sector function",
+      f_attractive_sector_evaluate, f_attractive_sector_free, number_of_variables, -5.0, 5.0, 0.0);
+  coco_problem_set_id(problem, "%s_d%02lu", "attractive_sector", number_of_variables);
+
+  data = (f_attractive_sector_data_t *) coco_allocate_memory(sizeof(*data));
+  data->xopt = coco_duplicate_vector(xopt, number_of_variables);
+  problem->data = data;
+
+  /* Compute best solution */
+  f_attractive_sector_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB attractive sector problem.
+ */
+static coco_problem_t *f_attractive_sector_bbob_problem_allocate(const size_t function,
+                                                                 const size_t dimension,
+                                                                 const size_t instance,
+                                                                 const long rseed,
+                                                                 const char *problem_id_template,
+                                                                 const char *problem_name_template) {
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+  size_t i, j, k;
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double *current_row, **rot1, **rot2;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+
+  /* Compute affine transformation M from two rotation matrices */
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  rot2 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
+  bbob2009_compute_rotation(rot2, rseed, dimension);
+  for (i = 0; i < dimension; ++i) {
+    b[i] = 0.0;
+    current_row = M + i * dimension;
+    for (j = 0; j < dimension; ++j) {
+      current_row[j] = 0.0;
+      for (k = 0; k < dimension; ++k) {
+        double exponent = 1.0 * (int) k / ((double) (long) dimension - 1.0);
+        current_row[j] += rot1[i][k] * pow(sqrt(10.0), exponent) * rot2[k][j];
+      }
+    }
+  }
+  bbob2009_free_matrix(rot1, dimension);
+  bbob2009_free_matrix(rot2, dimension);
+
+  problem = f_attractive_sector_allocate(dimension, xopt);
+  problem = transform_obj_oscillate(problem);
+  problem = transform_obj_power(problem, 0.9);
+  problem = transform_obj_shift(problem, fopt);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  coco_free_memory(xopt);
+  return problem;
+}
+
+
+static coco_problem_t *f_attractive_sector_permblockdiag_bbob_problem_allocate(const size_t function,
+                                                                       const size_t dimension,
+                                                                       const size_t instance,
+                                                                       const long rseed,
+                                                                       const char *problem_id_template,
+                                                                       const char *problem_name_template) {
+  
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+  double **B1, **B2;
+  const double *const *B1_copy;
+  const double *const *B2_copy;
+  const double condition = 10.0;
+  size_t *P11, *P12, *P21, *P22;
+  size_t *block_sizes1, *block_sizes2;/* each of R and Q might have its own parameter values */
+  size_t nb_blocks1, nb_blocks2;
+  size_t swap_range1, swap_range2;
+  size_t nb_swaps1, nb_swaps2;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+
+  block_sizes1 = coco_get_block_sizes(&nb_blocks1, dimension, "bbob-largescale");
+  block_sizes2 = coco_get_block_sizes(&nb_blocks2, dimension, "bbob-largescale");
+  swap_range1 = coco_get_swap_range(dimension, "bbob-largescale");
+  swap_range2 = coco_get_swap_range(dimension, "bbob-largescale");
+  nb_swaps1 = coco_get_nb_swaps(dimension, "bbob-largescale");
+  nb_swaps2 = coco_get_nb_swaps(dimension, "bbob-largescale");
+
+  B1 = coco_allocate_blockmatrix(dimension, block_sizes1, nb_blocks1);
+  B2 = coco_allocate_blockmatrix(dimension, block_sizes2, nb_blocks2);
+  B1_copy = (const double *const *)B1;  /* Wassim: silences the warning, not sure it prevents the modification of B at all levels*/
+  B2_copy = (const double *const *)B2;
+  coco_compute_blockrotation(B1, rseed + 1000000, dimension, block_sizes1, nb_blocks1);
+  coco_compute_blockrotation(B2, rseed, dimension, block_sizes2, nb_blocks2);
+
+  P11 = coco_allocate_vector_size_t(dimension);
+  P12 = coco_allocate_vector_size_t(dimension);
+  P21 = coco_allocate_vector_size_t(dimension);
+  P22 = coco_allocate_vector_size_t(dimension);
+  coco_compute_truncated_uniform_swap_permutation(P11, rseed + 2000000, dimension, nb_swaps1, swap_range1);
+  coco_compute_truncated_uniform_swap_permutation(P12, rseed + 3000000, dimension, nb_swaps1, swap_range1);
+  coco_compute_truncated_uniform_swap_permutation(P21, rseed + 4000000, dimension, nb_swaps2, swap_range2);
+  coco_compute_truncated_uniform_swap_permutation(P22, rseed + 5000000, dimension, nb_swaps2, swap_range2);
+
+  problem = f_attractive_sector_allocate(dimension, xopt);
+  problem = transform_obj_norm_by_dim(problem);
+  problem = transform_obj_oscillate(problem);
+  problem = transform_obj_power(problem, 0.9);
+  problem = transform_obj_shift(problem, fopt);
+
+  problem = transform_vars_permutation(problem, P22, dimension);
+  problem = transform_vars_blockrotation(problem, B1_copy, dimension, block_sizes1, nb_blocks1);
+  problem = transform_vars_permutation(problem, P21, dimension);
+  problem = transform_vars_conditioning(problem, condition);
+  problem = transform_vars_permutation(problem, P12, dimension);
+  problem = transform_vars_blockrotation(problem, B2_copy, dimension, block_sizes2, nb_blocks2);
+  problem = transform_vars_permutation(problem, P11, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+  
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "2-moderate");
+  
+  coco_free_block_matrix(B1, dimension);
+  coco_free_block_matrix(B2, dimension);
+  coco_free_memory(P11);
+  coco_free_memory(P12);
+  coco_free_memory(P21);
+  coco_free_memory(P22);
+  coco_free_memory(block_sizes1);
+  coco_free_memory(block_sizes2);
+  coco_free_memory(xopt);
+  return problem;
+}
+#line 10 "suite_bbob.c"
+#line 1 "f_bent_cigar.c"
+/**
+ * @file f_bent_cigar.c
+ * @brief Implementation of the bent cigar function and problem.
+ */
+
+#include <stdio.h>
+#include <assert.h>
+
+#line 10 "f_bent_cigar.c"
+#line 11 "f_bent_cigar.c"
+#line 12 "f_bent_cigar.c"
+#line 13 "f_bent_cigar.c"
+#line 14 "f_bent_cigar.c"
+#line 15 "f_bent_cigar.c"
+#line 16 "f_bent_cigar.c"
+
+/**
+ * @brief Implements the bent cigar function without connections to any COCO structures.
+ */
+static double f_bent_cigar_raw(const double *x, const size_t number_of_variables) {
+
+  static const double condition = 1.0e6;
+  size_t i;
+  double result;
+  
+  if (coco_vector_contains_nan(x, number_of_variables))
+    return NAN;
+
+  result = x[0] * x[0];
+  for (i = 1; i < number_of_variables; ++i) {
+    result += condition * x[i] * x[i];
+  }
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_bent_cigar_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_bent_cigar_raw(x, problem->number_of_variables);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+  
+}
+
+/**
+ * @brief Evaluates the gradient of the bent cigar function.
+ */
+static void f_bent_cigar_evaluate_gradient(coco_problem_t *problem, const double *x, double *y) {
+
+  static const double condition = 1.0e6;
+  size_t i;
+
+  y[0] = 2.0 * x[0];
+  for (i = 1; i < problem->number_of_variables; ++i)
+    y[i] = 2.0 * condition * x[i];
+
+}
+
+/**
+ * @brief Allocates the basic bent cigar problem.
+ */
+static coco_problem_t *f_bent_cigar_allocate(const size_t number_of_variables) {
+
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("bent cigar function",
+      f_bent_cigar_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
+  problem->evaluate_gradient = f_bent_cigar_evaluate_gradient;
+  coco_problem_set_id(problem, "%s_d%02lu", "bent_cigar", number_of_variables);
+
+  /* Compute best solution */
+  f_bent_cigar_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB bent cigar problem.
+ */
+static coco_problem_t *f_bent_cigar_bbob_problem_allocate(const size_t function,
+                                                          const size_t dimension,
+                                                          const size_t instance,
+                                                          const long rseed,
+                                                          const char *problem_id_template,
+                                                          const char *problem_name_template) {
+
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double **rot1;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed + 1000000, dimension);
+
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
+  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
+  bbob2009_free_matrix(rot1, dimension);
+
+  problem = f_bent_cigar_allocate(dimension);
+  problem = transform_obj_shift(problem, fopt);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_asymmetric(problem, 0.5);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "3-ill-conditioned");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  coco_free_memory(xopt);
+  return problem;
+}
+
+/**
+ * @brief Creates the bent cigar problem for the constrained BBOB suite.
+ */
+static coco_problem_t *f_bent_cigar_cons_bbob_problem_allocate(const size_t function,
+                                                          const size_t dimension,
+                                                          const size_t instance,
+                                                          const long rseed,
+                                                          const char *problem_id_template,
+                                                          const char *problem_name_template) {
+
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double **rot1;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed + 1000000, dimension);
+
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
+  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
+  bbob2009_free_matrix(rot1, dimension);
+
+  problem = f_bent_cigar_allocate(dimension);
+  problem = transform_obj_shift(problem, fopt);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+  
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "3-ill-conditioned");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  coco_free_memory(xopt);
+  return problem;
+}
+#line 11 "suite_bbob.c"
+#line 1 "f_bueche_rastrigin.c"
+/**
+ * @file f_bueche_rastrigin.c
+ * @brief Implementation of the Bueche-Rastrigin function and problem.
+ */
+
+#include <math.h>
+#include <assert.h>
+
+#line 10 "f_bueche_rastrigin.c"
+#line 11 "f_bueche_rastrigin.c"
+#line 12 "f_bueche_rastrigin.c"
+#line 1 "transform_vars_brs.c"
+/**
+ * @file transform_vars_brs.c
+ * @brief Implementation of the ominous 's_i scaling' of the BBOB Bueche-Rastrigin problem.
+ */
+
+#include <math.h>
+#include <assert.h>
+
+#line 10 "transform_vars_brs.c"
+#line 11 "transform_vars_brs.c"
+
+/**
+ * @brief Data type for transform_vars_brs.
+ */
+typedef struct {
+  double *x;
+} transform_vars_brs_data_t;
+
+/**
+ * @brief Evaluates the transformation.
+ */
+static void transform_vars_brs_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  size_t i;
+  double factor;
+  transform_vars_brs_data_t *data;
+  coco_problem_t *inner_problem;
+
+  if (coco_vector_contains_nan(x, coco_problem_get_dimension(problem))) {
+  	coco_vector_set_to_nan(y, coco_problem_get_number_of_objectives(problem));
+  	return;
+  }
+
+  data = (transform_vars_brs_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  for (i = 0; i < problem->number_of_variables; ++i) {
+    /* Function documentation says we should compute 10^(0.5 *
+     * (i-1)/(D-1)). Instead we compute the equivalent
+     * sqrt(10)^((i-1)/(D-1)) just like the legacy code.
+     */
+    factor = pow(sqrt(10.0), (double) (long) i / ((double) (long) problem->number_of_variables - 1.0));
+    /* Documentation specifies odd indices and starts indexing
+     * from 1, we use all even indices since C starts indexing
+     * with 0.
+     */
+    if (x[i] > 0.0 && i % 2 == 0) {
+      factor *= 10.0;
+    }
+    data->x[i] = factor * x[i];
+  }
+  coco_evaluate_function(inner_problem, data->x, y);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Frees the data object.
+ */
+static void transform_vars_brs_free(void *thing) {
+  transform_vars_brs_data_t *data = (transform_vars_brs_data_t *) thing;
+  coco_free_memory(data->x);
+}
+
+/**
+ * @brief Creates the transformation.
+ */
+static coco_problem_t *transform_vars_brs(coco_problem_t *inner_problem) {
+  transform_vars_brs_data_t *data;
+  coco_problem_t *problem;
+
+  data = (transform_vars_brs_data_t *) coco_allocate_memory(sizeof(*data));
+  data->x = coco_allocate_vector(inner_problem->number_of_variables);
+  problem = coco_problem_transformed_allocate(inner_problem, data, transform_vars_brs_free, "transform_vars_brs");
+  problem->evaluate_function = transform_vars_brs_evaluate;
+
+  if (coco_problem_best_parameter_not_zero(inner_problem)) {
+    coco_warning("transform_vars_brs(): 'best_parameter' not updated, set to NAN");
+    coco_vector_set_to_nan(inner_problem->best_parameter, inner_problem->number_of_variables);
+  }
+  return problem;
+}
+#line 13 "f_bueche_rastrigin.c"
+#line 14 "f_bueche_rastrigin.c"
+#line 15 "f_bueche_rastrigin.c"
+#line 16 "f_bueche_rastrigin.c"
+#line 17 "f_bueche_rastrigin.c"
+#line 18 "f_bueche_rastrigin.c"
+
+/**
+ * @brief Implements the Bueche-Rastrigin function without connections to any COCO structures.
+ */
+static double f_bueche_rastrigin_raw(const double *x, const size_t number_of_variables) {
+
+  double tmp = 0., tmp2 = 0.;
+  size_t i;
+  double result;
+
+  if (coco_vector_contains_nan(x, number_of_variables))
+  	return NAN;
+
+  for (i = 0; i < number_of_variables; ++i) {
+    tmp += cos(2 * coco_pi * x[i]);
+    tmp2 += x[i] * x[i];
+  }
+  result = 10.0 * ((double) (long) number_of_variables - tmp) + tmp2 + 0;
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_bueche_rastrigin_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_bueche_rastrigin_raw(x, problem->number_of_variables);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Allocates the basic Bueche-Rastrigin problem.
+ */
+static coco_problem_t *f_bueche_rastrigin_allocate(const size_t number_of_variables) {
+
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("Bueche-Rastrigin function",
+      f_bueche_rastrigin_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
+  coco_problem_set_id(problem, "%s_d%02lu", "bueche-rastrigin", number_of_variables);
+
+  /* Compute best solution */
+  f_bueche_rastrigin_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB Bueche-Rastrigin problem.
+ */
+static coco_problem_t *f_bueche_rastrigin_bbob_problem_allocate(const size_t function,
+                                                                const size_t dimension,
+                                                                const size_t instance,
+                                                                const long rseed,
+                                                                const char *problem_id_template,
+                                                                const char *problem_name_template) {
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+
+  const double penalty_factor = 100.0;
+  size_t i;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+
+  /* OME: This step is in the legacy C code but _not_ in the function description. */
+  for (i = 0; i < dimension; i += 2) {
+    xopt[i] = fabs(xopt[i]);
+  }
+
+  problem = f_bueche_rastrigin_allocate(dimension);
+  problem = transform_vars_brs(problem);
+  problem = transform_vars_oscillate(problem);
+  problem = transform_vars_shift(problem, xopt, 0);
+
+  /*if large scale test-bed, normalize by dim*/
+  if (coco_strfind(problem_name_template, "BBOB large-scale suite") >= 0){
+    problem = transform_obj_norm_by_dim(problem);
+  }
+  problem = transform_obj_shift(problem, fopt);
+  problem = transform_obj_penalize(problem, penalty_factor);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "1-separable");
+
+  coco_free_memory(xopt);
+  return problem;
+}
+#line 12 "suite_bbob.c"
+#line 13 "suite_bbob.c"
+#line 1 "f_discus.c"
+/**
+ * @file f_discus.c
+ * @brief Implementation of the discus function and problem.
+ */
+
+#include <assert.h>
+
+#line 9 "f_discus.c"
+#line 10 "f_discus.c"
+#line 11 "f_discus.c"
+#line 12 "f_discus.c"
+#line 13 "f_discus.c"
+#line 14 "f_discus.c"
+#line 15 "f_discus.c"
+
+/**
+ * @brief Implements the discus function without connections to any COCO structures.
+ */
+static double f_discus_raw(const double *x, const size_t number_of_variables) {
+
+  static const double condition = 1.0e6;
+  size_t i;
+  double result;
+  
+  if (coco_vector_contains_nan(x, number_of_variables))
+    return NAN;
+    
+  result = condition * x[0] * x[0];
+  for (i = 1; i < number_of_variables; ++i) {
+    result += x[i] * x[i];
+  }
+
+  return result;
+}
+
+/**
+ * @brief Uses the raw function to evaluate the COCO problem.
+ */
+static void f_discus_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  assert(problem->number_of_objectives == 1);
+  y[0] = f_discus_raw(x, problem->number_of_variables);
+  assert(y[0] + 1e-13 >= problem->best_value[0]);
+}
+
+/**
+ * @brief Evaluates the gradient of the discus function.
+ */
+static void f_discus_evaluate_gradient(coco_problem_t *problem, 
+                                       const double *x, 
+                                       double *y) {
+
+  static const double condition = 1.0e6;
+  size_t i;
+
+  y[0] = condition * 2.0 * x[0];
+  for (i = 1; i < problem->number_of_variables; ++i)
+    y[i] = 2.0 * x[i];
+
+}
+
+/**
+ * @brief Allocates the basic discus problem.
+ */
+static coco_problem_t *f_discus_allocate(const size_t number_of_variables) {
+
+  coco_problem_t *problem = coco_problem_allocate_from_scalars("discus function",
+      f_discus_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
+  problem->evaluate_gradient = f_discus_evaluate_gradient;
+  coco_problem_set_id(problem, "%s_d%02lu", "discus", number_of_variables);
+
+  /* Compute best solution */
+  f_discus_evaluate(problem, problem->best_parameter, problem->best_value);
+  return problem;
+}
+
+/**
+ * @brief Creates the BBOB discus problem.
+ */
+static coco_problem_t *f_discus_bbob_problem_allocate(const size_t function,
+                                                      const size_t dimension,
+                                                      const size_t instance,
+                                                      const long rseed,
+                                                      const char *problem_id_template,
+                                                      const char *problem_name_template) {
+
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double **rot1;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
+  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
+  bbob2009_free_matrix(rot1, dimension);
+
+  problem = f_discus_allocate(dimension);
+  problem = transform_vars_oscillate(problem);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+  problem = transform_obj_shift(problem, fopt);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "3-ill-conditioned");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  coco_free_memory(xopt);
+  return problem;
+}
+
+/**
+ * @brief Creates the discus problem for the constrained BBOB suite.
+ */
+static coco_problem_t *f_discus_cons_bbob_problem_allocate(const size_t function,
+                                                      const size_t dimension,
+                                                      const size_t instance,
+                                                      const long rseed,
+                                                      const char *problem_id_template,
+                                                      const char *problem_name_template) {
+
+  double *xopt, fopt;
+  coco_problem_t *problem = NULL;
+
+  double *M = coco_allocate_vector(dimension * dimension);
+  double *b = coco_allocate_vector(dimension);
+  double **rot1;
+
+  xopt = coco_allocate_vector(dimension);
+  fopt = bbob2009_compute_fopt(function, instance);
+  bbob2009_compute_xopt(xopt, rseed, dimension);
+
+  rot1 = bbob2009_allocate_matrix(dimension, dimension);
+  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
+  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
+  bbob2009_free_matrix(rot1, dimension);
+
+  problem = f_discus_allocate(dimension);
+  problem = transform_vars_affine(problem, M, b, dimension);
+  problem = transform_vars_shift(problem, xopt, 0);
+  problem = transform_obj_shift(problem, fopt);
+
+  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
+  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
+  coco_problem_set_type(problem, "3-ill-conditioned");
+
+  coco_free_memory(M);
+  coco_free_memory(b);
+  coco_free_memory(xopt);
+  return problem;
+}
+#line 14 "suite_bbob.c"
+#line 15 "suite_bbob.c"
+#line 16 "suite_bbob.c"
+#line 17 "suite_bbob.c"
+#line 18 "suite_bbob.c"
+#line 1 "f_katsuura.c"
 /**
  * @file f_katsuura.c
  * @brief Implementation of the Katsuura function and problem.
@@ -8411,15 +10431,15 @@ static coco_problem_t *f_griewank_rosenbrock_permblockdiag_bbob_bbob_problem_all
 #include <assert.h>
 #include <math.h>
 
-#line 11 "code-experiments/src/f_katsuura.c"
-#line 12 "code-experiments/src/f_katsuura.c"
-#line 13 "code-experiments/src/f_katsuura.c"
-#line 14 "code-experiments/src/f_katsuura.c"
-#line 15 "code-experiments/src/f_katsuura.c"
-#line 16 "code-experiments/src/f_katsuura.c"
-#line 17 "code-experiments/src/f_katsuura.c"
-#line 18 "code-experiments/src/f_katsuura.c"
-#line 19 "code-experiments/src/f_katsuura.c"
+#line 11 "f_katsuura.c"
+#line 12 "f_katsuura.c"
+#line 13 "f_katsuura.c"
+#line 14 "f_katsuura.c"
+#line 15 "f_katsuura.c"
+#line 16 "f_katsuura.c"
+#line 17 "f_katsuura.c"
+#line 18 "f_katsuura.c"
+#line 19 "f_katsuura.c"
 
 /**
  * @brief Implements the Katsuura function without connections to any COCO structures.
@@ -8617,8 +10637,8 @@ static coco_problem_t *f_katsuura_permblockdiag_bbob_problem_allocate(const size
   return problem;
 }
 
-#line 19 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_linear_slope.c"
+#line 19 "suite_bbob.c"
+#line 1 "f_linear_slope.c"
 /**
  * @file f_linear_slope.c
  * @brief Implementation of the linear slope function and problem.
@@ -8628,11 +10648,11 @@ static coco_problem_t *f_katsuura_permblockdiag_bbob_problem_allocate(const size
 #include <math.h>
 #include <assert.h>
 
-#line 11 "code-experiments/src/f_linear_slope.c"
-#line 12 "code-experiments/src/f_linear_slope.c"
-#line 13 "code-experiments/src/f_linear_slope.c"
-#line 14 "code-experiments/src/f_linear_slope.c"
-#line 15 "code-experiments/src/f_linear_slope.c"
+#line 11 "f_linear_slope.c"
+#line 12 "f_linear_slope.c"
+#line 13 "f_linear_slope.c"
+#line 14 "f_linear_slope.c"
+#line 15 "f_linear_slope.c"
 
 /**
  * @brief Implements the linear slope function without connections to any COCO structures.
@@ -8758,8 +10778,8 @@ static coco_problem_t *f_linear_slope_bbob_problem_allocate(const size_t functio
   coco_free_memory(xopt);
   return problem;
 }
-#line 20 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_lunacek_bi_rastrigin.c"
+#line 20 "suite_bbob.c"
+#line 1 "f_lunacek_bi_rastrigin.c"
 /**
  * @file f_lunacek_bi_rastrigin.c
  * @brief Implementation of the Lunacek bi-Rastrigin function and problem.
@@ -8768,12 +10788,12 @@ static coco_problem_t *f_linear_slope_bbob_problem_allocate(const size_t functio
 #include <assert.h>
 #include <math.h>
 
-#line 10 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 11 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 12 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 13 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 14 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 1 "code-experiments/src/transform_vars_x_hat_generic.c"
+#line 10 "f_lunacek_bi_rastrigin.c"
+#line 11 "f_lunacek_bi_rastrigin.c"
+#line 12 "f_lunacek_bi_rastrigin.c"
+#line 13 "f_lunacek_bi_rastrigin.c"
+#line 14 "f_lunacek_bi_rastrigin.c"
+#line 1 "transform_vars_x_hat_generic.c"
 /**
  * @file transform_vars_x_hat_generic.c
  * @brief Implementation of multiplying the decision values by the vector 1+-.
@@ -8782,9 +10802,9 @@ static coco_problem_t *f_linear_slope_bbob_problem_allocate(const size_t functio
 
 #include <assert.h>
 
-#line 10 "code-experiments/src/transform_vars_x_hat_generic.c"
-#line 11 "code-experiments/src/transform_vars_x_hat_generic.c"
-#line 12 "code-experiments/src/transform_vars_x_hat_generic.c"
+#line 10 "transform_vars_x_hat_generic.c"
+#line 11 "transform_vars_x_hat_generic.c"
+#line 12 "transform_vars_x_hat_generic.c"
 
 /**
  * @brief Data type for transform_vars_x_hat_generic.
@@ -8854,9 +10874,9 @@ static coco_problem_t *transform_vars_x_hat_generic(coco_problem_t *inner_proble
 }
 
 
-#line 15 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 16 "code-experiments/src/f_lunacek_bi_rastrigin.c"
-#line 1 "code-experiments/src/transform_obj_scale.c"
+#line 15 "f_lunacek_bi_rastrigin.c"
+#line 16 "f_lunacek_bi_rastrigin.c"
+#line 1 "transform_obj_scale.c"
 /**
  * @file transform_obj_scale.c
  * @brief Implementation of scaling the objective value by the given factor.
@@ -8864,8 +10884,8 @@ static coco_problem_t *transform_vars_x_hat_generic(coco_problem_t *inner_proble
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_obj_scale.c"
-#line 10 "code-experiments/src/transform_obj_scale.c"
+#line 9 "transform_obj_scale.c"
+#line 10 "transform_obj_scale.c"
 
 /**
  * @brief Data type for transform_obj_scale.
@@ -8947,7 +10967,7 @@ static coco_problem_t *transform_obj_scale(coco_problem_t *inner_problem, const 
 
   return problem;
 }
-#line 17 "code-experiments/src/f_lunacek_bi_rastrigin.c"
+#line 17 "f_lunacek_bi_rastrigin.c"
 
 /**
  * @brief Data type for the Lunacek bi-Rastrigin problem.
@@ -9355,8 +11375,8 @@ static coco_problem_t *f_lunacek_bi_rastrigin_permblockdiag_bbob_problem_allocat
   coco_free_memory(sign_vector);
   return problem;
 }
-#line 21 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_rastrigin.c"
+#line 21 "suite_bbob.c"
+#line 1 "f_rastrigin.c"
 /**
  * @file f_rastrigin.c
  * @brief Implementation of the Rastrigin function and problem.
@@ -9366,19 +11386,19 @@ static coco_problem_t *f_lunacek_bi_rastrigin_permblockdiag_bbob_problem_allocat
 #include <math.h>
 #include <assert.h>
 
-#line 11 "code-experiments/src/f_rastrigin.c"
-#line 12 "code-experiments/src/f_rastrigin.c"
-#line 13 "code-experiments/src/f_rastrigin.c"
-#line 14 "code-experiments/src/f_rastrigin.c"
-#line 15 "code-experiments/src/f_rastrigin.c"
-#line 16 "code-experiments/src/f_rastrigin.c"
-#line 17 "code-experiments/src/f_rastrigin.c"
-#line 18 "code-experiments/src/f_rastrigin.c"
-#line 19 "code-experiments/src/f_rastrigin.c"
-#line 20 "code-experiments/src/f_rastrigin.c"
-#line 21 "code-experiments/src/f_rastrigin.c"
-#line 22 "code-experiments/src/f_rastrigin.c"
-#line 23 "code-experiments/src/f_rastrigin.c"
+#line 11 "f_rastrigin.c"
+#line 12 "f_rastrigin.c"
+#line 13 "f_rastrigin.c"
+#line 14 "f_rastrigin.c"
+#line 15 "f_rastrigin.c"
+#line 16 "f_rastrigin.c"
+#line 17 "f_rastrigin.c"
+#line 18 "f_rastrigin.c"
+#line 19 "f_rastrigin.c"
+#line 20 "f_rastrigin.c"
+#line 21 "f_rastrigin.c"
+#line 22 "f_rastrigin.c"
+#line 23 "f_rastrigin.c"
 
 /**
  * @brief Implements the Rastrigin function without connections to any COCO structures.
@@ -9709,475 +11729,10 @@ static coco_problem_t *f_rastrigin_rotated_cons_bbob_problem_allocate(const size
   coco_free_memory(xopt);
   return problem;
 }
-#line 22 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_rosenbrock.c"
-/**
- * @file f_rosenbrock.c
- * @brief Implementation of the Rosenbrock function and problem.
- */
-
-#include <assert.h>
-
-#line 9 "code-experiments/src/f_rosenbrock.c"
-#line 10 "code-experiments/src/f_rosenbrock.c"
-#line 11 "code-experiments/src/f_rosenbrock.c"
-#line 12 "code-experiments/src/f_rosenbrock.c"
-#line 13 "code-experiments/src/f_rosenbrock.c"
-#line 14 "code-experiments/src/f_rosenbrock.c"
-#line 15 "code-experiments/src/f_rosenbrock.c"
-#line 16 "code-experiments/src/f_rosenbrock.c"
-#line 17 "code-experiments/src/f_rosenbrock.c"
-#line 18 "code-experiments/src/f_rosenbrock.c"
-
-/**
- * @brief Implements the Rosenbrock function without connections to any COCO structures.
- */
-static double f_rosenbrock_raw(const double *x, const size_t number_of_variables) {
-
-  size_t i = 0;
-  double result;
-  double s1 = 0.0, s2 = 0.0, tmp;
-
-  assert(number_of_variables > 1);
-
-  if (coco_vector_contains_nan(x, number_of_variables))
-  	return NAN;
-
-  for (i = 0; i < number_of_variables - 1; ++i) {
-    tmp = (x[i] * x[i] - x[i + 1]);
-    s1 += tmp * tmp;
-    tmp = (x[i] - 1.0);
-    s2 += tmp * tmp;
-  }
-  result = 100.0 * s1 + s2;
-
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_rosenbrock_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_rosenbrock_raw(x, problem->number_of_variables);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Allocates the basic Rosenbrock problem.
- */
-static coco_problem_t *f_rosenbrock_allocate(const size_t number_of_variables) {
-
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("Rosenbrock function",
-      f_rosenbrock_evaluate, NULL, number_of_variables, -5.0, 5.0, 1.0);
-  coco_problem_set_id(problem, "%s_d%02lu", "rosenbrock", number_of_variables);
-
-  /* Compute best solution */
-  f_rosenbrock_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB Rosenbrock problem.
- */
-static coco_problem_t *f_rosenbrock_bbob_problem_allocate(const size_t function,
-                                                          const size_t dimension,
-                                                          const size_t instance,
-                                                          const long rseed,
-                                                          const char *problem_id_template,
-                                                          const char *problem_name_template) {
-
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-  size_t i, block_size;
-  double *minus_one, factor;
-
-  minus_one = coco_allocate_vector(dimension);
-  xopt = coco_allocate_vector(dimension);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-  for (i = 0; i < dimension; ++i) {
-    minus_one[i] = -1.0;
-    xopt[i] *= 0.75;
-  }
-  fopt = bbob2009_compute_fopt(function, instance);
-  if (coco_strfind(problem_name_template, "BBOB large-scale suite") >= 0){
-    block_size = coco_rotation_matrix_block_size(dimension);
-    factor = coco_double_max(1.0, sqrt((double) block_size) / 8.0);
-  } else {
-    factor = coco_double_max(1.0, sqrt((double) dimension) / 8.0);
-  }
-
-  problem = f_rosenbrock_allocate(dimension);
-  problem = transform_vars_shift(problem, minus_one, 0);
-  problem = transform_vars_scale(problem, factor);
-  problem = transform_vars_shift(problem, xopt, 0);
-    
-  /*if large scale test-bed, normalize by dim*/
-  if (coco_strfind(problem_name_template, "BBOB large-scale suite") >= 0){
-        problem = transform_obj_norm_by_dim(problem);
-  }
-    
-  problem = transform_obj_shift(problem, fopt);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-
-  coco_free_memory(minus_one);
-  coco_free_memory(xopt);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB rotated Rosenbrock problem.
- */
-static coco_problem_t *f_rosenbrock_rotated_bbob_problem_allocate(const size_t function,
-                                                                  const size_t dimension,
-                                                                  const size_t instance,
-                                                                  const long rseed,
-                                                                  const char *problem_id_template,
-                                                                  const char *problem_name_template) {
-
-  double fopt;
-  coco_problem_t *problem = NULL;
-  size_t row, column;
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double *current_row, **rot1, factor;
-  double tmp; /* Wassim: will serve to set the optimal solution "manually"*/
-
-  fopt = bbob2009_compute_fopt(function, instance);
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed, dimension);
-
-  factor = coco_double_max(1.0, sqrt((double) dimension) / 8.0);
-  /* Compute affine transformation */
-  for (row = 0; row < dimension; ++row) {
-    current_row = M + row * dimension;
-    for (column = 0; column < dimension; ++column) {
-      current_row[column] = factor * rot1[row][column];
-    }
-    b[row] = 0.5;
-  }
-  /*bbob2009_free_matrix(rot1, dimension);*/
-
-  problem = f_rosenbrock_allocate(dimension);
-  for (row = 0; row < dimension; row++) {
-    problem->best_parameter[row] = 0; /* Wassim: TODO: not a proper way of avoiding to trigger coco_warning("transform_vars_affine(): 'best_parameter' not updated, set to NAN")*/
-  }
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_obj_shift(problem, fopt);
-  for (column = 0; column < dimension; ++column) { /* Wassim: manually set xopt = rot1^T ones(dimension)/(2*factor) */
-    tmp = 0;
-    for (row = 0; row < dimension; ++row) {
-      tmp += rot1[row][column];
-    }
-    problem->best_parameter[column] = tmp / (2. * factor);
-  }
-
-  bbob2009_free_matrix(rot1, dimension);
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB permuted block-rotated Rosenbrock problem.
- */
-static coco_problem_t *f_rosenbrock_permblockdiag_bbob_problem_allocate(const size_t function,
-                                                                        const size_t dimension,
-                                                                        const size_t instance,
-                                                                        const long rseed,
-                                                                        const char *problem_id_template,
-                                                                        const char *problem_name_template) {
-  
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-  double *minus_one, factor;
-  size_t i;
-
-  double **B;
-  const double *const *B_copy;
-  size_t *P1 = coco_allocate_vector_size_t(dimension);
-  size_t *P2 = coco_allocate_vector_size_t(dimension);
-  size_t *block_sizes;
-  size_t block_size;
-  size_t nb_blocks;
-  size_t swap_range;
-  size_t nb_swaps;
-  double *best_parameter = coco_allocate_vector(dimension); /* Manh: will serve to set the optimal solution "manually"*/
-
-  block_sizes = coco_get_block_sizes(&nb_blocks, dimension, "bbob-largescale");
-  block_size = coco_rotation_matrix_block_size(dimension);
-    
-  swap_range = coco_get_swap_range(dimension, "bbob-largescale");
-  nb_swaps = coco_get_nb_swaps(dimension, "bbob-largescale");
-
-  fopt = bbob2009_compute_fopt(function, instance);
-  factor = coco_double_max(1.0, sqrt((double) block_size) / 8.0);
-  minus_one = coco_allocate_vector(dimension);
-  xopt = coco_allocate_vector(dimension);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-  for (i = 0; i < dimension; ++i) {
-      minus_one[i] = -1.0;
-      xopt[i] *= 0.75;
-  }
-
-  B = coco_allocate_blockmatrix(dimension, block_sizes, nb_blocks);
-  B_copy = (const double *const *)B;
-
-  coco_compute_blockrotation(B, rseed, dimension, block_sizes, nb_blocks);
-  coco_compute_truncated_uniform_swap_permutation(P1, rseed + 2000000, dimension, nb_swaps, swap_range);
-  coco_compute_truncated_uniform_swap_permutation(P2, rseed + 3000000, dimension, nb_swaps, swap_range);
-
-  problem = f_rosenbrock_allocate(dimension);
-  problem = transform_vars_shift(problem, minus_one, 0);
-  problem = transform_vars_scale(problem, factor);
-  problem = transform_vars_permutation(problem, P2, dimension);
-  problem = transform_vars_blockrotation(problem, B_copy, dimension, block_sizes, nb_blocks);
-  problem = transform_vars_permutation(problem, P1, dimension);
-
-  problem = transform_vars_shift(problem, xopt, 0);
-  problem = transform_obj_norm_by_dim(problem);
-  problem = transform_obj_shift(problem, fopt);
-  
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-
-  coco_free_memory(xopt);
-  coco_free_memory(best_parameter);
-  coco_free_memory(minus_one);
-  coco_free_block_matrix(B, dimension);
-  coco_free_memory(P1);
-  coco_free_memory(P2);
-  coco_free_memory(block_sizes);
-  return problem;
-}
-
-
-#line 23 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_schaffers.c"
-/**
- * @file f_schaffers.c
- * @brief Implementation of the Schaffer's F7 function and problem, transformations not implemented for the
- * moment.
- */
-
-#include <stdio.h>
-#include <assert.h>
-#include <math.h>
-
-#line 12 "code-experiments/src/f_schaffers.c"
-#line 13 "code-experiments/src/f_schaffers.c"
-#line 14 "code-experiments/src/f_schaffers.c"
-#line 15 "code-experiments/src/f_schaffers.c"
-#line 16 "code-experiments/src/f_schaffers.c"
-#line 17 "code-experiments/src/f_schaffers.c"
-#line 18 "code-experiments/src/f_schaffers.c"
-#line 19 "code-experiments/src/f_schaffers.c"
-#line 20 "code-experiments/src/f_schaffers.c"
-#line 21 "code-experiments/src/f_schaffers.c"
-#line 22 "code-experiments/src/f_schaffers.c"
-
-/**
- * @brief Implements the Schaffer's F7 function without connections to any COCO structures.
- */
-static double f_schaffers_raw(const double *x, const size_t number_of_variables) {
-
-  size_t i = 0;
-  double result;
-
-  assert(number_of_variables > 1);
-
-  if (coco_vector_contains_nan(x, number_of_variables))
-  	return NAN;
-
-  /* Computation core */
-  result = 0.0;
-  for (i = 0; i < number_of_variables - 1; ++i) {
-    const double tmp = x[i] * x[i] + x[i + 1] * x[i + 1];
-    if (coco_is_inf(tmp) && coco_is_nan(sin(50.0 * pow(tmp, 0.1))))  /* sin(inf) -> nan */
-      /* the second condition is necessary to pass the integration tests under Windows and Linux */
-      return tmp;
-    result += pow(tmp, 0.25) * (1.0 + pow(sin(50.0 * pow(tmp, 0.1)), 2.0));
-  }
-  result = pow(result / ((double) (long) number_of_variables - 1.0), 2.0);
-
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_schaffers_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_schaffers_raw(x, problem->number_of_variables);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Allocates the basic Schaffer's F7 problem.
- */
-static coco_problem_t *f_schaffers_allocate(const size_t number_of_variables) {
-
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("Schaffer's function",
-      f_schaffers_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
-  coco_problem_set_id(problem, "%s_d%02lu", "schaffers", number_of_variables);
-
-  /* Compute best solution */
-  f_schaffers_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-/**
- * @brief Creates the BBOB Schaffer's F7 problem.
- */
-static coco_problem_t *f_schaffers_bbob_problem_allocate(const size_t function,
-                                                         const size_t dimension,
-                                                         const size_t instance,
-                                                         const long rseed,
-                                                         const double conditioning,
-                                                         const char *problem_id_template,
-                                                         const char *problem_name_template) {
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-  size_t i, j;
-  double *M = coco_allocate_vector(dimension * dimension);
-  double *b = coco_allocate_vector(dimension);
-  double *current_row, **rot1, **rot2;
-
-  const double penalty_factor = 10.0;
-
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-
-  rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  rot2 = bbob2009_allocate_matrix(dimension, dimension);
-  bbob2009_compute_rotation(rot1, rseed + 1000000, dimension);
-  bbob2009_compute_rotation(rot2, rseed, dimension);
-  for (i = 0; i < dimension; ++i) {
-    b[i] = 0.0;
-    current_row = M + i * dimension;
-    for (j = 0; j < dimension; ++j) {
-      double exponent = 1.0 * (int) i / ((double) (long) dimension - 1.0);
-      current_row[j] = rot2[i][j] * pow(sqrt(conditioning), exponent);
-    }
-  }
-
-  problem = f_schaffers_allocate(dimension);
-  problem = transform_obj_shift(problem, fopt);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_asymmetric(problem, 0.5);
-  bbob2009_copy_rotation_matrix(rot1, M, b, dimension);
-  problem = transform_vars_affine(problem, M, b, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-  problem = transform_obj_penalize(problem, penalty_factor);
-
-  bbob2009_free_matrix(rot1, dimension);
-  bbob2009_free_matrix(rot2, dimension);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "4-multi-modal");
-
-  coco_free_memory(M);
-  coco_free_memory(b);
-  coco_free_memory(xopt);
-  return problem;
-}
-
-
-/**
- * @brief Creates the BBOB permuted block-rotated Schaffer's F7 problem.
- */
-static coco_problem_t *f_schaffers_permblockdiag_bbob_problem_allocate(const size_t function,
-                                                                       const size_t dimension,
-                                                                       const size_t instance,
-                                                                       const long rseed,
-                                                                       const double conditioning,
-                                                                       const char *problem_id_template,
-                                                                       const char *problem_name_template) {
-    double *xopt, fopt;
-    coco_problem_t *problem = NULL;
-    double **B1;
-    double **B2;
-    const double *const *B1_copy;
-    const double *const *B2_copy;
-    size_t *P11 = coco_allocate_vector_size_t(dimension);
-    size_t *P21 = coco_allocate_vector_size_t(dimension);
-    size_t *P12 = coco_allocate_vector_size_t(dimension);
-    size_t *P22 = coco_allocate_vector_size_t(dimension);
-    size_t *block_sizes1;
-    size_t *block_sizes2;
-    size_t nb_blocks1;
-    size_t nb_blocks2;
-    size_t swap_range;
-    size_t nb_swaps;
-
-    const double penalty_factor = 10.0;
-
-    block_sizes1 = coco_get_block_sizes(&nb_blocks1, dimension, "bbob-largescale");
-    block_sizes2 = coco_get_block_sizes(&nb_blocks2, dimension, "bbob-largescale");
-    swap_range = coco_get_swap_range(dimension, "bbob-largescale");
-    nb_swaps = coco_get_nb_swaps(dimension, "bbob-largescale");
-    
-    xopt = coco_allocate_vector(dimension);
-    fopt = bbob2009_compute_fopt(function, instance);
-    bbob2009_compute_xopt(xopt, rseed, dimension);
-    
-    B1 = coco_allocate_blockmatrix(dimension, block_sizes1, nb_blocks1);
-    B2 = coco_allocate_blockmatrix(dimension, block_sizes2, nb_blocks2);
-    B1_copy = (const double *const *)B1;
-    B2_copy = (const double *const *)B2;
-    
-    coco_compute_blockrotation(B1, rseed + 1000000, dimension, block_sizes1, nb_blocks1);
-    coco_compute_blockrotation(B2, rseed, dimension, block_sizes2, nb_blocks2);
-    
-    coco_compute_truncated_uniform_swap_permutation(P11, rseed + 3000000, dimension, nb_swaps, swap_range);
-    coco_compute_truncated_uniform_swap_permutation(P21, rseed + 4000000, dimension, nb_swaps, swap_range);
-    coco_compute_truncated_uniform_swap_permutation(P12, rseed + 5000000, dimension, nb_swaps, swap_range);
-    coco_compute_truncated_uniform_swap_permutation(P22, rseed + 6000000, dimension, nb_swaps, swap_range);
-    
-    problem = f_schaffers_allocate(dimension);
-    problem = transform_vars_conditioning(problem, conditioning);
-    problem = transform_vars_permutation(problem, P21, dimension);
-    problem = transform_vars_blockrotation(problem, B2_copy, dimension, block_sizes2, nb_blocks2);
-    problem = transform_vars_permutation(problem, P11, dimension);
-    
-    problem = transform_vars_asymmetric(problem, 0.5);
-    problem = transform_vars_permutation(problem, P22, dimension);
-    problem = transform_vars_blockrotation(problem, B1_copy, dimension, block_sizes1, nb_blocks1);
-    problem = transform_vars_permutation(problem, P12, dimension);
-    
-    problem = transform_vars_shift(problem, xopt, 0);
-    /*problem = transform_obj_norm_by_dim(problem);*/ /* Wassim: there is already a normalization by dimension*/
-    problem = transform_obj_penalize(problem, penalty_factor);
-    problem = transform_obj_shift(problem, fopt);
-    
-    coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-    coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-    coco_problem_set_type(problem, "4-multi-modal");
-    
-    coco_free_block_matrix(B1, dimension);
-    coco_free_block_matrix(B2, dimension);
-    coco_free_memory(P11);
-    coco_free_memory(P21);
-    coco_free_memory(P12);
-    coco_free_memory(P22);
-    coco_free_memory(block_sizes1);
-    coco_free_memory(block_sizes2);
-    coco_free_memory(xopt);
-    return problem;
-}
-
-#line 24 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_schwefel.c"
+#line 22 "suite_bbob.c"
+#line 23 "suite_bbob.c"
+#line 24 "suite_bbob.c"
+#line 1 "f_schwefel.c"
 /**
  * @file f_schwefel.c
  * @brief Implementation of the Schwefel function and problem.
@@ -10187,15 +11742,15 @@ static coco_problem_t *f_schaffers_permblockdiag_bbob_problem_allocate(const siz
 #include <assert.h>
 #include <math.h>
 
-#line 11 "code-experiments/src/f_schwefel.c"
-#line 12 "code-experiments/src/f_schwefel.c"
-#line 13 "code-experiments/src/f_schwefel.c"
-#line 14 "code-experiments/src/f_schwefel.c"
-#line 15 "code-experiments/src/f_schwefel.c"
-#line 16 "code-experiments/src/f_schwefel.c"
-#line 17 "code-experiments/src/f_schwefel.c"
-#line 18 "code-experiments/src/f_schwefel.c"
-#line 1 "code-experiments/src/transform_vars_z_hat.c"
+#line 11 "f_schwefel.c"
+#line 12 "f_schwefel.c"
+#line 13 "f_schwefel.c"
+#line 14 "f_schwefel.c"
+#line 15 "f_schwefel.c"
+#line 16 "f_schwefel.c"
+#line 17 "f_schwefel.c"
+#line 18 "f_schwefel.c"
+#line 1 "transform_vars_z_hat.c"
 /**
  * @file transform_vars_z_hat.c
  * @brief Implementation of the z^hat transformation of decision values for the BBOB Schwefel problem.
@@ -10203,8 +11758,8 @@ static coco_problem_t *f_schaffers_permblockdiag_bbob_problem_allocate(const siz
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_vars_z_hat.c"
-#line 10 "code-experiments/src/transform_vars_z_hat.c"
+#line 9 "transform_vars_z_hat.c"
+#line 10 "transform_vars_z_hat.c"
 
 /**
  * @brief Data type for transform_vars_z_hat.
@@ -10285,8 +11840,8 @@ static coco_problem_t *transform_vars_z_hat(coco_problem_t *inner_problem, const
 
   return problem;
 }
-#line 19 "code-experiments/src/f_schwefel.c"
-#line 1 "code-experiments/src/transform_vars_x_hat.c"
+#line 19 "f_schwefel.c"
+#line 1 "transform_vars_x_hat.c"
 /**
  * @file transform_vars_x_hat.c
  * @brief Implementation of multiplying the decision values by the vector 1+-.
@@ -10294,9 +11849,9 @@ static coco_problem_t *transform_vars_z_hat(coco_problem_t *inner_problem, const
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/transform_vars_x_hat.c"
-#line 10 "code-experiments/src/transform_vars_x_hat.c"
-#line 11 "code-experiments/src/transform_vars_x_hat.c"
+#line 9 "transform_vars_x_hat.c"
+#line 10 "transform_vars_x_hat.c"
+#line 11 "transform_vars_x_hat.c"
 
 /**
  * @brief Data type for transform_vars_x_hat.
@@ -10367,7 +11922,7 @@ static coco_problem_t *transform_vars_x_hat(coco_problem_t *inner_problem, const
   }
   return problem;
 }
-#line 20 "code-experiments/src/f_schwefel.c"
+#line 20 "f_schwefel.c"
 
 /**
  * @brief Implements the Schwefel function without connections to any COCO structures.
@@ -10473,8 +12028,8 @@ static coco_problem_t *f_schwefel_bbob_problem_allocate(const size_t function,
   coco_free_memory(xopt);
   return problem;
 }
-#line 25 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_sharp_ridge.c"
+#line 25 "suite_bbob.c"
+#line 1 "f_sharp_ridge.c"
 /**
  * @file f_sharp_ridge.c
  * @brief Implementation of the sharp ridge function and problem.
@@ -10483,12 +12038,12 @@ static coco_problem_t *f_schwefel_bbob_problem_allocate(const size_t function,
 #include <assert.h>
 #include <math.h>
 
-#line 10 "code-experiments/src/f_sharp_ridge.c"
-#line 11 "code-experiments/src/f_sharp_ridge.c"
-#line 12 "code-experiments/src/f_sharp_ridge.c"
-#line 13 "code-experiments/src/f_sharp_ridge.c"
-#line 14 "code-experiments/src/f_sharp_ridge.c"
-#line 15 "code-experiments/src/f_sharp_ridge.c"
+#line 10 "f_sharp_ridge.c"
+#line 11 "f_sharp_ridge.c"
+#line 12 "f_sharp_ridge.c"
+#line 13 "f_sharp_ridge.c"
+#line 14 "f_sharp_ridge.c"
+#line 15 "f_sharp_ridge.c"
 
 /**
  * @brief Implements the sharp ridge function without connections to any COCO structures.
@@ -10591,414 +12146,10 @@ static coco_problem_t *f_sharp_ridge_bbob_problem_allocate(const size_t function
   coco_free_memory(xopt);
   return problem;
 }
-#line 26 "code-experiments/src/suite_bbob.c"
-#line 27 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_step_ellipsoid.c"
-/**
- * @file f_step_ellipsoid.c
- * @brief Implementation of the step ellipsoid function and problem.
- *
- * The BBOB step ellipsoid function intertwines the variable and objective transformations in such a way
- * that it is hard to devise a composition of generic transformations to implement it. In the end one would
- * have to implement several custom transformations which would be used solely by this problem. Therefore
- * we opt to implement it as a monolithic function instead.
- *
- * TODO: It would be nice to have a generic step ellipsoid function to complement this one.
- */
-#include <assert.h>
-
-#line 15 "code-experiments/src/f_step_ellipsoid.c"
-#line 16 "code-experiments/src/f_step_ellipsoid.c"
-#line 17 "code-experiments/src/f_step_ellipsoid.c"
-#line 18 "code-experiments/src/f_step_ellipsoid.c"
-
-#line 20 "code-experiments/src/f_step_ellipsoid.c"
-#line 21 "code-experiments/src/f_step_ellipsoid.c"
-#line 22 "code-experiments/src/f_step_ellipsoid.c"
-#line 23 "code-experiments/src/f_step_ellipsoid.c"
-#line 24 "code-experiments/src/f_step_ellipsoid.c"
-#line 1 "code-experiments/src/transform_vars_round_step.c"
-/**
- * @file transform_vars_round_step.c
- * @brief Implementation of rounding the variables for the step-ellipsoid function
- * TODO: should this be a helper function instead?
- */
-
-#include <assert.h>
-
-#line 10 "code-experiments/src/transform_vars_round_step.c"
-#line 11 "code-experiments/src/transform_vars_round_step.c"
-#line 12 "code-experiments/src/transform_vars_round_step.c"
-
-/**
- * @brief Data type for transform_vars_round_step.
- */
-typedef struct {
-  double alpha;
-  double *rounded_x;
-} transform_vars_round_step_data_t;
-
-/**
- * @brief Data type to be used in problem->versatile_data
- */
-typedef struct {
-  double zhat_1; /**< @brief contains the value of \hat{z}_1 that is used to compute the fintess */ 
-} f_step_ellipsoid_versatile_data_t;
-
-
-/**
- * @brief Evaluates the transformation.
- */
-static void transform_vars_round_step_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  size_t i;
-  transform_vars_round_step_data_t *data;
-  coco_problem_t *inner_problem;
-  
-  data = (transform_vars_round_step_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-  /* multiplication by d to counter-balance the normalization by d*/
-  ((f_step_ellipsoid_versatile_data_t *) problem->versatile_data)->zhat_1 = fabs(x[0]) * (double) inner_problem->number_of_variables;/* TODO: Discuss: consider not pre-imptively multiplying by dim to not change the outcome of the max in the core function even though we might want to keep it as it is since otherwise, the sum part of the max may take over as dim increases */
-  for (i = 0; i < inner_problem->number_of_variables; ++i) {
-    if (fabs(x[i]) > 0.5){
-      data->rounded_x[i] = coco_double_round(x[i]);
-    } else {
-      data->rounded_x[i] = coco_double_round(data->alpha * x[i]) / data->alpha;
-    }
-  }
-  coco_evaluate_function(inner_problem, data->rounded_x, y);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Frees the data object.
- */
-static void transform_vars_round_step_free(void *thing) {
-  transform_vars_round_step_data_t *data = (transform_vars_round_step_data_t *) thing;
-  coco_free_memory(data->rounded_x);
-}
-
-/**
- * @brief Creates the transformation.
- */
-static coco_problem_t *transform_vars_round_step(coco_problem_t *inner_problem, const double alpha) {
-  transform_vars_round_step_data_t *data;
-  coco_problem_t *problem;
-  size_t i;
-  
-  data = (transform_vars_round_step_data_t *) coco_allocate_memory(sizeof(*data));
-  data->rounded_x = coco_allocate_vector(inner_problem->number_of_variables + 1);
-  data->alpha = alpha;
-  
-  problem = coco_problem_transformed_allocate(inner_problem, data, transform_vars_round_step_free, "transform_vars_round_step");
-  problem->evaluate_function = transform_vars_round_step_evaluate;
-  /* Compute best parameter */
-  for (i = 0; i < problem->number_of_variables; i++) {
-    if (fabs(problem->best_parameter[i]) > 0.5) {
-      problem->best_parameter[i] = coco_double_round(problem->best_parameter[i]);
-    } else {
-      problem->best_parameter[i] = coco_double_round(data->alpha * problem->best_parameter[i]) / data->alpha;
-    }
-  }
-  return problem;
-}
-#line 25 "code-experiments/src/f_step_ellipsoid.c"
-#line 26 "code-experiments/src/f_step_ellipsoid.c"
-
-
-/**
- * @brief Data type for the step ellipsoid problem.
- */
-typedef struct {
-  double *x, *xx;
-  double *xopt, fopt;
-  double **rot1, **rot2;
-} f_step_ellipsoid_data_t;
-
-/**
- * @brief Implements the step ellipsoid function without connections to any COCO structures.
- */
-static double f_step_ellipsoid_raw(const double *x, const size_t number_of_variables, f_step_ellipsoid_data_t *data) {
-  
-  static const double condition = 100;
-  static const double alpha = 10.0;
-  size_t i, j;
-  double penalty = 0.0, x1;
-  double result;
-  
-  assert(number_of_variables > 1);
-
-  if (coco_vector_contains_nan(x, number_of_variables))
-  	return NAN;
-
-  for (i = 0; i < number_of_variables; ++i) {
-    double tmp;
-    tmp = fabs(x[i]) - 5.0;
-    if (tmp > 0.0)
-      penalty += tmp * tmp;
-  }
-  
-  for (i = 0; i < number_of_variables; ++i) {
-    double c1;
-    data->x[i] = 0.0;
-    c1 = sqrt(pow(condition / 10., (double) i / (double) (number_of_variables - 1)));
-    for (j = 0; j < number_of_variables; ++j) {
-      data->x[i] += c1 * data->rot2[i][j] * (x[j] - data->xopt[j]);
-    }
-  }
-  x1 = data->x[0];
-  
-  for (i = 0; i < number_of_variables; ++i) {
-    if (fabs(data->x[i]) > 0.5) /* TODO: Documentation: no fabs() in documentation */
-      data->x[i] = coco_double_round(data->x[i]);
-    else
-      data->x[i] = coco_double_round(alpha * data->x[i]) / alpha;
-  }
-  
-  for (i = 0; i < number_of_variables; ++i) {
-    data->xx[i] = 0.0;
-    for (j = 0; j < number_of_variables; ++j) {
-      data->xx[i] += data->rot1[i][j] * data->x[j];
-    }
-  }
-  
-  /* Computation core */
-  result = 0.0;
-  for (i = 0; i < number_of_variables; ++i) {
-    double exponent;
-    exponent = (double) (long) i / ((double) (long) number_of_variables - 1.0);
-    result += pow(condition, exponent) * data->xx[i] * data->xx[i];
-    ;
-  }
-  result = 0.1 * coco_double_max(fabs(x1) * 1.0e-4, result) + penalty + data->fopt;
-  
-  return result;
-}
-
-/**
- * @brief Uses the raw function to evaluate the COCO problem.
- */
-static void f_step_ellipsoid_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_step_ellipsoid_raw(x, problem->number_of_variables, (f_step_ellipsoid_data_t *) problem->data);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief Frees the step ellipsoid data object.
- */
-static void f_step_ellipsoid_free(coco_problem_t *problem) {
-  f_step_ellipsoid_data_t *data;
-  data = (f_step_ellipsoid_data_t *) problem->data;
-  coco_free_memory(data->x);
-  coco_free_memory(data->xx);
-  coco_free_memory(data->xopt);
-  bbob2009_free_matrix(data->rot1, problem->number_of_variables);
-  bbob2009_free_matrix(data->rot2, problem->number_of_variables);
-  /* Let the generic free problem code deal with all of the coco_problem_t fields */
-  problem->problem_free_function = NULL;
-  coco_problem_free(problem);
-}
-
-/**
- * @brief Creates the BBOB step ellipsoid problem.
- *
- * @note There is no separate basic allocate function.
- */
-static coco_problem_t *f_step_ellipsoid_bbob_problem_allocate(const size_t function,
-                                                              const size_t dimension,
-                                                              const size_t instance,
-                                                              const long rseed,
-                                                              const char *problem_id_template,
-                                                              const char *problem_name_template) {
-  
-  f_step_ellipsoid_data_t *data;
-  size_t i;
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("step ellipsoid function",
-                                                               f_step_ellipsoid_evaluate, f_step_ellipsoid_free, dimension, -5.0, 5.0, 0);
-  
-  data = (f_step_ellipsoid_data_t *) coco_allocate_memory(sizeof(*data));
-  /* Allocate temporary storage and space for the rotation matrices */
-  data->x = coco_allocate_vector(dimension);
-  data->xx = coco_allocate_vector(dimension);
-  data->xopt = coco_allocate_vector(dimension);
-  data->rot1 = bbob2009_allocate_matrix(dimension, dimension);
-  data->rot2 = bbob2009_allocate_matrix(dimension, dimension);
-  
-  data->fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(data->xopt, rseed, dimension);
-  bbob2009_compute_rotation(data->rot1, rseed + 1000000, dimension);
-  bbob2009_compute_rotation(data->rot2, rseed, dimension);
-  
-  problem->data = data;
-  
-  /* Compute best solution
-   *
-   * OME: Dirty hack for now because I did not want to invert the
-   * transformations to find the best_parameter :/
-   */
-  for (i = 0; i < problem->number_of_variables; i++) {
-    problem->best_parameter[i] = data->xopt[i];
-  }
-  problem->best_value[0] = data->fopt;
-  
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-  
-  return problem;
-}
-
-
-
-
-
-
-/**
- * @brief Implements the step ellipsoid function without connections to any COCO structures.
- */
-static double f_step_ellipsoid_core(const double *x, const size_t number_of_variables, f_step_ellipsoid_versatile_data_t *f_step_ellipsoid_versatile_data) {
-  
-  static const double condition = 100;
-  size_t i;
-  double result;
-  result = 0.0;
-  
-  for (i = 0; i < number_of_variables; ++i) {
-    double exponent;
-    exponent = (double) (long) i / ((double) (long) number_of_variables - 1.0);
-    result += pow(condition, exponent) * x[i] * x[i];
-  }
-  result = 0.1 * coco_double_max(f_step_ellipsoid_versatile_data->zhat_1 * 1.0e-4, result);
-  return result;
-}
-
-
-/**
- * @brief Uses the raw function to evaluate the ls COCO problem.
- */
-static void f_step_ellipsoid_permblock_evaluate(coco_problem_t *problem, const double *x, double *y) {
-  assert(problem->number_of_objectives == 1);
-  y[0] = f_step_ellipsoid_core(x, problem->number_of_variables, (f_step_ellipsoid_versatile_data_t *) problem->versatile_data);
-  assert(y[0] + 1e-13 >= problem->best_value[0]);
-}
-
-/**
- * @brief allows to free the versatile_data part of the problem.
- */
-static void f_step_ellipsoid_versatile_data_free(coco_problem_t *problem) {
-  coco_free_memory((f_step_ellipsoid_versatile_data_t *) problem->versatile_data);
-  problem->versatile_data = NULL;
-  problem->problem_free_function = NULL;
-  coco_problem_free(problem);
-}
-
-
-
-/**
- * @brief Allocates the basic step ellipsoid problem.
- * an additional coordinate is added that will contain the value of \hat{z}_1 but that is ignored by functions other that f_step_ellipsoid_core and transform_vars_round_step. The latter sets it.
- */
-static coco_problem_t *f_step_ellipsoid_allocate(const size_t number_of_variables) {
-  
-  coco_problem_t *problem = coco_problem_allocate_from_scalars("step ellipsoid function",
-                                                               f_step_ellipsoid_permblock_evaluate, NULL, number_of_variables, -5.0, 5.0, 0.0);
-  problem->versatile_data = (f_step_ellipsoid_versatile_data_t *) coco_allocate_memory(sizeof(f_step_ellipsoid_versatile_data_t));
-  ((f_step_ellipsoid_versatile_data_t *) problem->versatile_data)->zhat_1 = 0;/*needed for xopt evaluation*/
-  /* add the free function of the allocated versatile_data*/
-  problem->problem_free_function = f_step_ellipsoid_versatile_data_free;
-  
-  coco_problem_set_id(problem, "%s_d%02lu", "step_ellipsoid", number_of_variables);
-  /* Compute best solution, here done outside after the zhat is set to the best_value */
-  f_step_ellipsoid_permblock_evaluate(problem, problem->best_parameter, problem->best_value);
-  return problem;
-}
-
-
-
-/**
- * @brief Creates the BBOB permuted block-rotated step ellipsoid problem.
- *
- * Wassim: TODO: consider implementing it sub-problem style
- * Wassim: TODO: make the zhat1 value default to x1 when no transformation is applied and the data type defined here
- */
-static coco_problem_t *f_step_ellipsoid_permblockdiag_bbob_problem_allocate(const size_t function,
-                                                                            const size_t dimension,
-                                                                            const size_t instance,
-                                                                            const long rseed,
-                                                                            const char *problem_id_template,
-                                                                            const char *problem_name_template) {
-  double alpha = 10.; /*parameter of rounding*/
-  double *xopt, fopt;
-  coco_problem_t *problem = NULL;
-  double **B1, **B2;
-  const double *const *B1_copy;
-  const double *const *B2_copy;
-  size_t *P11, *P12, *P21, *P22;
-  size_t *block_sizes1, *block_sizes2, nb_blocks1, nb_blocks2, swap_range1, swap_range2, nb_swaps1, nb_swaps2;
-  double penalty_factor = 1.;
-  
-  xopt = coco_allocate_vector(dimension);
-  fopt = bbob2009_compute_fopt(function, instance);
-  bbob2009_compute_xopt(xopt, rseed, dimension);
-  
-  block_sizes1 = coco_get_block_sizes(&nb_blocks1, dimension, "bbob-largescale");
-  block_sizes2 = coco_get_block_sizes(&nb_blocks2, dimension, "bbob-largescale");
-  swap_range1 = coco_get_swap_range(dimension, "bbob-largescale");
-  swap_range2 = coco_get_swap_range(dimension, "bbob-largescale");
-  nb_swaps1 = coco_get_nb_swaps(dimension, "bbob-largescale");
-  nb_swaps2 = coco_get_nb_swaps(dimension, "bbob-largescale");
-
-  B1 = coco_allocate_blockmatrix(dimension, block_sizes1, nb_blocks1);
-  B2 = coco_allocate_blockmatrix(dimension, block_sizes2, nb_blocks2);
-  B1_copy = (const double *const *)B1;
-  B2_copy = (const double *const *)B2;
-  coco_compute_blockrotation(B1, rseed + 1000000, dimension, block_sizes1, nb_blocks1);
-  coco_compute_blockrotation(B2, rseed, dimension, block_sizes2, nb_blocks2);
-
-  P11 = coco_allocate_vector_size_t(dimension);
-  P12 = coco_allocate_vector_size_t(dimension);
-  P21 = coco_allocate_vector_size_t(dimension);
-  P22 = coco_allocate_vector_size_t(dimension);
-  coco_compute_truncated_uniform_swap_permutation(P11, rseed + 2000000, dimension, nb_swaps1, swap_range1);
-  coco_compute_truncated_uniform_swap_permutation(P12, rseed + 3000000, dimension, nb_swaps1, swap_range1);
-  coco_compute_truncated_uniform_swap_permutation(P21, rseed + 4000000, dimension, nb_swaps2, swap_range2);
-  coco_compute_truncated_uniform_swap_permutation(P22, rseed + 5000000, dimension, nb_swaps2, swap_range2);
-
-  problem = f_step_ellipsoid_allocate(dimension);
-
-  problem = transform_vars_permutation(problem, P22, dimension);
-  problem = transform_vars_blockrotation(problem, B1_copy, dimension, block_sizes1, nb_blocks1);
-  problem = transform_vars_permutation(problem, P21, dimension);
-  problem = transform_vars_round_step(problem, alpha);
-  
-  problem = transform_vars_conditioning(problem, 10.0);
-  problem = transform_vars_permutation(problem, P12, dimension);
-  problem = transform_vars_blockrotation(problem, B2_copy, dimension, block_sizes2, nb_blocks2);
-  problem = transform_vars_permutation(problem, P11, dimension);
-  problem = transform_vars_shift(problem, xopt, 0);
-
-  problem = transform_obj_norm_by_dim(problem);
-  problem = transform_obj_penalize(problem, penalty_factor);
-  problem = transform_obj_shift(problem, fopt);
-
-  coco_problem_set_id(problem, problem_id_template, function, instance, dimension);
-  coco_problem_set_name(problem, problem_name_template, function, instance, dimension);
-  coco_problem_set_type(problem, "2-moderate");
-
-  coco_free_block_matrix(B1, dimension);
-  coco_free_block_matrix(B2, dimension);
-  coco_free_memory(P11);
-  coco_free_memory(P12);
-  coco_free_memory(P21);
-  coco_free_memory(P22);
-  coco_free_memory(block_sizes1);
-  coco_free_memory(block_sizes2);
-  coco_free_memory(xopt);
-  
-  return problem;
-}
-#line 28 "code-experiments/src/suite_bbob.c"
-#line 1 "code-experiments/src/f_weierstrass.c"
+#line 26 "suite_bbob.c"
+#line 27 "suite_bbob.c"
+#line 28 "suite_bbob.c"
+#line 1 "f_weierstrass.c"
 /**
  * @file f_weierstrass.c
  * @brief Implementation of the Weierstrass function and problem.
@@ -11008,17 +12159,17 @@ static coco_problem_t *f_step_ellipsoid_permblockdiag_bbob_problem_allocate(cons
 #include <assert.h>
 #include <math.h>
 
-#line 11 "code-experiments/src/f_weierstrass.c"
-#line 12 "code-experiments/src/f_weierstrass.c"
-#line 13 "code-experiments/src/f_weierstrass.c"
-#line 14 "code-experiments/src/f_weierstrass.c"
-#line 15 "code-experiments/src/f_weierstrass.c"
-#line 16 "code-experiments/src/f_weierstrass.c"
-#line 17 "code-experiments/src/f_weierstrass.c"
-#line 18 "code-experiments/src/f_weierstrass.c"
-#line 19 "code-experiments/src/f_weierstrass.c"
-#line 20 "code-experiments/src/f_weierstrass.c"
-#line 21 "code-experiments/src/f_weierstrass.c"
+#line 11 "f_weierstrass.c"
+#line 12 "f_weierstrass.c"
+#line 13 "f_weierstrass.c"
+#line 14 "f_weierstrass.c"
+#line 15 "f_weierstrass.c"
+#line 16 "f_weierstrass.c"
+#line 17 "f_weierstrass.c"
+#line 18 "f_weierstrass.c"
+#line 19 "f_weierstrass.c"
+#line 20 "f_weierstrass.c"
+#line 21 "f_weierstrass.c"
 
 /** @brief Number of summands in the Weierstrass problem. */
 #define F_WEIERSTRASS_SUMMANDS 12
@@ -11242,13 +12393,14 @@ static coco_problem_t *f_weierstrass_permblockdiag_bbob_problem_allocate(const s
 }
 
 #undef F_WEIERSTRASS_SUMMANDS
-#line 29 "code-experiments/src/suite_bbob.c"
+#line 29 "suite_bbob.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 
 /**
  * @brief Sets the dimensions and default instances for the bbob suite.
@@ -11260,7 +12412,7 @@ static coco_suite_t *suite_bbob_initialize(void) {
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
 
   /* IMPORTANT: Make sure to change the default instance for every new workshop! */
-  suite = coco_suite_allocate("bbob", 24, num_dimensions, dimensions, "year: 2023");
+  suite = coco_suite_allocate("bbob", 24, num_dimensions, dimensions, "year: 2018", 1);
 
   return suite;
 }
@@ -11311,11 +12463,11 @@ static const char *suite_bbob_get_instances_by_year(const int year) {
  *
  * Useful for other suites as well (see for example suite_biobj.c).
  */
-static coco_problem_t *coco_get_bbob_problem(const size_t function,
+coco_problem_t *coco_get_bbob_problem(const size_t function,
                                              const size_t dimension,
                                              const size_t instance) {
   coco_problem_t *problem = NULL;
-
+  
   const char *problem_id_template = "bbob_f%03lu_i%02lu_d%02lu";
   const char *problem_name_template = "BBOB suite problem f%lu instance %lu in %luD";
 
@@ -11342,7 +12494,9 @@ static coco_problem_t *coco_get_bbob_problem(const size_t function,
     problem = f_attractive_sector_bbob_problem_allocate(function, dimension, instance, rseed,
         problem_id_template, problem_name_template);
   } else if (function == 7) {
-    problem = f_step_ellipsoid_bbob_problem_allocate(function, dimension, instance, rseed,
+    f_step_ellipsoid_args_t args;
+    args.penalty_scale = 1.0;
+    problem = f_step_ellipsoid_bbob_problem_allocate(function, dimension, instance, rseed, &args,
         problem_id_template, problem_name_template);
   } else if (function == 8) {
     problem = f_rosenbrock_bbob_problem_allocate(function, dimension, instance, rseed,
@@ -11351,7 +12505,9 @@ static coco_problem_t *coco_get_bbob_problem(const size_t function,
     problem = f_rosenbrock_rotated_bbob_problem_allocate(function, dimension, instance, rseed,
         problem_id_template, problem_name_template);
   } else if (function == 10) {
-    problem = f_ellipsoid_rotated_bbob_problem_allocate(function, dimension, instance, rseed,
+    f_ellipsoid_args_t args;
+    args.conditioning = 1.0e6;
+    problem = f_ellipsoid_rotated_bbob_problem_allocate(function, dimension, instance, rseed, &args,
         problem_id_template, problem_name_template);
   } else if (function == 11) {
     problem = f_discus_bbob_problem_allocate(function, dimension, instance, rseed,
@@ -11372,22 +12528,36 @@ static coco_problem_t *coco_get_bbob_problem(const size_t function,
     problem = f_weierstrass_bbob_problem_allocate(function, dimension, instance, rseed,
         problem_id_template, problem_name_template);
   } else if (function == 17) {
-    problem = f_schaffers_bbob_problem_allocate(function, dimension, instance, rseed, 10,
+    f_schaffers_args_t args;
+    args.conditioning = 10.0;
+    args.penalty_scale = 10.0;
+    problem = f_schaffers_bbob_problem_allocate(function, dimension, instance, rseed, &args,
         problem_id_template, problem_name_template);
   } else if (function == 18) {
-    problem = f_schaffers_bbob_problem_allocate(function, dimension, instance, rseed_17, 1000,
+    f_schaffers_args_t args;
+    args.conditioning = 1000.0;
+    args.penalty_scale = 10.0;
+    problem = f_schaffers_bbob_problem_allocate(function, dimension, instance, rseed_17, &args,
         problem_id_template, problem_name_template);
   } else if (function == 19) {
-    problem = f_griewank_rosenbrock_bbob_problem_allocate(function, dimension, instance, rseed,
+    f_griewank_rosenbrock_args_t args;
+    args.facftrue = 10.0; 
+    problem = f_griewank_rosenbrock_bbob_problem_allocate(function, dimension, instance, rseed, &args,
         problem_id_template, problem_name_template);
   } else if (function == 20) {
     problem = f_schwefel_bbob_problem_allocate(function, dimension, instance, rseed,
         problem_id_template, problem_name_template);
   } else if (function == 21) {
-    problem = f_gallagher_bbob_problem_allocate(function, dimension, instance, rseed, 101,
+    f_gallagher_args_t args;
+    args.number_of_peaks = (size_t) 101;
+    args.penalty_scale = 1.0;
+    problem = f_gallagher_bbob_problem_allocate(function, dimension, instance, rseed, &args,
         problem_id_template, problem_name_template);
   } else if (function == 22) {
-    problem = f_gallagher_bbob_problem_allocate(function, dimension, instance, rseed, 21,
+    f_gallagher_args_t args;
+    args.number_of_peaks = (size_t) 21;
+    args.penalty_scale = 1.0;
+    problem = f_gallagher_bbob_problem_allocate(function, dimension, instance, rseed, &args,
         problem_id_template, problem_name_template);
   } else if (function == 23) {
     problem = f_katsuura_bbob_problem_allocate(function, dimension, instance, rseed,
@@ -11432,8 +12602,8 @@ static coco_problem_t *suite_bbob_get_problem(coco_suite_t *suite,
 
   return problem;
 }
-#line 19 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/suite_bbob_mixint.c"
+#line 20 "coco_suite.c"
+#line 1 "suite_bbob_mixint.c"
 /**
  * @file suite_bbob_mixint.c
  * @brief Implementation of a suite with mixed-integer bbob problems. The functions are the same
@@ -11442,18 +12612,18 @@ static coco_problem_t *suite_bbob_get_problem(coco_suite_t *suite,
  * functions are scaled as given by suite_bbob_mixint_scaling_factors.
  */
 
-#line 10 "code-experiments/src/suite_bbob_mixint.c"
-#line 11 "code-experiments/src/suite_bbob_mixint.c"
-#line 1 "code-experiments/src/suite_largescale.c"
+#line 10 "suite_bbob_mixint.c"
+#line 11 "suite_bbob_mixint.c"
+#line 1 "suite_largescale.c"
 /**
  * @file suite_largescale.c
  * @brief Implementation of the bbob large-scale suite containing 24 functions in 6 large dimensions.
  */
 
-#line 7 "code-experiments/src/suite_largescale.c"
+#line 7 "suite_largescale.c"
 
-#line 9 "code-experiments/src/suite_largescale.c"
-#line 1 "code-experiments/src/f_bent_cigar_generalized.c"
+#line 9 "suite_largescale.c"
+#line 1 "f_bent_cigar_generalized.c"
 /**
  * @file f_bent_cigar_generalized.c
  * @brief Implementation of the generalized bent cigar function and problem.
@@ -11462,16 +12632,16 @@ static coco_problem_t *suite_bbob_get_problem(coco_suite_t *suite,
 #include <stdio.h>
 #include <assert.h>
 
-#line 10 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 11 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 12 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 13 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 14 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 15 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 16 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 17 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 18 "code-experiments/src/f_bent_cigar_generalized.c"
-#line 19 "code-experiments/src/f_bent_cigar_generalized.c"
+#line 10 "f_bent_cigar_generalized.c"
+#line 11 "f_bent_cigar_generalized.c"
+#line 12 "f_bent_cigar_generalized.c"
+#line 13 "f_bent_cigar_generalized.c"
+#line 14 "f_bent_cigar_generalized.c"
+#line 15 "f_bent_cigar_generalized.c"
+#line 16 "f_bent_cigar_generalized.c"
+#line 17 "f_bent_cigar_generalized.c"
+#line 18 "f_bent_cigar_generalized.c"
+#line 19 "f_bent_cigar_generalized.c"
 
 /**
  * @brief Data type for the versatile_data_t
@@ -11601,10 +12771,10 @@ static coco_problem_t *f_bent_cigar_generalized_permblockdiag_bbob_problem_alloc
 }
 
 
-#line 10 "code-experiments/src/suite_largescale.c"
-#line 11 "code-experiments/src/suite_largescale.c"
-#line 12 "code-experiments/src/suite_largescale.c"
-#line 1 "code-experiments/src/f_discus_generalized.c"
+#line 10 "suite_largescale.c"
+#line 11 "suite_largescale.c"
+#line 12 "suite_largescale.c"
+#line 1 "f_discus_generalized.c"
 /**
  * @file f_discus_generalized.c
  * @brief Implementation of the discus function and problem.
@@ -11612,15 +12782,15 @@ static coco_problem_t *f_bent_cigar_generalized_permblockdiag_bbob_problem_alloc
 
 #include <assert.h>
 
-#line 9 "code-experiments/src/f_discus_generalized.c"
-#line 10 "code-experiments/src/f_discus_generalized.c"
-#line 11 "code-experiments/src/f_discus_generalized.c"
-#line 12 "code-experiments/src/f_discus_generalized.c"
-#line 13 "code-experiments/src/f_discus_generalized.c"
-#line 14 "code-experiments/src/f_discus_generalized.c"
-#line 15 "code-experiments/src/f_discus_generalized.c"
-#line 16 "code-experiments/src/f_discus_generalized.c"
-#line 17 "code-experiments/src/f_discus_generalized.c"
+#line 9 "f_discus_generalized.c"
+#line 10 "f_discus_generalized.c"
+#line 11 "f_discus_generalized.c"
+#line 12 "f_discus_generalized.c"
+#line 13 "f_discus_generalized.c"
+#line 14 "f_discus_generalized.c"
+#line 15 "f_discus_generalized.c"
+#line 16 "f_discus_generalized.c"
+#line 17 "f_discus_generalized.c"
 
 /**
  * @brief Data type for the versatile_data_t
@@ -11755,13 +12925,13 @@ static coco_problem_t *f_discus_generalized_permblockdiag_bbob_problem_allocate(
   return problem;
 }
 
-#line 13 "code-experiments/src/suite_largescale.c"
-#line 14 "code-experiments/src/suite_largescale.c"
-#line 15 "code-experiments/src/suite_largescale.c"
-#line 16 "code-experiments/src/suite_largescale.c"
-#line 17 "code-experiments/src/suite_largescale.c"
-#line 18 "code-experiments/src/suite_largescale.c"
-#line 1 "code-experiments/src/f_schwefel_generalized.c"
+#line 13 "suite_largescale.c"
+#line 14 "suite_largescale.c"
+#line 15 "suite_largescale.c"
+#line 16 "suite_largescale.c"
+#line 17 "suite_largescale.c"
+#line 18 "suite_largescale.c"
+#line 1 "f_schwefel_generalized.c"
 /**
  * @file f_schwefel_generalized.c
  * @brief Implementation of the Schwefel function and problem.
@@ -11771,17 +12941,17 @@ static coco_problem_t *f_discus_generalized_permblockdiag_bbob_problem_allocate(
 #include <assert.h>
 #include <math.h>
 
-#line 11 "code-experiments/src/f_schwefel_generalized.c"
-#line 12 "code-experiments/src/f_schwefel_generalized.c"
-#line 13 "code-experiments/src/f_schwefel_generalized.c"
-#line 14 "code-experiments/src/f_schwefel_generalized.c"
-#line 15 "code-experiments/src/f_schwefel_generalized.c"
-#line 16 "code-experiments/src/f_schwefel_generalized.c"
-#line 17 "code-experiments/src/f_schwefel_generalized.c"
-#line 18 "code-experiments/src/f_schwefel_generalized.c"
-#line 19 "code-experiments/src/f_schwefel_generalized.c"
-#line 20 "code-experiments/src/f_schwefel_generalized.c"
-#line 21 "code-experiments/src/f_schwefel_generalized.c"
+#line 11 "f_schwefel_generalized.c"
+#line 12 "f_schwefel_generalized.c"
+#line 13 "f_schwefel_generalized.c"
+#line 14 "f_schwefel_generalized.c"
+#line 15 "f_schwefel_generalized.c"
+#line 16 "f_schwefel_generalized.c"
+#line 17 "f_schwefel_generalized.c"
+#line 18 "f_schwefel_generalized.c"
+#line 19 "f_schwefel_generalized.c"
+#line 20 "f_schwefel_generalized.c"
+#line 21 "f_schwefel_generalized.c"
 
 /**
  * @brief Implements the Schwefel function for large scale.
@@ -11887,8 +13057,8 @@ static coco_problem_t *f_schwefel_generalized_bbob_problem_allocate(const size_t
   coco_free_memory(xopt);
   return problem;
 }
-#line 19 "code-experiments/src/suite_largescale.c"
-#line 1 "code-experiments/src/f_sharp_ridge_generalized.c"
+#line 19 "suite_largescale.c"
+#line 1 "f_sharp_ridge_generalized.c"
 /**
  * @file f_sharp_ridge_generalized.c
  * @brief Implementation of the generalized sharp ridge function and problem.
@@ -11897,16 +13067,16 @@ static coco_problem_t *f_schwefel_generalized_bbob_problem_allocate(const size_t
 #include <assert.h>
 #include <math.h>
 
-#line 10 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 11 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 12 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 13 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 14 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 15 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 16 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 17 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 18 "code-experiments/src/f_sharp_ridge_generalized.c"
-#line 19 "code-experiments/src/f_sharp_ridge_generalized.c"
+#line 10 "f_sharp_ridge_generalized.c"
+#line 11 "f_sharp_ridge_generalized.c"
+#line 12 "f_sharp_ridge_generalized.c"
+#line 13 "f_sharp_ridge_generalized.c"
+#line 14 "f_sharp_ridge_generalized.c"
+#line 15 "f_sharp_ridge_generalized.c"
+#line 16 "f_sharp_ridge_generalized.c"
+#line 17 "f_sharp_ridge_generalized.c"
+#line 18 "f_sharp_ridge_generalized.c"
+#line 19 "f_sharp_ridge_generalized.c"
 
 /**
  * @brief Data type for the versatile_data_t
@@ -12068,16 +13238,17 @@ static coco_problem_t *f_sharp_ridge_generalized_permblockdiag_bbob_problem_allo
 }
 
 
-#line 20 "code-experiments/src/suite_largescale.c"
-#line 21 "code-experiments/src/suite_largescale.c"
-#line 22 "code-experiments/src/suite_largescale.c"
-#line 23 "code-experiments/src/suite_largescale.c"
+#line 20 "suite_largescale.c"
+#line 21 "suite_largescale.c"
+#line 22 "suite_largescale.c"
+#line 23 "suite_largescale.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 
 /**
  * @brief Sets the dimensions and default instances for the bbob large-scale suite.
@@ -12088,7 +13259,7 @@ static coco_suite_t *suite_largescale_initialize(void) {
   const size_t dimensions[] = { 20, 40, 80, 160, 320, 640};
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
 
-  suite = coco_suite_allocate("bbob-largescale", 24, num_dimensions, dimensions, "instances: 1-15");
+  suite = coco_suite_allocate("bbob-largescale", 24, num_dimensions, dimensions, "instances: 1-15", 1);
   return suite;
 }
 
@@ -12179,7 +13350,9 @@ static coco_problem_t *coco_get_largescale_problem(const size_t function,
     problem = f_schaffers_permblockdiag_bbob_problem_allocate(function, dimension, instance, rseed_17, 1000,
                                                               problem_id_template, problem_name_template);
   } else if (function == 19) {
-    problem = f_griewank_rosenbrock_permblockdiag_bbob_bbob_problem_allocate(function, dimension, instance, rseed,
+    f_griewank_rosenbrock_args_t args;
+    args.facftrue = 10.0;
+    problem = f_griewank_rosenbrock_permblockdiag_bbob_bbob_problem_allocate(function, dimension, instance, rseed, &args,
                                                                              problem_id_template, problem_name_template);
   } else if (function == 20) {
     problem = f_schwefel_generalized_bbob_problem_allocate(function, dimension, instance, rseed,
@@ -12205,7 +13378,6 @@ static coco_problem_t *coco_get_largescale_problem(const size_t function,
   if (problem == NULL) {
     coco_error("coco_get_largescale_problem(): function f%lu not yet implemented  ", function);
   }
-  
   return problem;
 }
 
@@ -12237,8 +13409,8 @@ static coco_problem_t *suite_largescale_get_problem(coco_suite_t *suite,
   
   return problem;
 }
-#line 12 "code-experiments/src/suite_bbob_mixint.c"
-#line 1 "code-experiments/src/transform_vars_discretize.c"
+#line 12 "suite_bbob_mixint.c"
+#line 1 "transform_vars_discretize.c"
 /**
  * @file transform_vars_discretize.c
  *
@@ -12261,8 +13433,8 @@ static coco_problem_t *suite_largescale_get_problem(coco_suite_t *suite,
 
 #include <assert.h>
 
-#line 24 "code-experiments/src/transform_vars_discretize.c"
-#line 25 "code-experiments/src/transform_vars_discretize.c"
+#line 24 "transform_vars_discretize.c"
+#line 25 "transform_vars_discretize.c"
 
 /**
  * @brief Data type for transform_vars_discretize.
@@ -12387,14 +13559,15 @@ static coco_problem_t *transform_vars_discretize(coco_problem_t *inner_problem,
       
   return problem;
 }
-#line 13 "code-experiments/src/suite_bbob_mixint.c"
-#line 14 "code-experiments/src/suite_bbob_mixint.c"
+#line 13 "suite_bbob_mixint.c"
+#line 14 "suite_bbob_mixint.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 /**
  * @brief Factors used to scale separate functions in order to achieve similar difficulty.
  */
@@ -12414,7 +13587,7 @@ static coco_suite_t *suite_bbob_mixint_initialize(const char *suite_name) {
   coco_suite_t *suite;
   const size_t dimensions[] = { 5, 10, 20, 40, 80, 160 };
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
-  suite = coco_suite_allocate(suite_name, 24, num_dimensions, dimensions, "instances: 1-15");
+  suite = coco_suite_allocate(suite_name, 24, num_dimensions, dimensions, "instances: 1-15", 1);
 
   return suite;
 }
@@ -12535,8 +13708,8 @@ static coco_problem_t *suite_bbob_mixint_get_problem(coco_suite_t *suite,
 
   return problem;
 }
-#line 20 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/suite_biobj.c"
+#line 21 "coco_suite.c"
+#line 1 "suite_biobj.c"
 /**
  * @file suite_biobj.c
  * @brief Implementation of two bi-objective suites created by combining two single-objective problems
@@ -12558,8 +13731,8 @@ static coco_problem_t *suite_bbob_mixint_get_problem(coco_suite_t *suite,
  * of new instances.
  */
 
-#line 23 "code-experiments/src/suite_biobj.c"
-#line 1 "code-experiments/src/mo_utilities.c"
+#line 23 "suite_biobj.c"
+#line 1 "mo_utilities.c"
 /**
  * @file mo_utilities.c
  * @brief Definitions of miscellaneous functions used for multi-objective problems.
@@ -12567,7 +13740,7 @@ static coco_problem_t *suite_bbob_mixint_get_problem(coco_suite_t *suite,
 
 #include <stdlib.h>
 #include <stdio.h>
-#line 9 "code-experiments/src/mo_utilities.c"
+#line 9 "mo_utilities.c"
 
 /**
  * @brief Precision used when comparing multi-objective solutions.
@@ -12617,7 +13790,7 @@ static double *mo_normalize(const double *y, const double *ideal, const double *
     normalized_y[i] = (y[i] - ideal[i]) / (nadir[i] - ideal[i]);
     normalized_y[i] = coco_double_round(normalized_y[i] / mo_discretization) * mo_discretization;
     if (normalized_y[i] < 0) {
-      coco_debug("Adjusting %.15e to %.15e", y[i], ideal[i]);
+      coco_warning("mo_normalize(): Adjusting %.15e to %.15e", y[i], ideal[i]);
       normalized_y[i] = 0;
     }
   }
@@ -12625,7 +13798,7 @@ static double *mo_normalize(const double *y, const double *ideal, const double *
   for (i = 0; i < num_obj; i++) {
     assert(num_obj == 2);
     if (coco_double_almost_equal(normalized_y[i], 0, mo_precision) && (normalized_y[1-i] < 1)) {
-      coco_debug("Adjusting %.15e to %.15e", y[1-i], nadir[1-i]);
+      coco_warning("mo_normalize(): Adjusting %.15e to %.15e", y[1-i], nadir[1-i]);
       normalized_y[1-i] = 1;
     }
   }
@@ -12718,8 +13891,8 @@ static double mo_get_distance_to_ROI(const double *normalized_y, const size_t nu
   else
     return diff_1;
 }
-#line 24 "code-experiments/src/suite_biobj.c"
-#line 1 "code-experiments/src/suite_biobj_utilities.c"
+#line 24 "suite_biobj.c"
+#line 1 "suite_biobj_utilities.c"
 /**
  * @file suite_biobj_utilities.c
  * @brief Implementation of some functions (mostly handling instances) used by the bi-objective suites.
@@ -12732,12 +13905,13 @@ static double mo_get_distance_to_ROI(const double *normalized_y, const size_t nu
  * is invoked with these instances.
  */
 
-#line 14 "code-experiments/src/suite_biobj_utilities.c"
-#line 1 "code-experiments/src/suite_biobj_best_values_hyp.c"
+#line 14 "suite_biobj_utilities.c"
+#line 1 "suite_biobj_best_values_hyp.c"
 /**
  * @file suite_biobj_best_values_hyp.c
  *
- * @brief The best known hypervolume values for the bbob-biobj and bbob-biobj-ext suite problems.
+ * @brief The best known hypervolume values for the bi-objective suite problems (only bbob-biobj and
+ * bbob-biobj-ext problems are included at this time).
  *
  * @note For now, the hypervolume reference values for the bbob-biobj-ext problems not in the
  * bbob-biobj suite are 1.0 as well as for the new instances larger than 10 (as of 2017/01/20).
@@ -21029,8303 +22203,7 @@ static const char *suite_biobj_best_values_hyp[] = { /* Best values on 29.01.201
   "bbob-biobj_f92_i15_d20 1.0",
   "bbob-biobj_f92_i15_d40 1.0"
 };
-#line 15 "code-experiments/src/suite_biobj_utilities.c"
-#line 1 "code-experiments/src/suite_biobj_mixint_best_values_hyp.c"
-/**
- * @file suite_biobj_mixint_best_values_hyp.c
- *
- * @brief The best known hypervolume values for the bbob-biobj-mixint suite problems.
- *
- * @note TODO: Update the values (curently, they are all set to 1.0)
- *
- * @note Because this file is used for automatically retrieving the existing best hypervolume values for
- * pre-processing purposes, its formatting should not be altered. This means that there must be exactly one
- * string per line, the first string appearing on the next line after "static const char..." (no comments 
- * allowed in between). Nothing should be placed on the last line (line with };).
- */
-static const char *suite_biobj_mixint_best_values_hyp[] = {
-  "bbob-biobj-mixint_f001_i01_d005 1.0",
-  "bbob-biobj-mixint_f001_i01_d010 1.0",
-  "bbob-biobj-mixint_f001_i01_d020 1.0",
-  "bbob-biobj-mixint_f001_i01_d040 1.0",
-  "bbob-biobj-mixint_f001_i01_d080 1.0",
-  "bbob-biobj-mixint_f001_i01_d160 1.0",
-  "bbob-biobj-mixint_f001_i02_d005 1.0",
-  "bbob-biobj-mixint_f001_i02_d010 1.0",
-  "bbob-biobj-mixint_f001_i02_d020 1.0",
-  "bbob-biobj-mixint_f001_i02_d040 1.0",
-  "bbob-biobj-mixint_f001_i02_d080 1.0",
-  "bbob-biobj-mixint_f001_i02_d160 1.0",
-  "bbob-biobj-mixint_f001_i03_d005 1.0",
-  "bbob-biobj-mixint_f001_i03_d010 1.0",
-  "bbob-biobj-mixint_f001_i03_d020 1.0",
-  "bbob-biobj-mixint_f001_i03_d040 1.0",
-  "bbob-biobj-mixint_f001_i03_d080 1.0",
-  "bbob-biobj-mixint_f001_i03_d160 1.0",
-  "bbob-biobj-mixint_f001_i04_d005 1.0",
-  "bbob-biobj-mixint_f001_i04_d010 1.0",
-  "bbob-biobj-mixint_f001_i04_d020 1.0",
-  "bbob-biobj-mixint_f001_i04_d040 1.0",
-  "bbob-biobj-mixint_f001_i04_d080 1.0",
-  "bbob-biobj-mixint_f001_i04_d160 1.0",
-  "bbob-biobj-mixint_f001_i05_d005 1.0",
-  "bbob-biobj-mixint_f001_i05_d010 1.0",
-  "bbob-biobj-mixint_f001_i05_d020 1.0",
-  "bbob-biobj-mixint_f001_i05_d040 1.0",
-  "bbob-biobj-mixint_f001_i05_d080 1.0",
-  "bbob-biobj-mixint_f001_i05_d160 1.0",
-  "bbob-biobj-mixint_f001_i06_d005 1.0",
-  "bbob-biobj-mixint_f001_i06_d010 1.0",
-  "bbob-biobj-mixint_f001_i06_d020 1.0",
-  "bbob-biobj-mixint_f001_i06_d040 1.0",
-  "bbob-biobj-mixint_f001_i06_d080 1.0",
-  "bbob-biobj-mixint_f001_i06_d160 1.0",
-  "bbob-biobj-mixint_f001_i07_d005 1.0",
-  "bbob-biobj-mixint_f001_i07_d010 1.0",
-  "bbob-biobj-mixint_f001_i07_d020 1.0",
-  "bbob-biobj-mixint_f001_i07_d040 1.0",
-  "bbob-biobj-mixint_f001_i07_d080 1.0",
-  "bbob-biobj-mixint_f001_i07_d160 1.0",
-  "bbob-biobj-mixint_f001_i08_d005 1.0",
-  "bbob-biobj-mixint_f001_i08_d010 1.0",
-  "bbob-biobj-mixint_f001_i08_d020 1.0",
-  "bbob-biobj-mixint_f001_i08_d040 1.0",
-  "bbob-biobj-mixint_f001_i08_d080 1.0",
-  "bbob-biobj-mixint_f001_i08_d160 1.0",
-  "bbob-biobj-mixint_f001_i09_d005 1.0",
-  "bbob-biobj-mixint_f001_i09_d010 1.0",
-  "bbob-biobj-mixint_f001_i09_d020 1.0",
-  "bbob-biobj-mixint_f001_i09_d040 1.0",
-  "bbob-biobj-mixint_f001_i09_d080 1.0",
-  "bbob-biobj-mixint_f001_i09_d160 1.0",
-  "bbob-biobj-mixint_f001_i10_d005 1.0",
-  "bbob-biobj-mixint_f001_i10_d010 1.0",
-  "bbob-biobj-mixint_f001_i10_d020 1.0",
-  "bbob-biobj-mixint_f001_i10_d040 1.0",
-  "bbob-biobj-mixint_f001_i10_d080 1.0",
-  "bbob-biobj-mixint_f001_i10_d160 1.0",
-  "bbob-biobj-mixint_f001_i11_d005 1.0",
-  "bbob-biobj-mixint_f001_i11_d010 1.0",
-  "bbob-biobj-mixint_f001_i11_d020 1.0",
-  "bbob-biobj-mixint_f001_i11_d040 1.0",
-  "bbob-biobj-mixint_f001_i11_d080 1.0",
-  "bbob-biobj-mixint_f001_i11_d160 1.0",
-  "bbob-biobj-mixint_f001_i12_d005 1.0",
-  "bbob-biobj-mixint_f001_i12_d010 1.0",
-  "bbob-biobj-mixint_f001_i12_d020 1.0",
-  "bbob-biobj-mixint_f001_i12_d040 1.0",
-  "bbob-biobj-mixint_f001_i12_d080 1.0",
-  "bbob-biobj-mixint_f001_i12_d160 1.0",
-  "bbob-biobj-mixint_f001_i13_d005 1.0",
-  "bbob-biobj-mixint_f001_i13_d010 1.0",
-  "bbob-biobj-mixint_f001_i13_d020 1.0",
-  "bbob-biobj-mixint_f001_i13_d040 1.0",
-  "bbob-biobj-mixint_f001_i13_d080 1.0",
-  "bbob-biobj-mixint_f001_i13_d160 1.0",
-  "bbob-biobj-mixint_f001_i14_d005 1.0",
-  "bbob-biobj-mixint_f001_i14_d010 1.0",
-  "bbob-biobj-mixint_f001_i14_d020 1.0",
-  "bbob-biobj-mixint_f001_i14_d040 1.0",
-  "bbob-biobj-mixint_f001_i14_d080 1.0",
-  "bbob-biobj-mixint_f001_i14_d160 1.0",
-  "bbob-biobj-mixint_f001_i15_d005 1.0",
-  "bbob-biobj-mixint_f001_i15_d010 1.0",
-  "bbob-biobj-mixint_f001_i15_d020 1.0",
-  "bbob-biobj-mixint_f001_i15_d040 1.0",
-  "bbob-biobj-mixint_f001_i15_d080 1.0",
-  "bbob-biobj-mixint_f001_i15_d160 1.0",
-  "bbob-biobj-mixint_f002_i01_d005 1.0",
-  "bbob-biobj-mixint_f002_i01_d010 1.0",
-  "bbob-biobj-mixint_f002_i01_d020 1.0",
-  "bbob-biobj-mixint_f002_i01_d040 1.0",
-  "bbob-biobj-mixint_f002_i01_d080 1.0",
-  "bbob-biobj-mixint_f002_i01_d160 1.0",
-  "bbob-biobj-mixint_f002_i02_d005 1.0",
-  "bbob-biobj-mixint_f002_i02_d010 1.0",
-  "bbob-biobj-mixint_f002_i02_d020 1.0",
-  "bbob-biobj-mixint_f002_i02_d040 1.0",
-  "bbob-biobj-mixint_f002_i02_d080 1.0",
-  "bbob-biobj-mixint_f002_i02_d160 1.0",
-  "bbob-biobj-mixint_f002_i03_d005 1.0",
-  "bbob-biobj-mixint_f002_i03_d010 1.0",
-  "bbob-biobj-mixint_f002_i03_d020 1.0",
-  "bbob-biobj-mixint_f002_i03_d040 1.0",
-  "bbob-biobj-mixint_f002_i03_d080 1.0",
-  "bbob-biobj-mixint_f002_i03_d160 1.0",
-  "bbob-biobj-mixint_f002_i04_d005 1.0",
-  "bbob-biobj-mixint_f002_i04_d010 1.0",
-  "bbob-biobj-mixint_f002_i04_d020 1.0",
-  "bbob-biobj-mixint_f002_i04_d040 1.0",
-  "bbob-biobj-mixint_f002_i04_d080 1.0",
-  "bbob-biobj-mixint_f002_i04_d160 1.0",
-  "bbob-biobj-mixint_f002_i05_d005 1.0",
-  "bbob-biobj-mixint_f002_i05_d010 1.0",
-  "bbob-biobj-mixint_f002_i05_d020 1.0",
-  "bbob-biobj-mixint_f002_i05_d040 1.0",
-  "bbob-biobj-mixint_f002_i05_d080 1.0",
-  "bbob-biobj-mixint_f002_i05_d160 1.0",
-  "bbob-biobj-mixint_f002_i06_d005 1.0",
-  "bbob-biobj-mixint_f002_i06_d010 1.0",
-  "bbob-biobj-mixint_f002_i06_d020 1.0",
-  "bbob-biobj-mixint_f002_i06_d040 1.0",
-  "bbob-biobj-mixint_f002_i06_d080 1.0",
-  "bbob-biobj-mixint_f002_i06_d160 1.0",
-  "bbob-biobj-mixint_f002_i07_d005 1.0",
-  "bbob-biobj-mixint_f002_i07_d010 1.0",
-  "bbob-biobj-mixint_f002_i07_d020 1.0",
-  "bbob-biobj-mixint_f002_i07_d040 1.0",
-  "bbob-biobj-mixint_f002_i07_d080 1.0",
-  "bbob-biobj-mixint_f002_i07_d160 1.0",
-  "bbob-biobj-mixint_f002_i08_d005 1.0",
-  "bbob-biobj-mixint_f002_i08_d010 1.0",
-  "bbob-biobj-mixint_f002_i08_d020 1.0",
-  "bbob-biobj-mixint_f002_i08_d040 1.0",
-  "bbob-biobj-mixint_f002_i08_d080 1.0",
-  "bbob-biobj-mixint_f002_i08_d160 1.0",
-  "bbob-biobj-mixint_f002_i09_d005 1.0",
-  "bbob-biobj-mixint_f002_i09_d010 1.0",
-  "bbob-biobj-mixint_f002_i09_d020 1.0",
-  "bbob-biobj-mixint_f002_i09_d040 1.0",
-  "bbob-biobj-mixint_f002_i09_d080 1.0",
-  "bbob-biobj-mixint_f002_i09_d160 1.0",
-  "bbob-biobj-mixint_f002_i10_d005 1.0",
-  "bbob-biobj-mixint_f002_i10_d010 1.0",
-  "bbob-biobj-mixint_f002_i10_d020 1.0",
-  "bbob-biobj-mixint_f002_i10_d040 1.0",
-  "bbob-biobj-mixint_f002_i10_d080 1.0",
-  "bbob-biobj-mixint_f002_i10_d160 1.0",
-  "bbob-biobj-mixint_f002_i11_d005 1.0",
-  "bbob-biobj-mixint_f002_i11_d010 1.0",
-  "bbob-biobj-mixint_f002_i11_d020 1.0",
-  "bbob-biobj-mixint_f002_i11_d040 1.0",
-  "bbob-biobj-mixint_f002_i11_d080 1.0",
-  "bbob-biobj-mixint_f002_i11_d160 1.0",
-  "bbob-biobj-mixint_f002_i12_d005 1.0",
-  "bbob-biobj-mixint_f002_i12_d010 1.0",
-  "bbob-biobj-mixint_f002_i12_d020 1.0",
-  "bbob-biobj-mixint_f002_i12_d040 1.0",
-  "bbob-biobj-mixint_f002_i12_d080 1.0",
-  "bbob-biobj-mixint_f002_i12_d160 1.0",
-  "bbob-biobj-mixint_f002_i13_d005 1.0",
-  "bbob-biobj-mixint_f002_i13_d010 1.0",
-  "bbob-biobj-mixint_f002_i13_d020 1.0",
-  "bbob-biobj-mixint_f002_i13_d040 1.0",
-  "bbob-biobj-mixint_f002_i13_d080 1.0",
-  "bbob-biobj-mixint_f002_i13_d160 1.0",
-  "bbob-biobj-mixint_f002_i14_d005 1.0",
-  "bbob-biobj-mixint_f002_i14_d010 1.0",
-  "bbob-biobj-mixint_f002_i14_d020 1.0",
-  "bbob-biobj-mixint_f002_i14_d040 1.0",
-  "bbob-biobj-mixint_f002_i14_d080 1.0",
-  "bbob-biobj-mixint_f002_i14_d160 1.0",
-  "bbob-biobj-mixint_f002_i15_d005 1.0",
-  "bbob-biobj-mixint_f002_i15_d010 1.0",
-  "bbob-biobj-mixint_f002_i15_d020 1.0",
-  "bbob-biobj-mixint_f002_i15_d040 1.0",
-  "bbob-biobj-mixint_f002_i15_d080 1.0",
-  "bbob-biobj-mixint_f002_i15_d160 1.0",
-  "bbob-biobj-mixint_f003_i01_d005 1.0",
-  "bbob-biobj-mixint_f003_i01_d010 1.0",
-  "bbob-biobj-mixint_f003_i01_d020 1.0",
-  "bbob-biobj-mixint_f003_i01_d040 1.0",
-  "bbob-biobj-mixint_f003_i01_d080 1.0",
-  "bbob-biobj-mixint_f003_i01_d160 1.0",
-  "bbob-biobj-mixint_f003_i02_d005 1.0",
-  "bbob-biobj-mixint_f003_i02_d010 1.0",
-  "bbob-biobj-mixint_f003_i02_d020 1.0",
-  "bbob-biobj-mixint_f003_i02_d040 1.0",
-  "bbob-biobj-mixint_f003_i02_d080 1.0",
-  "bbob-biobj-mixint_f003_i02_d160 1.0",
-  "bbob-biobj-mixint_f003_i03_d005 1.0",
-  "bbob-biobj-mixint_f003_i03_d010 1.0",
-  "bbob-biobj-mixint_f003_i03_d020 1.0",
-  "bbob-biobj-mixint_f003_i03_d040 1.0",
-  "bbob-biobj-mixint_f003_i03_d080 1.0",
-  "bbob-biobj-mixint_f003_i03_d160 1.0",
-  "bbob-biobj-mixint_f003_i04_d005 1.0",
-  "bbob-biobj-mixint_f003_i04_d010 1.0",
-  "bbob-biobj-mixint_f003_i04_d020 1.0",
-  "bbob-biobj-mixint_f003_i04_d040 1.0",
-  "bbob-biobj-mixint_f003_i04_d080 1.0",
-  "bbob-biobj-mixint_f003_i04_d160 1.0",
-  "bbob-biobj-mixint_f003_i05_d005 1.0",
-  "bbob-biobj-mixint_f003_i05_d010 1.0",
-  "bbob-biobj-mixint_f003_i05_d020 1.0",
-  "bbob-biobj-mixint_f003_i05_d040 1.0",
-  "bbob-biobj-mixint_f003_i05_d080 1.0",
-  "bbob-biobj-mixint_f003_i05_d160 1.0",
-  "bbob-biobj-mixint_f003_i06_d005 1.0",
-  "bbob-biobj-mixint_f003_i06_d010 1.0",
-  "bbob-biobj-mixint_f003_i06_d020 1.0",
-  "bbob-biobj-mixint_f003_i06_d040 1.0",
-  "bbob-biobj-mixint_f003_i06_d080 1.0",
-  "bbob-biobj-mixint_f003_i06_d160 1.0",
-  "bbob-biobj-mixint_f003_i07_d005 1.0",
-  "bbob-biobj-mixint_f003_i07_d010 1.0",
-  "bbob-biobj-mixint_f003_i07_d020 1.0",
-  "bbob-biobj-mixint_f003_i07_d040 1.0",
-  "bbob-biobj-mixint_f003_i07_d080 1.0",
-  "bbob-biobj-mixint_f003_i07_d160 1.0",
-  "bbob-biobj-mixint_f003_i08_d005 1.0",
-  "bbob-biobj-mixint_f003_i08_d010 1.0",
-  "bbob-biobj-mixint_f003_i08_d020 1.0",
-  "bbob-biobj-mixint_f003_i08_d040 1.0",
-  "bbob-biobj-mixint_f003_i08_d080 1.0",
-  "bbob-biobj-mixint_f003_i08_d160 1.0",
-  "bbob-biobj-mixint_f003_i09_d005 1.0",
-  "bbob-biobj-mixint_f003_i09_d010 1.0",
-  "bbob-biobj-mixint_f003_i09_d020 1.0",
-  "bbob-biobj-mixint_f003_i09_d040 1.0",
-  "bbob-biobj-mixint_f003_i09_d080 1.0",
-  "bbob-biobj-mixint_f003_i09_d160 1.0",
-  "bbob-biobj-mixint_f003_i10_d005 1.0",
-  "bbob-biobj-mixint_f003_i10_d010 1.0",
-  "bbob-biobj-mixint_f003_i10_d020 1.0",
-  "bbob-biobj-mixint_f003_i10_d040 1.0",
-  "bbob-biobj-mixint_f003_i10_d080 1.0",
-  "bbob-biobj-mixint_f003_i10_d160 1.0",
-  "bbob-biobj-mixint_f003_i11_d005 1.0",
-  "bbob-biobj-mixint_f003_i11_d010 1.0",
-  "bbob-biobj-mixint_f003_i11_d020 1.0",
-  "bbob-biobj-mixint_f003_i11_d040 1.0",
-  "bbob-biobj-mixint_f003_i11_d080 1.0",
-  "bbob-biobj-mixint_f003_i11_d160 1.0",
-  "bbob-biobj-mixint_f003_i12_d005 1.0",
-  "bbob-biobj-mixint_f003_i12_d010 1.0",
-  "bbob-biobj-mixint_f003_i12_d020 1.0",
-  "bbob-biobj-mixint_f003_i12_d040 1.0",
-  "bbob-biobj-mixint_f003_i12_d080 1.0",
-  "bbob-biobj-mixint_f003_i12_d160 1.0",
-  "bbob-biobj-mixint_f003_i13_d005 1.0",
-  "bbob-biobj-mixint_f003_i13_d010 1.0",
-  "bbob-biobj-mixint_f003_i13_d020 1.0",
-  "bbob-biobj-mixint_f003_i13_d040 1.0",
-  "bbob-biobj-mixint_f003_i13_d080 1.0",
-  "bbob-biobj-mixint_f003_i13_d160 1.0",
-  "bbob-biobj-mixint_f003_i14_d005 1.0",
-  "bbob-biobj-mixint_f003_i14_d010 1.0",
-  "bbob-biobj-mixint_f003_i14_d020 1.0",
-  "bbob-biobj-mixint_f003_i14_d040 1.0",
-  "bbob-biobj-mixint_f003_i14_d080 1.0",
-  "bbob-biobj-mixint_f003_i14_d160 1.0",
-  "bbob-biobj-mixint_f003_i15_d005 1.0",
-  "bbob-biobj-mixint_f003_i15_d010 1.0",
-  "bbob-biobj-mixint_f003_i15_d020 1.0",
-  "bbob-biobj-mixint_f003_i15_d040 1.0",
-  "bbob-biobj-mixint_f003_i15_d080 1.0",
-  "bbob-biobj-mixint_f003_i15_d160 1.0",
-  "bbob-biobj-mixint_f004_i01_d005 1.0",
-  "bbob-biobj-mixint_f004_i01_d010 1.0",
-  "bbob-biobj-mixint_f004_i01_d020 1.0",
-  "bbob-biobj-mixint_f004_i01_d040 1.0",
-  "bbob-biobj-mixint_f004_i01_d080 1.0",
-  "bbob-biobj-mixint_f004_i01_d160 1.0",
-  "bbob-biobj-mixint_f004_i02_d005 1.0",
-  "bbob-biobj-mixint_f004_i02_d010 1.0",
-  "bbob-biobj-mixint_f004_i02_d020 1.0",
-  "bbob-biobj-mixint_f004_i02_d040 1.0",
-  "bbob-biobj-mixint_f004_i02_d080 1.0",
-  "bbob-biobj-mixint_f004_i02_d160 1.0",
-  "bbob-biobj-mixint_f004_i03_d005 1.0",
-  "bbob-biobj-mixint_f004_i03_d010 1.0",
-  "bbob-biobj-mixint_f004_i03_d020 1.0",
-  "bbob-biobj-mixint_f004_i03_d040 1.0",
-  "bbob-biobj-mixint_f004_i03_d080 1.0",
-  "bbob-biobj-mixint_f004_i03_d160 1.0",
-  "bbob-biobj-mixint_f004_i04_d005 1.0",
-  "bbob-biobj-mixint_f004_i04_d010 1.0",
-  "bbob-biobj-mixint_f004_i04_d020 1.0",
-  "bbob-biobj-mixint_f004_i04_d040 1.0",
-  "bbob-biobj-mixint_f004_i04_d080 1.0",
-  "bbob-biobj-mixint_f004_i04_d160 1.0",
-  "bbob-biobj-mixint_f004_i05_d005 1.0",
-  "bbob-biobj-mixint_f004_i05_d010 1.0",
-  "bbob-biobj-mixint_f004_i05_d020 1.0",
-  "bbob-biobj-mixint_f004_i05_d040 1.0",
-  "bbob-biobj-mixint_f004_i05_d080 1.0",
-  "bbob-biobj-mixint_f004_i05_d160 1.0",
-  "bbob-biobj-mixint_f004_i06_d005 1.0",
-  "bbob-biobj-mixint_f004_i06_d010 1.0",
-  "bbob-biobj-mixint_f004_i06_d020 1.0",
-  "bbob-biobj-mixint_f004_i06_d040 1.0",
-  "bbob-biobj-mixint_f004_i06_d080 1.0",
-  "bbob-biobj-mixint_f004_i06_d160 1.0",
-  "bbob-biobj-mixint_f004_i07_d005 1.0",
-  "bbob-biobj-mixint_f004_i07_d010 1.0",
-  "bbob-biobj-mixint_f004_i07_d020 1.0",
-  "bbob-biobj-mixint_f004_i07_d040 1.0",
-  "bbob-biobj-mixint_f004_i07_d080 1.0",
-  "bbob-biobj-mixint_f004_i07_d160 1.0",
-  "bbob-biobj-mixint_f004_i08_d005 1.0",
-  "bbob-biobj-mixint_f004_i08_d010 1.0",
-  "bbob-biobj-mixint_f004_i08_d020 1.0",
-  "bbob-biobj-mixint_f004_i08_d040 1.0",
-  "bbob-biobj-mixint_f004_i08_d080 1.0",
-  "bbob-biobj-mixint_f004_i08_d160 1.0",
-  "bbob-biobj-mixint_f004_i09_d005 1.0",
-  "bbob-biobj-mixint_f004_i09_d010 1.0",
-  "bbob-biobj-mixint_f004_i09_d020 1.0",
-  "bbob-biobj-mixint_f004_i09_d040 1.0",
-  "bbob-biobj-mixint_f004_i09_d080 1.0",
-  "bbob-biobj-mixint_f004_i09_d160 1.0",
-  "bbob-biobj-mixint_f004_i10_d005 1.0",
-  "bbob-biobj-mixint_f004_i10_d010 1.0",
-  "bbob-biobj-mixint_f004_i10_d020 1.0",
-  "bbob-biobj-mixint_f004_i10_d040 1.0",
-  "bbob-biobj-mixint_f004_i10_d080 1.0",
-  "bbob-biobj-mixint_f004_i10_d160 1.0",
-  "bbob-biobj-mixint_f004_i11_d005 1.0",
-  "bbob-biobj-mixint_f004_i11_d010 1.0",
-  "bbob-biobj-mixint_f004_i11_d020 1.0",
-  "bbob-biobj-mixint_f004_i11_d040 1.0",
-  "bbob-biobj-mixint_f004_i11_d080 1.0",
-  "bbob-biobj-mixint_f004_i11_d160 1.0",
-  "bbob-biobj-mixint_f004_i12_d005 1.0",
-  "bbob-biobj-mixint_f004_i12_d010 1.0",
-  "bbob-biobj-mixint_f004_i12_d020 1.0",
-  "bbob-biobj-mixint_f004_i12_d040 1.0",
-  "bbob-biobj-mixint_f004_i12_d080 1.0",
-  "bbob-biobj-mixint_f004_i12_d160 1.0",
-  "bbob-biobj-mixint_f004_i13_d005 1.0",
-  "bbob-biobj-mixint_f004_i13_d010 1.0",
-  "bbob-biobj-mixint_f004_i13_d020 1.0",
-  "bbob-biobj-mixint_f004_i13_d040 1.0",
-  "bbob-biobj-mixint_f004_i13_d080 1.0",
-  "bbob-biobj-mixint_f004_i13_d160 1.0",
-  "bbob-biobj-mixint_f004_i14_d005 1.0",
-  "bbob-biobj-mixint_f004_i14_d010 1.0",
-  "bbob-biobj-mixint_f004_i14_d020 1.0",
-  "bbob-biobj-mixint_f004_i14_d040 1.0",
-  "bbob-biobj-mixint_f004_i14_d080 1.0",
-  "bbob-biobj-mixint_f004_i14_d160 1.0",
-  "bbob-biobj-mixint_f004_i15_d005 1.0",
-  "bbob-biobj-mixint_f004_i15_d010 1.0",
-  "bbob-biobj-mixint_f004_i15_d020 1.0",
-  "bbob-biobj-mixint_f004_i15_d040 1.0",
-  "bbob-biobj-mixint_f004_i15_d080 1.0",
-  "bbob-biobj-mixint_f004_i15_d160 1.0",
-  "bbob-biobj-mixint_f005_i01_d005 1.0",
-  "bbob-biobj-mixint_f005_i01_d010 1.0",
-  "bbob-biobj-mixint_f005_i01_d020 1.0",
-  "bbob-biobj-mixint_f005_i01_d040 1.0",
-  "bbob-biobj-mixint_f005_i01_d080 1.0",
-  "bbob-biobj-mixint_f005_i01_d160 1.0",
-  "bbob-biobj-mixint_f005_i02_d005 1.0",
-  "bbob-biobj-mixint_f005_i02_d010 1.0",
-  "bbob-biobj-mixint_f005_i02_d020 1.0",
-  "bbob-biobj-mixint_f005_i02_d040 1.0",
-  "bbob-biobj-mixint_f005_i02_d080 1.0",
-  "bbob-biobj-mixint_f005_i02_d160 1.0",
-  "bbob-biobj-mixint_f005_i03_d005 1.0",
-  "bbob-biobj-mixint_f005_i03_d010 1.0",
-  "bbob-biobj-mixint_f005_i03_d020 1.0",
-  "bbob-biobj-mixint_f005_i03_d040 1.0",
-  "bbob-biobj-mixint_f005_i03_d080 1.0",
-  "bbob-biobj-mixint_f005_i03_d160 1.0",
-  "bbob-biobj-mixint_f005_i04_d005 1.0",
-  "bbob-biobj-mixint_f005_i04_d010 1.0",
-  "bbob-biobj-mixint_f005_i04_d020 1.0",
-  "bbob-biobj-mixint_f005_i04_d040 1.0",
-  "bbob-biobj-mixint_f005_i04_d080 1.0",
-  "bbob-biobj-mixint_f005_i04_d160 1.0",
-  "bbob-biobj-mixint_f005_i05_d005 1.0",
-  "bbob-biobj-mixint_f005_i05_d010 1.0",
-  "bbob-biobj-mixint_f005_i05_d020 1.0",
-  "bbob-biobj-mixint_f005_i05_d040 1.0",
-  "bbob-biobj-mixint_f005_i05_d080 1.0",
-  "bbob-biobj-mixint_f005_i05_d160 1.0",
-  "bbob-biobj-mixint_f005_i06_d005 1.0",
-  "bbob-biobj-mixint_f005_i06_d010 1.0",
-  "bbob-biobj-mixint_f005_i06_d020 1.0",
-  "bbob-biobj-mixint_f005_i06_d040 1.0",
-  "bbob-biobj-mixint_f005_i06_d080 1.0",
-  "bbob-biobj-mixint_f005_i06_d160 1.0",
-  "bbob-biobj-mixint_f005_i07_d005 1.0",
-  "bbob-biobj-mixint_f005_i07_d010 1.0",
-  "bbob-biobj-mixint_f005_i07_d020 1.0",
-  "bbob-biobj-mixint_f005_i07_d040 1.0",
-  "bbob-biobj-mixint_f005_i07_d080 1.0",
-  "bbob-biobj-mixint_f005_i07_d160 1.0",
-  "bbob-biobj-mixint_f005_i08_d005 1.0",
-  "bbob-biobj-mixint_f005_i08_d010 1.0",
-  "bbob-biobj-mixint_f005_i08_d020 1.0",
-  "bbob-biobj-mixint_f005_i08_d040 1.0",
-  "bbob-biobj-mixint_f005_i08_d080 1.0",
-  "bbob-biobj-mixint_f005_i08_d160 1.0",
-  "bbob-biobj-mixint_f005_i09_d005 1.0",
-  "bbob-biobj-mixint_f005_i09_d010 1.0",
-  "bbob-biobj-mixint_f005_i09_d020 1.0",
-  "bbob-biobj-mixint_f005_i09_d040 1.0",
-  "bbob-biobj-mixint_f005_i09_d080 1.0",
-  "bbob-biobj-mixint_f005_i09_d160 1.0",
-  "bbob-biobj-mixint_f005_i10_d005 1.0",
-  "bbob-biobj-mixint_f005_i10_d010 1.0",
-  "bbob-biobj-mixint_f005_i10_d020 1.0",
-  "bbob-biobj-mixint_f005_i10_d040 1.0",
-  "bbob-biobj-mixint_f005_i10_d080 1.0",
-  "bbob-biobj-mixint_f005_i10_d160 1.0",
-  "bbob-biobj-mixint_f005_i11_d005 1.0",
-  "bbob-biobj-mixint_f005_i11_d010 1.0",
-  "bbob-biobj-mixint_f005_i11_d020 1.0",
-  "bbob-biobj-mixint_f005_i11_d040 1.0",
-  "bbob-biobj-mixint_f005_i11_d080 1.0",
-  "bbob-biobj-mixint_f005_i11_d160 1.0",
-  "bbob-biobj-mixint_f005_i12_d005 1.0",
-  "bbob-biobj-mixint_f005_i12_d010 1.0",
-  "bbob-biobj-mixint_f005_i12_d020 1.0",
-  "bbob-biobj-mixint_f005_i12_d040 1.0",
-  "bbob-biobj-mixint_f005_i12_d080 1.0",
-  "bbob-biobj-mixint_f005_i12_d160 1.0",
-  "bbob-biobj-mixint_f005_i13_d005 1.0",
-  "bbob-biobj-mixint_f005_i13_d010 1.0",
-  "bbob-biobj-mixint_f005_i13_d020 1.0",
-  "bbob-biobj-mixint_f005_i13_d040 1.0",
-  "bbob-biobj-mixint_f005_i13_d080 1.0",
-  "bbob-biobj-mixint_f005_i13_d160 1.0",
-  "bbob-biobj-mixint_f005_i14_d005 1.0",
-  "bbob-biobj-mixint_f005_i14_d010 1.0",
-  "bbob-biobj-mixint_f005_i14_d020 1.0",
-  "bbob-biobj-mixint_f005_i14_d040 1.0",
-  "bbob-biobj-mixint_f005_i14_d080 1.0",
-  "bbob-biobj-mixint_f005_i14_d160 1.0",
-  "bbob-biobj-mixint_f005_i15_d005 1.0",
-  "bbob-biobj-mixint_f005_i15_d010 1.0",
-  "bbob-biobj-mixint_f005_i15_d020 1.0",
-  "bbob-biobj-mixint_f005_i15_d040 1.0",
-  "bbob-biobj-mixint_f005_i15_d080 1.0",
-  "bbob-biobj-mixint_f005_i15_d160 1.0",
-  "bbob-biobj-mixint_f006_i01_d005 1.0",
-  "bbob-biobj-mixint_f006_i01_d010 1.0",
-  "bbob-biobj-mixint_f006_i01_d020 1.0",
-  "bbob-biobj-mixint_f006_i01_d040 1.0",
-  "bbob-biobj-mixint_f006_i01_d080 1.0",
-  "bbob-biobj-mixint_f006_i01_d160 1.0",
-  "bbob-biobj-mixint_f006_i02_d005 1.0",
-  "bbob-biobj-mixint_f006_i02_d010 1.0",
-  "bbob-biobj-mixint_f006_i02_d020 1.0",
-  "bbob-biobj-mixint_f006_i02_d040 1.0",
-  "bbob-biobj-mixint_f006_i02_d080 1.0",
-  "bbob-biobj-mixint_f006_i02_d160 1.0",
-  "bbob-biobj-mixint_f006_i03_d005 1.0",
-  "bbob-biobj-mixint_f006_i03_d010 1.0",
-  "bbob-biobj-mixint_f006_i03_d020 1.0",
-  "bbob-biobj-mixint_f006_i03_d040 1.0",
-  "bbob-biobj-mixint_f006_i03_d080 1.0",
-  "bbob-biobj-mixint_f006_i03_d160 1.0",
-  "bbob-biobj-mixint_f006_i04_d005 1.0",
-  "bbob-biobj-mixint_f006_i04_d010 1.0",
-  "bbob-biobj-mixint_f006_i04_d020 1.0",
-  "bbob-biobj-mixint_f006_i04_d040 1.0",
-  "bbob-biobj-mixint_f006_i04_d080 1.0",
-  "bbob-biobj-mixint_f006_i04_d160 1.0",
-  "bbob-biobj-mixint_f006_i05_d005 1.0",
-  "bbob-biobj-mixint_f006_i05_d010 1.0",
-  "bbob-biobj-mixint_f006_i05_d020 1.0",
-  "bbob-biobj-mixint_f006_i05_d040 1.0",
-  "bbob-biobj-mixint_f006_i05_d080 1.0",
-  "bbob-biobj-mixint_f006_i05_d160 1.0",
-  "bbob-biobj-mixint_f006_i06_d005 1.0",
-  "bbob-biobj-mixint_f006_i06_d010 1.0",
-  "bbob-biobj-mixint_f006_i06_d020 1.0",
-  "bbob-biobj-mixint_f006_i06_d040 1.0",
-  "bbob-biobj-mixint_f006_i06_d080 1.0",
-  "bbob-biobj-mixint_f006_i06_d160 1.0",
-  "bbob-biobj-mixint_f006_i07_d005 1.0",
-  "bbob-biobj-mixint_f006_i07_d010 1.0",
-  "bbob-biobj-mixint_f006_i07_d020 1.0",
-  "bbob-biobj-mixint_f006_i07_d040 1.0",
-  "bbob-biobj-mixint_f006_i07_d080 1.0",
-  "bbob-biobj-mixint_f006_i07_d160 1.0",
-  "bbob-biobj-mixint_f006_i08_d005 1.0",
-  "bbob-biobj-mixint_f006_i08_d010 1.0",
-  "bbob-biobj-mixint_f006_i08_d020 1.0",
-  "bbob-biobj-mixint_f006_i08_d040 1.0",
-  "bbob-biobj-mixint_f006_i08_d080 1.0",
-  "bbob-biobj-mixint_f006_i08_d160 1.0",
-  "bbob-biobj-mixint_f006_i09_d005 1.0",
-  "bbob-biobj-mixint_f006_i09_d010 1.0",
-  "bbob-biobj-mixint_f006_i09_d020 1.0",
-  "bbob-biobj-mixint_f006_i09_d040 1.0",
-  "bbob-biobj-mixint_f006_i09_d080 1.0",
-  "bbob-biobj-mixint_f006_i09_d160 1.0",
-  "bbob-biobj-mixint_f006_i10_d005 1.0",
-  "bbob-biobj-mixint_f006_i10_d010 1.0",
-  "bbob-biobj-mixint_f006_i10_d020 1.0",
-  "bbob-biobj-mixint_f006_i10_d040 1.0",
-  "bbob-biobj-mixint_f006_i10_d080 1.0",
-  "bbob-biobj-mixint_f006_i10_d160 1.0",
-  "bbob-biobj-mixint_f006_i11_d005 1.0",
-  "bbob-biobj-mixint_f006_i11_d010 1.0",
-  "bbob-biobj-mixint_f006_i11_d020 1.0",
-  "bbob-biobj-mixint_f006_i11_d040 1.0",
-  "bbob-biobj-mixint_f006_i11_d080 1.0",
-  "bbob-biobj-mixint_f006_i11_d160 1.0",
-  "bbob-biobj-mixint_f006_i12_d005 1.0",
-  "bbob-biobj-mixint_f006_i12_d010 1.0",
-  "bbob-biobj-mixint_f006_i12_d020 1.0",
-  "bbob-biobj-mixint_f006_i12_d040 1.0",
-  "bbob-biobj-mixint_f006_i12_d080 1.0",
-  "bbob-biobj-mixint_f006_i12_d160 1.0",
-  "bbob-biobj-mixint_f006_i13_d005 1.0",
-  "bbob-biobj-mixint_f006_i13_d010 1.0",
-  "bbob-biobj-mixint_f006_i13_d020 1.0",
-  "bbob-biobj-mixint_f006_i13_d040 1.0",
-  "bbob-biobj-mixint_f006_i13_d080 1.0",
-  "bbob-biobj-mixint_f006_i13_d160 1.0",
-  "bbob-biobj-mixint_f006_i14_d005 1.0",
-  "bbob-biobj-mixint_f006_i14_d010 1.0",
-  "bbob-biobj-mixint_f006_i14_d020 1.0",
-  "bbob-biobj-mixint_f006_i14_d040 1.0",
-  "bbob-biobj-mixint_f006_i14_d080 1.0",
-  "bbob-biobj-mixint_f006_i14_d160 1.0",
-  "bbob-biobj-mixint_f006_i15_d005 1.0",
-  "bbob-biobj-mixint_f006_i15_d010 1.0",
-  "bbob-biobj-mixint_f006_i15_d020 1.0",
-  "bbob-biobj-mixint_f006_i15_d040 1.0",
-  "bbob-biobj-mixint_f006_i15_d080 1.0",
-  "bbob-biobj-mixint_f006_i15_d160 1.0",
-  "bbob-biobj-mixint_f007_i01_d005 1.0",
-  "bbob-biobj-mixint_f007_i01_d010 1.0",
-  "bbob-biobj-mixint_f007_i01_d020 1.0",
-  "bbob-biobj-mixint_f007_i01_d040 1.0",
-  "bbob-biobj-mixint_f007_i01_d080 1.0",
-  "bbob-biobj-mixint_f007_i01_d160 1.0",
-  "bbob-biobj-mixint_f007_i02_d005 1.0",
-  "bbob-biobj-mixint_f007_i02_d010 1.0",
-  "bbob-biobj-mixint_f007_i02_d020 1.0",
-  "bbob-biobj-mixint_f007_i02_d040 1.0",
-  "bbob-biobj-mixint_f007_i02_d080 1.0",
-  "bbob-biobj-mixint_f007_i02_d160 1.0",
-  "bbob-biobj-mixint_f007_i03_d005 1.0",
-  "bbob-biobj-mixint_f007_i03_d010 1.0",
-  "bbob-biobj-mixint_f007_i03_d020 1.0",
-  "bbob-biobj-mixint_f007_i03_d040 1.0",
-  "bbob-biobj-mixint_f007_i03_d080 1.0",
-  "bbob-biobj-mixint_f007_i03_d160 1.0",
-  "bbob-biobj-mixint_f007_i04_d005 1.0",
-  "bbob-biobj-mixint_f007_i04_d010 1.0",
-  "bbob-biobj-mixint_f007_i04_d020 1.0",
-  "bbob-biobj-mixint_f007_i04_d040 1.0",
-  "bbob-biobj-mixint_f007_i04_d080 1.0",
-  "bbob-biobj-mixint_f007_i04_d160 1.0",
-  "bbob-biobj-mixint_f007_i05_d005 1.0",
-  "bbob-biobj-mixint_f007_i05_d010 1.0",
-  "bbob-biobj-mixint_f007_i05_d020 1.0",
-  "bbob-biobj-mixint_f007_i05_d040 1.0",
-  "bbob-biobj-mixint_f007_i05_d080 1.0",
-  "bbob-biobj-mixint_f007_i05_d160 1.0",
-  "bbob-biobj-mixint_f007_i06_d005 1.0",
-  "bbob-biobj-mixint_f007_i06_d010 1.0",
-  "bbob-biobj-mixint_f007_i06_d020 1.0",
-  "bbob-biobj-mixint_f007_i06_d040 1.0",
-  "bbob-biobj-mixint_f007_i06_d080 1.0",
-  "bbob-biobj-mixint_f007_i06_d160 1.0",
-  "bbob-biobj-mixint_f007_i07_d005 1.0",
-  "bbob-biobj-mixint_f007_i07_d010 1.0",
-  "bbob-biobj-mixint_f007_i07_d020 1.0",
-  "bbob-biobj-mixint_f007_i07_d040 1.0",
-  "bbob-biobj-mixint_f007_i07_d080 1.0",
-  "bbob-biobj-mixint_f007_i07_d160 1.0",
-  "bbob-biobj-mixint_f007_i08_d005 1.0",
-  "bbob-biobj-mixint_f007_i08_d010 1.0",
-  "bbob-biobj-mixint_f007_i08_d020 1.0",
-  "bbob-biobj-mixint_f007_i08_d040 1.0",
-  "bbob-biobj-mixint_f007_i08_d080 1.0",
-  "bbob-biobj-mixint_f007_i08_d160 1.0",
-  "bbob-biobj-mixint_f007_i09_d005 1.0",
-  "bbob-biobj-mixint_f007_i09_d010 1.0",
-  "bbob-biobj-mixint_f007_i09_d020 1.0",
-  "bbob-biobj-mixint_f007_i09_d040 1.0",
-  "bbob-biobj-mixint_f007_i09_d080 1.0",
-  "bbob-biobj-mixint_f007_i09_d160 1.0",
-  "bbob-biobj-mixint_f007_i10_d005 1.0",
-  "bbob-biobj-mixint_f007_i10_d010 1.0",
-  "bbob-biobj-mixint_f007_i10_d020 1.0",
-  "bbob-biobj-mixint_f007_i10_d040 1.0",
-  "bbob-biobj-mixint_f007_i10_d080 1.0",
-  "bbob-biobj-mixint_f007_i10_d160 1.0",
-  "bbob-biobj-mixint_f007_i11_d005 1.0",
-  "bbob-biobj-mixint_f007_i11_d010 1.0",
-  "bbob-biobj-mixint_f007_i11_d020 1.0",
-  "bbob-biobj-mixint_f007_i11_d040 1.0",
-  "bbob-biobj-mixint_f007_i11_d080 1.0",
-  "bbob-biobj-mixint_f007_i11_d160 1.0",
-  "bbob-biobj-mixint_f007_i12_d005 1.0",
-  "bbob-biobj-mixint_f007_i12_d010 1.0",
-  "bbob-biobj-mixint_f007_i12_d020 1.0",
-  "bbob-biobj-mixint_f007_i12_d040 1.0",
-  "bbob-biobj-mixint_f007_i12_d080 1.0",
-  "bbob-biobj-mixint_f007_i12_d160 1.0",
-  "bbob-biobj-mixint_f007_i13_d005 1.0",
-  "bbob-biobj-mixint_f007_i13_d010 1.0",
-  "bbob-biobj-mixint_f007_i13_d020 1.0",
-  "bbob-biobj-mixint_f007_i13_d040 1.0",
-  "bbob-biobj-mixint_f007_i13_d080 1.0",
-  "bbob-biobj-mixint_f007_i13_d160 1.0",
-  "bbob-biobj-mixint_f007_i14_d005 1.0",
-  "bbob-biobj-mixint_f007_i14_d010 1.0",
-  "bbob-biobj-mixint_f007_i14_d020 1.0",
-  "bbob-biobj-mixint_f007_i14_d040 1.0",
-  "bbob-biobj-mixint_f007_i14_d080 1.0",
-  "bbob-biobj-mixint_f007_i14_d160 1.0",
-  "bbob-biobj-mixint_f007_i15_d005 1.0",
-  "bbob-biobj-mixint_f007_i15_d010 1.0",
-  "bbob-biobj-mixint_f007_i15_d020 1.0",
-  "bbob-biobj-mixint_f007_i15_d040 1.0",
-  "bbob-biobj-mixint_f007_i15_d080 1.0",
-  "bbob-biobj-mixint_f007_i15_d160 1.0",
-  "bbob-biobj-mixint_f008_i01_d005 1.0",
-  "bbob-biobj-mixint_f008_i01_d010 1.0",
-  "bbob-biobj-mixint_f008_i01_d020 1.0",
-  "bbob-biobj-mixint_f008_i01_d040 1.0",
-  "bbob-biobj-mixint_f008_i01_d080 1.0",
-  "bbob-biobj-mixint_f008_i01_d160 1.0",
-  "bbob-biobj-mixint_f008_i02_d005 1.0",
-  "bbob-biobj-mixint_f008_i02_d010 1.0",
-  "bbob-biobj-mixint_f008_i02_d020 1.0",
-  "bbob-biobj-mixint_f008_i02_d040 1.0",
-  "bbob-biobj-mixint_f008_i02_d080 1.0",
-  "bbob-biobj-mixint_f008_i02_d160 1.0",
-  "bbob-biobj-mixint_f008_i03_d005 1.0",
-  "bbob-biobj-mixint_f008_i03_d010 1.0",
-  "bbob-biobj-mixint_f008_i03_d020 1.0",
-  "bbob-biobj-mixint_f008_i03_d040 1.0",
-  "bbob-biobj-mixint_f008_i03_d080 1.0",
-  "bbob-biobj-mixint_f008_i03_d160 1.0",
-  "bbob-biobj-mixint_f008_i04_d005 1.0",
-  "bbob-biobj-mixint_f008_i04_d010 1.0",
-  "bbob-biobj-mixint_f008_i04_d020 1.0",
-  "bbob-biobj-mixint_f008_i04_d040 1.0",
-  "bbob-biobj-mixint_f008_i04_d080 1.0",
-  "bbob-biobj-mixint_f008_i04_d160 1.0",
-  "bbob-biobj-mixint_f008_i05_d005 1.0",
-  "bbob-biobj-mixint_f008_i05_d010 1.0",
-  "bbob-biobj-mixint_f008_i05_d020 1.0",
-  "bbob-biobj-mixint_f008_i05_d040 1.0",
-  "bbob-biobj-mixint_f008_i05_d080 1.0",
-  "bbob-biobj-mixint_f008_i05_d160 1.0",
-  "bbob-biobj-mixint_f008_i06_d005 1.0",
-  "bbob-biobj-mixint_f008_i06_d010 1.0",
-  "bbob-biobj-mixint_f008_i06_d020 1.0",
-  "bbob-biobj-mixint_f008_i06_d040 1.0",
-  "bbob-biobj-mixint_f008_i06_d080 1.0",
-  "bbob-biobj-mixint_f008_i06_d160 1.0",
-  "bbob-biobj-mixint_f008_i07_d005 1.0",
-  "bbob-biobj-mixint_f008_i07_d010 1.0",
-  "bbob-biobj-mixint_f008_i07_d020 1.0",
-  "bbob-biobj-mixint_f008_i07_d040 1.0",
-  "bbob-biobj-mixint_f008_i07_d080 1.0",
-  "bbob-biobj-mixint_f008_i07_d160 1.0",
-  "bbob-biobj-mixint_f008_i08_d005 1.0",
-  "bbob-biobj-mixint_f008_i08_d010 1.0",
-  "bbob-biobj-mixint_f008_i08_d020 1.0",
-  "bbob-biobj-mixint_f008_i08_d040 1.0",
-  "bbob-biobj-mixint_f008_i08_d080 1.0",
-  "bbob-biobj-mixint_f008_i08_d160 1.0",
-  "bbob-biobj-mixint_f008_i09_d005 1.0",
-  "bbob-biobj-mixint_f008_i09_d010 1.0",
-  "bbob-biobj-mixint_f008_i09_d020 1.0",
-  "bbob-biobj-mixint_f008_i09_d040 1.0",
-  "bbob-biobj-mixint_f008_i09_d080 1.0",
-  "bbob-biobj-mixint_f008_i09_d160 1.0",
-  "bbob-biobj-mixint_f008_i10_d005 1.0",
-  "bbob-biobj-mixint_f008_i10_d010 1.0",
-  "bbob-biobj-mixint_f008_i10_d020 1.0",
-  "bbob-biobj-mixint_f008_i10_d040 1.0",
-  "bbob-biobj-mixint_f008_i10_d080 1.0",
-  "bbob-biobj-mixint_f008_i10_d160 1.0",
-  "bbob-biobj-mixint_f008_i11_d005 1.0",
-  "bbob-biobj-mixint_f008_i11_d010 1.0",
-  "bbob-biobj-mixint_f008_i11_d020 1.0",
-  "bbob-biobj-mixint_f008_i11_d040 1.0",
-  "bbob-biobj-mixint_f008_i11_d080 1.0",
-  "bbob-biobj-mixint_f008_i11_d160 1.0",
-  "bbob-biobj-mixint_f008_i12_d005 1.0",
-  "bbob-biobj-mixint_f008_i12_d010 1.0",
-  "bbob-biobj-mixint_f008_i12_d020 1.0",
-  "bbob-biobj-mixint_f008_i12_d040 1.0",
-  "bbob-biobj-mixint_f008_i12_d080 1.0",
-  "bbob-biobj-mixint_f008_i12_d160 1.0",
-  "bbob-biobj-mixint_f008_i13_d005 1.0",
-  "bbob-biobj-mixint_f008_i13_d010 1.0",
-  "bbob-biobj-mixint_f008_i13_d020 1.0",
-  "bbob-biobj-mixint_f008_i13_d040 1.0",
-  "bbob-biobj-mixint_f008_i13_d080 1.0",
-  "bbob-biobj-mixint_f008_i13_d160 1.0",
-  "bbob-biobj-mixint_f008_i14_d005 1.0",
-  "bbob-biobj-mixint_f008_i14_d010 1.0",
-  "bbob-biobj-mixint_f008_i14_d020 1.0",
-  "bbob-biobj-mixint_f008_i14_d040 1.0",
-  "bbob-biobj-mixint_f008_i14_d080 1.0",
-  "bbob-biobj-mixint_f008_i14_d160 1.0",
-  "bbob-biobj-mixint_f008_i15_d005 1.0",
-  "bbob-biobj-mixint_f008_i15_d010 1.0",
-  "bbob-biobj-mixint_f008_i15_d020 1.0",
-  "bbob-biobj-mixint_f008_i15_d040 1.0",
-  "bbob-biobj-mixint_f008_i15_d080 1.0",
-  "bbob-biobj-mixint_f008_i15_d160 1.0",
-  "bbob-biobj-mixint_f009_i01_d005 1.0",
-  "bbob-biobj-mixint_f009_i01_d010 1.0",
-  "bbob-biobj-mixint_f009_i01_d020 1.0",
-  "bbob-biobj-mixint_f009_i01_d040 1.0",
-  "bbob-biobj-mixint_f009_i01_d080 1.0",
-  "bbob-biobj-mixint_f009_i01_d160 1.0",
-  "bbob-biobj-mixint_f009_i02_d005 1.0",
-  "bbob-biobj-mixint_f009_i02_d010 1.0",
-  "bbob-biobj-mixint_f009_i02_d020 1.0",
-  "bbob-biobj-mixint_f009_i02_d040 1.0",
-  "bbob-biobj-mixint_f009_i02_d080 1.0",
-  "bbob-biobj-mixint_f009_i02_d160 1.0",
-  "bbob-biobj-mixint_f009_i03_d005 1.0",
-  "bbob-biobj-mixint_f009_i03_d010 1.0",
-  "bbob-biobj-mixint_f009_i03_d020 1.0",
-  "bbob-biobj-mixint_f009_i03_d040 1.0",
-  "bbob-biobj-mixint_f009_i03_d080 1.0",
-  "bbob-biobj-mixint_f009_i03_d160 1.0",
-  "bbob-biobj-mixint_f009_i04_d005 1.0",
-  "bbob-biobj-mixint_f009_i04_d010 1.0",
-  "bbob-biobj-mixint_f009_i04_d020 1.0",
-  "bbob-biobj-mixint_f009_i04_d040 1.0",
-  "bbob-biobj-mixint_f009_i04_d080 1.0",
-  "bbob-biobj-mixint_f009_i04_d160 1.0",
-  "bbob-biobj-mixint_f009_i05_d005 1.0",
-  "bbob-biobj-mixint_f009_i05_d010 1.0",
-  "bbob-biobj-mixint_f009_i05_d020 1.0",
-  "bbob-biobj-mixint_f009_i05_d040 1.0",
-  "bbob-biobj-mixint_f009_i05_d080 1.0",
-  "bbob-biobj-mixint_f009_i05_d160 1.0",
-  "bbob-biobj-mixint_f009_i06_d005 1.0",
-  "bbob-biobj-mixint_f009_i06_d010 1.0",
-  "bbob-biobj-mixint_f009_i06_d020 1.0",
-  "bbob-biobj-mixint_f009_i06_d040 1.0",
-  "bbob-biobj-mixint_f009_i06_d080 1.0",
-  "bbob-biobj-mixint_f009_i06_d160 1.0",
-  "bbob-biobj-mixint_f009_i07_d005 1.0",
-  "bbob-biobj-mixint_f009_i07_d010 1.0",
-  "bbob-biobj-mixint_f009_i07_d020 1.0",
-  "bbob-biobj-mixint_f009_i07_d040 1.0",
-  "bbob-biobj-mixint_f009_i07_d080 1.0",
-  "bbob-biobj-mixint_f009_i07_d160 1.0",
-  "bbob-biobj-mixint_f009_i08_d005 1.0",
-  "bbob-biobj-mixint_f009_i08_d010 1.0",
-  "bbob-biobj-mixint_f009_i08_d020 1.0",
-  "bbob-biobj-mixint_f009_i08_d040 1.0",
-  "bbob-biobj-mixint_f009_i08_d080 1.0",
-  "bbob-biobj-mixint_f009_i08_d160 1.0",
-  "bbob-biobj-mixint_f009_i09_d005 1.0",
-  "bbob-biobj-mixint_f009_i09_d010 1.0",
-  "bbob-biobj-mixint_f009_i09_d020 1.0",
-  "bbob-biobj-mixint_f009_i09_d040 1.0",
-  "bbob-biobj-mixint_f009_i09_d080 1.0",
-  "bbob-biobj-mixint_f009_i09_d160 1.0",
-  "bbob-biobj-mixint_f009_i10_d005 1.0",
-  "bbob-biobj-mixint_f009_i10_d010 1.0",
-  "bbob-biobj-mixint_f009_i10_d020 1.0",
-  "bbob-biobj-mixint_f009_i10_d040 1.0",
-  "bbob-biobj-mixint_f009_i10_d080 1.0",
-  "bbob-biobj-mixint_f009_i10_d160 1.0",
-  "bbob-biobj-mixint_f009_i11_d005 1.0",
-  "bbob-biobj-mixint_f009_i11_d010 1.0",
-  "bbob-biobj-mixint_f009_i11_d020 1.0",
-  "bbob-biobj-mixint_f009_i11_d040 1.0",
-  "bbob-biobj-mixint_f009_i11_d080 1.0",
-  "bbob-biobj-mixint_f009_i11_d160 1.0",
-  "bbob-biobj-mixint_f009_i12_d005 1.0",
-  "bbob-biobj-mixint_f009_i12_d010 1.0",
-  "bbob-biobj-mixint_f009_i12_d020 1.0",
-  "bbob-biobj-mixint_f009_i12_d040 1.0",
-  "bbob-biobj-mixint_f009_i12_d080 1.0",
-  "bbob-biobj-mixint_f009_i12_d160 1.0",
-  "bbob-biobj-mixint_f009_i13_d005 1.0",
-  "bbob-biobj-mixint_f009_i13_d010 1.0",
-  "bbob-biobj-mixint_f009_i13_d020 1.0",
-  "bbob-biobj-mixint_f009_i13_d040 1.0",
-  "bbob-biobj-mixint_f009_i13_d080 1.0",
-  "bbob-biobj-mixint_f009_i13_d160 1.0",
-  "bbob-biobj-mixint_f009_i14_d005 1.0",
-  "bbob-biobj-mixint_f009_i14_d010 1.0",
-  "bbob-biobj-mixint_f009_i14_d020 1.0",
-  "bbob-biobj-mixint_f009_i14_d040 1.0",
-  "bbob-biobj-mixint_f009_i14_d080 1.0",
-  "bbob-biobj-mixint_f009_i14_d160 1.0",
-  "bbob-biobj-mixint_f009_i15_d005 1.0",
-  "bbob-biobj-mixint_f009_i15_d010 1.0",
-  "bbob-biobj-mixint_f009_i15_d020 1.0",
-  "bbob-biobj-mixint_f009_i15_d040 1.0",
-  "bbob-biobj-mixint_f009_i15_d080 1.0",
-  "bbob-biobj-mixint_f009_i15_d160 1.0",
-  "bbob-biobj-mixint_f010_i01_d005 1.0",
-  "bbob-biobj-mixint_f010_i01_d010 1.0",
-  "bbob-biobj-mixint_f010_i01_d020 1.0",
-  "bbob-biobj-mixint_f010_i01_d040 1.0",
-  "bbob-biobj-mixint_f010_i01_d080 1.0",
-  "bbob-biobj-mixint_f010_i01_d160 1.0",
-  "bbob-biobj-mixint_f010_i02_d005 1.0",
-  "bbob-biobj-mixint_f010_i02_d010 1.0",
-  "bbob-biobj-mixint_f010_i02_d020 1.0",
-  "bbob-biobj-mixint_f010_i02_d040 1.0",
-  "bbob-biobj-mixint_f010_i02_d080 1.0",
-  "bbob-biobj-mixint_f010_i02_d160 1.0",
-  "bbob-biobj-mixint_f010_i03_d005 1.0",
-  "bbob-biobj-mixint_f010_i03_d010 1.0",
-  "bbob-biobj-mixint_f010_i03_d020 1.0",
-  "bbob-biobj-mixint_f010_i03_d040 1.0",
-  "bbob-biobj-mixint_f010_i03_d080 1.0",
-  "bbob-biobj-mixint_f010_i03_d160 1.0",
-  "bbob-biobj-mixint_f010_i04_d005 1.0",
-  "bbob-biobj-mixint_f010_i04_d010 1.0",
-  "bbob-biobj-mixint_f010_i04_d020 1.0",
-  "bbob-biobj-mixint_f010_i04_d040 1.0",
-  "bbob-biobj-mixint_f010_i04_d080 1.0",
-  "bbob-biobj-mixint_f010_i04_d160 1.0",
-  "bbob-biobj-mixint_f010_i05_d005 1.0",
-  "bbob-biobj-mixint_f010_i05_d010 1.0",
-  "bbob-biobj-mixint_f010_i05_d020 1.0",
-  "bbob-biobj-mixint_f010_i05_d040 1.0",
-  "bbob-biobj-mixint_f010_i05_d080 1.0",
-  "bbob-biobj-mixint_f010_i05_d160 1.0",
-  "bbob-biobj-mixint_f010_i06_d005 1.0",
-  "bbob-biobj-mixint_f010_i06_d010 1.0",
-  "bbob-biobj-mixint_f010_i06_d020 1.0",
-  "bbob-biobj-mixint_f010_i06_d040 1.0",
-  "bbob-biobj-mixint_f010_i06_d080 1.0",
-  "bbob-biobj-mixint_f010_i06_d160 1.0",
-  "bbob-biobj-mixint_f010_i07_d005 1.0",
-  "bbob-biobj-mixint_f010_i07_d010 1.0",
-  "bbob-biobj-mixint_f010_i07_d020 1.0",
-  "bbob-biobj-mixint_f010_i07_d040 1.0",
-  "bbob-biobj-mixint_f010_i07_d080 1.0",
-  "bbob-biobj-mixint_f010_i07_d160 1.0",
-  "bbob-biobj-mixint_f010_i08_d005 1.0",
-  "bbob-biobj-mixint_f010_i08_d010 1.0",
-  "bbob-biobj-mixint_f010_i08_d020 1.0",
-  "bbob-biobj-mixint_f010_i08_d040 1.0",
-  "bbob-biobj-mixint_f010_i08_d080 1.0",
-  "bbob-biobj-mixint_f010_i08_d160 1.0",
-  "bbob-biobj-mixint_f010_i09_d005 1.0",
-  "bbob-biobj-mixint_f010_i09_d010 1.0",
-  "bbob-biobj-mixint_f010_i09_d020 1.0",
-  "bbob-biobj-mixint_f010_i09_d040 1.0",
-  "bbob-biobj-mixint_f010_i09_d080 1.0",
-  "bbob-biobj-mixint_f010_i09_d160 1.0",
-  "bbob-biobj-mixint_f010_i10_d005 1.0",
-  "bbob-biobj-mixint_f010_i10_d010 1.0",
-  "bbob-biobj-mixint_f010_i10_d020 1.0",
-  "bbob-biobj-mixint_f010_i10_d040 1.0",
-  "bbob-biobj-mixint_f010_i10_d080 1.0",
-  "bbob-biobj-mixint_f010_i10_d160 1.0",
-  "bbob-biobj-mixint_f010_i11_d005 1.0",
-  "bbob-biobj-mixint_f010_i11_d010 1.0",
-  "bbob-biobj-mixint_f010_i11_d020 1.0",
-  "bbob-biobj-mixint_f010_i11_d040 1.0",
-  "bbob-biobj-mixint_f010_i11_d080 1.0",
-  "bbob-biobj-mixint_f010_i11_d160 1.0",
-  "bbob-biobj-mixint_f010_i12_d005 1.0",
-  "bbob-biobj-mixint_f010_i12_d010 1.0",
-  "bbob-biobj-mixint_f010_i12_d020 1.0",
-  "bbob-biobj-mixint_f010_i12_d040 1.0",
-  "bbob-biobj-mixint_f010_i12_d080 1.0",
-  "bbob-biobj-mixint_f010_i12_d160 1.0",
-  "bbob-biobj-mixint_f010_i13_d005 1.0",
-  "bbob-biobj-mixint_f010_i13_d010 1.0",
-  "bbob-biobj-mixint_f010_i13_d020 1.0",
-  "bbob-biobj-mixint_f010_i13_d040 1.0",
-  "bbob-biobj-mixint_f010_i13_d080 1.0",
-  "bbob-biobj-mixint_f010_i13_d160 1.0",
-  "bbob-biobj-mixint_f010_i14_d005 1.0",
-  "bbob-biobj-mixint_f010_i14_d010 1.0",
-  "bbob-biobj-mixint_f010_i14_d020 1.0",
-  "bbob-biobj-mixint_f010_i14_d040 1.0",
-  "bbob-biobj-mixint_f010_i14_d080 1.0",
-  "bbob-biobj-mixint_f010_i14_d160 1.0",
-  "bbob-biobj-mixint_f010_i15_d005 1.0",
-  "bbob-biobj-mixint_f010_i15_d010 1.0",
-  "bbob-biobj-mixint_f010_i15_d020 1.0",
-  "bbob-biobj-mixint_f010_i15_d040 1.0",
-  "bbob-biobj-mixint_f010_i15_d080 1.0",
-  "bbob-biobj-mixint_f010_i15_d160 1.0",
-  "bbob-biobj-mixint_f011_i01_d005 1.0",
-  "bbob-biobj-mixint_f011_i01_d010 1.0",
-  "bbob-biobj-mixint_f011_i01_d020 1.0",
-  "bbob-biobj-mixint_f011_i01_d040 1.0",
-  "bbob-biobj-mixint_f011_i01_d080 1.0",
-  "bbob-biobj-mixint_f011_i01_d160 1.0",
-  "bbob-biobj-mixint_f011_i02_d005 1.0",
-  "bbob-biobj-mixint_f011_i02_d010 1.0",
-  "bbob-biobj-mixint_f011_i02_d020 1.0",
-  "bbob-biobj-mixint_f011_i02_d040 1.0",
-  "bbob-biobj-mixint_f011_i02_d080 1.0",
-  "bbob-biobj-mixint_f011_i02_d160 1.0",
-  "bbob-biobj-mixint_f011_i03_d005 1.0",
-  "bbob-biobj-mixint_f011_i03_d010 1.0",
-  "bbob-biobj-mixint_f011_i03_d020 1.0",
-  "bbob-biobj-mixint_f011_i03_d040 1.0",
-  "bbob-biobj-mixint_f011_i03_d080 1.0",
-  "bbob-biobj-mixint_f011_i03_d160 1.0",
-  "bbob-biobj-mixint_f011_i04_d005 1.0",
-  "bbob-biobj-mixint_f011_i04_d010 1.0",
-  "bbob-biobj-mixint_f011_i04_d020 1.0",
-  "bbob-biobj-mixint_f011_i04_d040 1.0",
-  "bbob-biobj-mixint_f011_i04_d080 1.0",
-  "bbob-biobj-mixint_f011_i04_d160 1.0",
-  "bbob-biobj-mixint_f011_i05_d005 1.0",
-  "bbob-biobj-mixint_f011_i05_d010 1.0",
-  "bbob-biobj-mixint_f011_i05_d020 1.0",
-  "bbob-biobj-mixint_f011_i05_d040 1.0",
-  "bbob-biobj-mixint_f011_i05_d080 1.0",
-  "bbob-biobj-mixint_f011_i05_d160 1.0",
-  "bbob-biobj-mixint_f011_i06_d005 1.0",
-  "bbob-biobj-mixint_f011_i06_d010 1.0",
-  "bbob-biobj-mixint_f011_i06_d020 1.0",
-  "bbob-biobj-mixint_f011_i06_d040 1.0",
-  "bbob-biobj-mixint_f011_i06_d080 1.0",
-  "bbob-biobj-mixint_f011_i06_d160 1.0",
-  "bbob-biobj-mixint_f011_i07_d005 1.0",
-  "bbob-biobj-mixint_f011_i07_d010 1.0",
-  "bbob-biobj-mixint_f011_i07_d020 1.0",
-  "bbob-biobj-mixint_f011_i07_d040 1.0",
-  "bbob-biobj-mixint_f011_i07_d080 1.0",
-  "bbob-biobj-mixint_f011_i07_d160 1.0",
-  "bbob-biobj-mixint_f011_i08_d005 1.0",
-  "bbob-biobj-mixint_f011_i08_d010 1.0",
-  "bbob-biobj-mixint_f011_i08_d020 1.0",
-  "bbob-biobj-mixint_f011_i08_d040 1.0",
-  "bbob-biobj-mixint_f011_i08_d080 1.0",
-  "bbob-biobj-mixint_f011_i08_d160 1.0",
-  "bbob-biobj-mixint_f011_i09_d005 1.0",
-  "bbob-biobj-mixint_f011_i09_d010 1.0",
-  "bbob-biobj-mixint_f011_i09_d020 1.0",
-  "bbob-biobj-mixint_f011_i09_d040 1.0",
-  "bbob-biobj-mixint_f011_i09_d080 1.0",
-  "bbob-biobj-mixint_f011_i09_d160 1.0",
-  "bbob-biobj-mixint_f011_i10_d005 1.0",
-  "bbob-biobj-mixint_f011_i10_d010 1.0",
-  "bbob-biobj-mixint_f011_i10_d020 1.0",
-  "bbob-biobj-mixint_f011_i10_d040 1.0",
-  "bbob-biobj-mixint_f011_i10_d080 1.0",
-  "bbob-biobj-mixint_f011_i10_d160 1.0",
-  "bbob-biobj-mixint_f011_i11_d005 1.0",
-  "bbob-biobj-mixint_f011_i11_d010 1.0",
-  "bbob-biobj-mixint_f011_i11_d020 1.0",
-  "bbob-biobj-mixint_f011_i11_d040 1.0",
-  "bbob-biobj-mixint_f011_i11_d080 1.0",
-  "bbob-biobj-mixint_f011_i11_d160 1.0",
-  "bbob-biobj-mixint_f011_i12_d005 1.0",
-  "bbob-biobj-mixint_f011_i12_d010 1.0",
-  "bbob-biobj-mixint_f011_i12_d020 1.0",
-  "bbob-biobj-mixint_f011_i12_d040 1.0",
-  "bbob-biobj-mixint_f011_i12_d080 1.0",
-  "bbob-biobj-mixint_f011_i12_d160 1.0",
-  "bbob-biobj-mixint_f011_i13_d005 1.0",
-  "bbob-biobj-mixint_f011_i13_d010 1.0",
-  "bbob-biobj-mixint_f011_i13_d020 1.0",
-  "bbob-biobj-mixint_f011_i13_d040 1.0",
-  "bbob-biobj-mixint_f011_i13_d080 1.0",
-  "bbob-biobj-mixint_f011_i13_d160 1.0",
-  "bbob-biobj-mixint_f011_i14_d005 1.0",
-  "bbob-biobj-mixint_f011_i14_d010 1.0",
-  "bbob-biobj-mixint_f011_i14_d020 1.0",
-  "bbob-biobj-mixint_f011_i14_d040 1.0",
-  "bbob-biobj-mixint_f011_i14_d080 1.0",
-  "bbob-biobj-mixint_f011_i14_d160 1.0",
-  "bbob-biobj-mixint_f011_i15_d005 1.0",
-  "bbob-biobj-mixint_f011_i15_d010 1.0",
-  "bbob-biobj-mixint_f011_i15_d020 1.0",
-  "bbob-biobj-mixint_f011_i15_d040 1.0",
-  "bbob-biobj-mixint_f011_i15_d080 1.0",
-  "bbob-biobj-mixint_f011_i15_d160 1.0",
-  "bbob-biobj-mixint_f012_i01_d005 1.0",
-  "bbob-biobj-mixint_f012_i01_d010 1.0",
-  "bbob-biobj-mixint_f012_i01_d020 1.0",
-  "bbob-biobj-mixint_f012_i01_d040 1.0",
-  "bbob-biobj-mixint_f012_i01_d080 1.0",
-  "bbob-biobj-mixint_f012_i01_d160 1.0",
-  "bbob-biobj-mixint_f012_i02_d005 1.0",
-  "bbob-biobj-mixint_f012_i02_d010 1.0",
-  "bbob-biobj-mixint_f012_i02_d020 1.0",
-  "bbob-biobj-mixint_f012_i02_d040 1.0",
-  "bbob-biobj-mixint_f012_i02_d080 1.0",
-  "bbob-biobj-mixint_f012_i02_d160 1.0",
-  "bbob-biobj-mixint_f012_i03_d005 1.0",
-  "bbob-biobj-mixint_f012_i03_d010 1.0",
-  "bbob-biobj-mixint_f012_i03_d020 1.0",
-  "bbob-biobj-mixint_f012_i03_d040 1.0",
-  "bbob-biobj-mixint_f012_i03_d080 1.0",
-  "bbob-biobj-mixint_f012_i03_d160 1.0",
-  "bbob-biobj-mixint_f012_i04_d005 1.0",
-  "bbob-biobj-mixint_f012_i04_d010 1.0",
-  "bbob-biobj-mixint_f012_i04_d020 1.0",
-  "bbob-biobj-mixint_f012_i04_d040 1.0",
-  "bbob-biobj-mixint_f012_i04_d080 1.0",
-  "bbob-biobj-mixint_f012_i04_d160 1.0",
-  "bbob-biobj-mixint_f012_i05_d005 1.0",
-  "bbob-biobj-mixint_f012_i05_d010 1.0",
-  "bbob-biobj-mixint_f012_i05_d020 1.0",
-  "bbob-biobj-mixint_f012_i05_d040 1.0",
-  "bbob-biobj-mixint_f012_i05_d080 1.0",
-  "bbob-biobj-mixint_f012_i05_d160 1.0",
-  "bbob-biobj-mixint_f012_i06_d005 1.0",
-  "bbob-biobj-mixint_f012_i06_d010 1.0",
-  "bbob-biobj-mixint_f012_i06_d020 1.0",
-  "bbob-biobj-mixint_f012_i06_d040 1.0",
-  "bbob-biobj-mixint_f012_i06_d080 1.0",
-  "bbob-biobj-mixint_f012_i06_d160 1.0",
-  "bbob-biobj-mixint_f012_i07_d005 1.0",
-  "bbob-biobj-mixint_f012_i07_d010 1.0",
-  "bbob-biobj-mixint_f012_i07_d020 1.0",
-  "bbob-biobj-mixint_f012_i07_d040 1.0",
-  "bbob-biobj-mixint_f012_i07_d080 1.0",
-  "bbob-biobj-mixint_f012_i07_d160 1.0",
-  "bbob-biobj-mixint_f012_i08_d005 1.0",
-  "bbob-biobj-mixint_f012_i08_d010 1.0",
-  "bbob-biobj-mixint_f012_i08_d020 1.0",
-  "bbob-biobj-mixint_f012_i08_d040 1.0",
-  "bbob-biobj-mixint_f012_i08_d080 1.0",
-  "bbob-biobj-mixint_f012_i08_d160 1.0",
-  "bbob-biobj-mixint_f012_i09_d005 1.0",
-  "bbob-biobj-mixint_f012_i09_d010 1.0",
-  "bbob-biobj-mixint_f012_i09_d020 1.0",
-  "bbob-biobj-mixint_f012_i09_d040 1.0",
-  "bbob-biobj-mixint_f012_i09_d080 1.0",
-  "bbob-biobj-mixint_f012_i09_d160 1.0",
-  "bbob-biobj-mixint_f012_i10_d005 1.0",
-  "bbob-biobj-mixint_f012_i10_d010 1.0",
-  "bbob-biobj-mixint_f012_i10_d020 1.0",
-  "bbob-biobj-mixint_f012_i10_d040 1.0",
-  "bbob-biobj-mixint_f012_i10_d080 1.0",
-  "bbob-biobj-mixint_f012_i10_d160 1.0",
-  "bbob-biobj-mixint_f012_i11_d005 1.0",
-  "bbob-biobj-mixint_f012_i11_d010 1.0",
-  "bbob-biobj-mixint_f012_i11_d020 1.0",
-  "bbob-biobj-mixint_f012_i11_d040 1.0",
-  "bbob-biobj-mixint_f012_i11_d080 1.0",
-  "bbob-biobj-mixint_f012_i11_d160 1.0",
-  "bbob-biobj-mixint_f012_i12_d005 1.0",
-  "bbob-biobj-mixint_f012_i12_d010 1.0",
-  "bbob-biobj-mixint_f012_i12_d020 1.0",
-  "bbob-biobj-mixint_f012_i12_d040 1.0",
-  "bbob-biobj-mixint_f012_i12_d080 1.0",
-  "bbob-biobj-mixint_f012_i12_d160 1.0",
-  "bbob-biobj-mixint_f012_i13_d005 1.0",
-  "bbob-biobj-mixint_f012_i13_d010 1.0",
-  "bbob-biobj-mixint_f012_i13_d020 1.0",
-  "bbob-biobj-mixint_f012_i13_d040 1.0",
-  "bbob-biobj-mixint_f012_i13_d080 1.0",
-  "bbob-biobj-mixint_f012_i13_d160 1.0",
-  "bbob-biobj-mixint_f012_i14_d005 1.0",
-  "bbob-biobj-mixint_f012_i14_d010 1.0",
-  "bbob-biobj-mixint_f012_i14_d020 1.0",
-  "bbob-biobj-mixint_f012_i14_d040 1.0",
-  "bbob-biobj-mixint_f012_i14_d080 1.0",
-  "bbob-biobj-mixint_f012_i14_d160 1.0",
-  "bbob-biobj-mixint_f012_i15_d005 1.0",
-  "bbob-biobj-mixint_f012_i15_d010 1.0",
-  "bbob-biobj-mixint_f012_i15_d020 1.0",
-  "bbob-biobj-mixint_f012_i15_d040 1.0",
-  "bbob-biobj-mixint_f012_i15_d080 1.0",
-  "bbob-biobj-mixint_f012_i15_d160 1.0",
-  "bbob-biobj-mixint_f013_i01_d005 1.0",
-  "bbob-biobj-mixint_f013_i01_d010 1.0",
-  "bbob-biobj-mixint_f013_i01_d020 1.0",
-  "bbob-biobj-mixint_f013_i01_d040 1.0",
-  "bbob-biobj-mixint_f013_i01_d080 1.0",
-  "bbob-biobj-mixint_f013_i01_d160 1.0",
-  "bbob-biobj-mixint_f013_i02_d005 1.0",
-  "bbob-biobj-mixint_f013_i02_d010 1.0",
-  "bbob-biobj-mixint_f013_i02_d020 1.0",
-  "bbob-biobj-mixint_f013_i02_d040 1.0",
-  "bbob-biobj-mixint_f013_i02_d080 1.0",
-  "bbob-biobj-mixint_f013_i02_d160 1.0",
-  "bbob-biobj-mixint_f013_i03_d005 1.0",
-  "bbob-biobj-mixint_f013_i03_d010 1.0",
-  "bbob-biobj-mixint_f013_i03_d020 1.0",
-  "bbob-biobj-mixint_f013_i03_d040 1.0",
-  "bbob-biobj-mixint_f013_i03_d080 1.0",
-  "bbob-biobj-mixint_f013_i03_d160 1.0",
-  "bbob-biobj-mixint_f013_i04_d005 1.0",
-  "bbob-biobj-mixint_f013_i04_d010 1.0",
-  "bbob-biobj-mixint_f013_i04_d020 1.0",
-  "bbob-biobj-mixint_f013_i04_d040 1.0",
-  "bbob-biobj-mixint_f013_i04_d080 1.0",
-  "bbob-biobj-mixint_f013_i04_d160 1.0",
-  "bbob-biobj-mixint_f013_i05_d005 1.0",
-  "bbob-biobj-mixint_f013_i05_d010 1.0",
-  "bbob-biobj-mixint_f013_i05_d020 1.0",
-  "bbob-biobj-mixint_f013_i05_d040 1.0",
-  "bbob-biobj-mixint_f013_i05_d080 1.0",
-  "bbob-biobj-mixint_f013_i05_d160 1.0",
-  "bbob-biobj-mixint_f013_i06_d005 1.0",
-  "bbob-biobj-mixint_f013_i06_d010 1.0",
-  "bbob-biobj-mixint_f013_i06_d020 1.0",
-  "bbob-biobj-mixint_f013_i06_d040 1.0",
-  "bbob-biobj-mixint_f013_i06_d080 1.0",
-  "bbob-biobj-mixint_f013_i06_d160 1.0",
-  "bbob-biobj-mixint_f013_i07_d005 1.0",
-  "bbob-biobj-mixint_f013_i07_d010 1.0",
-  "bbob-biobj-mixint_f013_i07_d020 1.0",
-  "bbob-biobj-mixint_f013_i07_d040 1.0",
-  "bbob-biobj-mixint_f013_i07_d080 1.0",
-  "bbob-biobj-mixint_f013_i07_d160 1.0",
-  "bbob-biobj-mixint_f013_i08_d005 1.0",
-  "bbob-biobj-mixint_f013_i08_d010 1.0",
-  "bbob-biobj-mixint_f013_i08_d020 1.0",
-  "bbob-biobj-mixint_f013_i08_d040 1.0",
-  "bbob-biobj-mixint_f013_i08_d080 1.0",
-  "bbob-biobj-mixint_f013_i08_d160 1.0",
-  "bbob-biobj-mixint_f013_i09_d005 1.0",
-  "bbob-biobj-mixint_f013_i09_d010 1.0",
-  "bbob-biobj-mixint_f013_i09_d020 1.0",
-  "bbob-biobj-mixint_f013_i09_d040 1.0",
-  "bbob-biobj-mixint_f013_i09_d080 1.0",
-  "bbob-biobj-mixint_f013_i09_d160 1.0",
-  "bbob-biobj-mixint_f013_i10_d005 1.0",
-  "bbob-biobj-mixint_f013_i10_d010 1.0",
-  "bbob-biobj-mixint_f013_i10_d020 1.0",
-  "bbob-biobj-mixint_f013_i10_d040 1.0",
-  "bbob-biobj-mixint_f013_i10_d080 1.0",
-  "bbob-biobj-mixint_f013_i10_d160 1.0",
-  "bbob-biobj-mixint_f013_i11_d005 1.0",
-  "bbob-biobj-mixint_f013_i11_d010 1.0",
-  "bbob-biobj-mixint_f013_i11_d020 1.0",
-  "bbob-biobj-mixint_f013_i11_d040 1.0",
-  "bbob-biobj-mixint_f013_i11_d080 1.0",
-  "bbob-biobj-mixint_f013_i11_d160 1.0",
-  "bbob-biobj-mixint_f013_i12_d005 1.0",
-  "bbob-biobj-mixint_f013_i12_d010 1.0",
-  "bbob-biobj-mixint_f013_i12_d020 1.0",
-  "bbob-biobj-mixint_f013_i12_d040 1.0",
-  "bbob-biobj-mixint_f013_i12_d080 1.0",
-  "bbob-biobj-mixint_f013_i12_d160 1.0",
-  "bbob-biobj-mixint_f013_i13_d005 1.0",
-  "bbob-biobj-mixint_f013_i13_d010 1.0",
-  "bbob-biobj-mixint_f013_i13_d020 1.0",
-  "bbob-biobj-mixint_f013_i13_d040 1.0",
-  "bbob-biobj-mixint_f013_i13_d080 1.0",
-  "bbob-biobj-mixint_f013_i13_d160 1.0",
-  "bbob-biobj-mixint_f013_i14_d005 1.0",
-  "bbob-biobj-mixint_f013_i14_d010 1.0",
-  "bbob-biobj-mixint_f013_i14_d020 1.0",
-  "bbob-biobj-mixint_f013_i14_d040 1.0",
-  "bbob-biobj-mixint_f013_i14_d080 1.0",
-  "bbob-biobj-mixint_f013_i14_d160 1.0",
-  "bbob-biobj-mixint_f013_i15_d005 1.0",
-  "bbob-biobj-mixint_f013_i15_d010 1.0",
-  "bbob-biobj-mixint_f013_i15_d020 1.0",
-  "bbob-biobj-mixint_f013_i15_d040 1.0",
-  "bbob-biobj-mixint_f013_i15_d080 1.0",
-  "bbob-biobj-mixint_f013_i15_d160 1.0",
-  "bbob-biobj-mixint_f014_i01_d005 1.0",
-  "bbob-biobj-mixint_f014_i01_d010 1.0",
-  "bbob-biobj-mixint_f014_i01_d020 1.0",
-  "bbob-biobj-mixint_f014_i01_d040 1.0",
-  "bbob-biobj-mixint_f014_i01_d080 1.0",
-  "bbob-biobj-mixint_f014_i01_d160 1.0",
-  "bbob-biobj-mixint_f014_i02_d005 1.0",
-  "bbob-biobj-mixint_f014_i02_d010 1.0",
-  "bbob-biobj-mixint_f014_i02_d020 1.0",
-  "bbob-biobj-mixint_f014_i02_d040 1.0",
-  "bbob-biobj-mixint_f014_i02_d080 1.0",
-  "bbob-biobj-mixint_f014_i02_d160 1.0",
-  "bbob-biobj-mixint_f014_i03_d005 1.0",
-  "bbob-biobj-mixint_f014_i03_d010 1.0",
-  "bbob-biobj-mixint_f014_i03_d020 1.0",
-  "bbob-biobj-mixint_f014_i03_d040 1.0",
-  "bbob-biobj-mixint_f014_i03_d080 1.0",
-  "bbob-biobj-mixint_f014_i03_d160 1.0",
-  "bbob-biobj-mixint_f014_i04_d005 1.0",
-  "bbob-biobj-mixint_f014_i04_d010 1.0",
-  "bbob-biobj-mixint_f014_i04_d020 1.0",
-  "bbob-biobj-mixint_f014_i04_d040 1.0",
-  "bbob-biobj-mixint_f014_i04_d080 1.0",
-  "bbob-biobj-mixint_f014_i04_d160 1.0",
-  "bbob-biobj-mixint_f014_i05_d005 1.0",
-  "bbob-biobj-mixint_f014_i05_d010 1.0",
-  "bbob-biobj-mixint_f014_i05_d020 1.0",
-  "bbob-biobj-mixint_f014_i05_d040 1.0",
-  "bbob-biobj-mixint_f014_i05_d080 1.0",
-  "bbob-biobj-mixint_f014_i05_d160 1.0",
-  "bbob-biobj-mixint_f014_i06_d005 1.0",
-  "bbob-biobj-mixint_f014_i06_d010 1.0",
-  "bbob-biobj-mixint_f014_i06_d020 1.0",
-  "bbob-biobj-mixint_f014_i06_d040 1.0",
-  "bbob-biobj-mixint_f014_i06_d080 1.0",
-  "bbob-biobj-mixint_f014_i06_d160 1.0",
-  "bbob-biobj-mixint_f014_i07_d005 1.0",
-  "bbob-biobj-mixint_f014_i07_d010 1.0",
-  "bbob-biobj-mixint_f014_i07_d020 1.0",
-  "bbob-biobj-mixint_f014_i07_d040 1.0",
-  "bbob-biobj-mixint_f014_i07_d080 1.0",
-  "bbob-biobj-mixint_f014_i07_d160 1.0",
-  "bbob-biobj-mixint_f014_i08_d005 1.0",
-  "bbob-biobj-mixint_f014_i08_d010 1.0",
-  "bbob-biobj-mixint_f014_i08_d020 1.0",
-  "bbob-biobj-mixint_f014_i08_d040 1.0",
-  "bbob-biobj-mixint_f014_i08_d080 1.0",
-  "bbob-biobj-mixint_f014_i08_d160 1.0",
-  "bbob-biobj-mixint_f014_i09_d005 1.0",
-  "bbob-biobj-mixint_f014_i09_d010 1.0",
-  "bbob-biobj-mixint_f014_i09_d020 1.0",
-  "bbob-biobj-mixint_f014_i09_d040 1.0",
-  "bbob-biobj-mixint_f014_i09_d080 1.0",
-  "bbob-biobj-mixint_f014_i09_d160 1.0",
-  "bbob-biobj-mixint_f014_i10_d005 1.0",
-  "bbob-biobj-mixint_f014_i10_d010 1.0",
-  "bbob-biobj-mixint_f014_i10_d020 1.0",
-  "bbob-biobj-mixint_f014_i10_d040 1.0",
-  "bbob-biobj-mixint_f014_i10_d080 1.0",
-  "bbob-biobj-mixint_f014_i10_d160 1.0",
-  "bbob-biobj-mixint_f014_i11_d005 1.0",
-  "bbob-biobj-mixint_f014_i11_d010 1.0",
-  "bbob-biobj-mixint_f014_i11_d020 1.0",
-  "bbob-biobj-mixint_f014_i11_d040 1.0",
-  "bbob-biobj-mixint_f014_i11_d080 1.0",
-  "bbob-biobj-mixint_f014_i11_d160 1.0",
-  "bbob-biobj-mixint_f014_i12_d005 1.0",
-  "bbob-biobj-mixint_f014_i12_d010 1.0",
-  "bbob-biobj-mixint_f014_i12_d020 1.0",
-  "bbob-biobj-mixint_f014_i12_d040 1.0",
-  "bbob-biobj-mixint_f014_i12_d080 1.0",
-  "bbob-biobj-mixint_f014_i12_d160 1.0",
-  "bbob-biobj-mixint_f014_i13_d005 1.0",
-  "bbob-biobj-mixint_f014_i13_d010 1.0",
-  "bbob-biobj-mixint_f014_i13_d020 1.0",
-  "bbob-biobj-mixint_f014_i13_d040 1.0",
-  "bbob-biobj-mixint_f014_i13_d080 1.0",
-  "bbob-biobj-mixint_f014_i13_d160 1.0",
-  "bbob-biobj-mixint_f014_i14_d005 1.0",
-  "bbob-biobj-mixint_f014_i14_d010 1.0",
-  "bbob-biobj-mixint_f014_i14_d020 1.0",
-  "bbob-biobj-mixint_f014_i14_d040 1.0",
-  "bbob-biobj-mixint_f014_i14_d080 1.0",
-  "bbob-biobj-mixint_f014_i14_d160 1.0",
-  "bbob-biobj-mixint_f014_i15_d005 1.0",
-  "bbob-biobj-mixint_f014_i15_d010 1.0",
-  "bbob-biobj-mixint_f014_i15_d020 1.0",
-  "bbob-biobj-mixint_f014_i15_d040 1.0",
-  "bbob-biobj-mixint_f014_i15_d080 1.0",
-  "bbob-biobj-mixint_f014_i15_d160 1.0",
-  "bbob-biobj-mixint_f015_i01_d005 1.0",
-  "bbob-biobj-mixint_f015_i01_d010 1.0",
-  "bbob-biobj-mixint_f015_i01_d020 1.0",
-  "bbob-biobj-mixint_f015_i01_d040 1.0",
-  "bbob-biobj-mixint_f015_i01_d080 1.0",
-  "bbob-biobj-mixint_f015_i01_d160 1.0",
-  "bbob-biobj-mixint_f015_i02_d005 1.0",
-  "bbob-biobj-mixint_f015_i02_d010 1.0",
-  "bbob-biobj-mixint_f015_i02_d020 1.0",
-  "bbob-biobj-mixint_f015_i02_d040 1.0",
-  "bbob-biobj-mixint_f015_i02_d080 1.0",
-  "bbob-biobj-mixint_f015_i02_d160 1.0",
-  "bbob-biobj-mixint_f015_i03_d005 1.0",
-  "bbob-biobj-mixint_f015_i03_d010 1.0",
-  "bbob-biobj-mixint_f015_i03_d020 1.0",
-  "bbob-biobj-mixint_f015_i03_d040 1.0",
-  "bbob-biobj-mixint_f015_i03_d080 1.0",
-  "bbob-biobj-mixint_f015_i03_d160 1.0",
-  "bbob-biobj-mixint_f015_i04_d005 1.0",
-  "bbob-biobj-mixint_f015_i04_d010 1.0",
-  "bbob-biobj-mixint_f015_i04_d020 1.0",
-  "bbob-biobj-mixint_f015_i04_d040 1.0",
-  "bbob-biobj-mixint_f015_i04_d080 1.0",
-  "bbob-biobj-mixint_f015_i04_d160 1.0",
-  "bbob-biobj-mixint_f015_i05_d005 1.0",
-  "bbob-biobj-mixint_f015_i05_d010 1.0",
-  "bbob-biobj-mixint_f015_i05_d020 1.0",
-  "bbob-biobj-mixint_f015_i05_d040 1.0",
-  "bbob-biobj-mixint_f015_i05_d080 1.0",
-  "bbob-biobj-mixint_f015_i05_d160 1.0",
-  "bbob-biobj-mixint_f015_i06_d005 1.0",
-  "bbob-biobj-mixint_f015_i06_d010 1.0",
-  "bbob-biobj-mixint_f015_i06_d020 1.0",
-  "bbob-biobj-mixint_f015_i06_d040 1.0",
-  "bbob-biobj-mixint_f015_i06_d080 1.0",
-  "bbob-biobj-mixint_f015_i06_d160 1.0",
-  "bbob-biobj-mixint_f015_i07_d005 1.0",
-  "bbob-biobj-mixint_f015_i07_d010 1.0",
-  "bbob-biobj-mixint_f015_i07_d020 1.0",
-  "bbob-biobj-mixint_f015_i07_d040 1.0",
-  "bbob-biobj-mixint_f015_i07_d080 1.0",
-  "bbob-biobj-mixint_f015_i07_d160 1.0",
-  "bbob-biobj-mixint_f015_i08_d005 1.0",
-  "bbob-biobj-mixint_f015_i08_d010 1.0",
-  "bbob-biobj-mixint_f015_i08_d020 1.0",
-  "bbob-biobj-mixint_f015_i08_d040 1.0",
-  "bbob-biobj-mixint_f015_i08_d080 1.0",
-  "bbob-biobj-mixint_f015_i08_d160 1.0",
-  "bbob-biobj-mixint_f015_i09_d005 1.0",
-  "bbob-biobj-mixint_f015_i09_d010 1.0",
-  "bbob-biobj-mixint_f015_i09_d020 1.0",
-  "bbob-biobj-mixint_f015_i09_d040 1.0",
-  "bbob-biobj-mixint_f015_i09_d080 1.0",
-  "bbob-biobj-mixint_f015_i09_d160 1.0",
-  "bbob-biobj-mixint_f015_i10_d005 1.0",
-  "bbob-biobj-mixint_f015_i10_d010 1.0",
-  "bbob-biobj-mixint_f015_i10_d020 1.0",
-  "bbob-biobj-mixint_f015_i10_d040 1.0",
-  "bbob-biobj-mixint_f015_i10_d080 1.0",
-  "bbob-biobj-mixint_f015_i10_d160 1.0",
-  "bbob-biobj-mixint_f015_i11_d005 1.0",
-  "bbob-biobj-mixint_f015_i11_d010 1.0",
-  "bbob-biobj-mixint_f015_i11_d020 1.0",
-  "bbob-biobj-mixint_f015_i11_d040 1.0",
-  "bbob-biobj-mixint_f015_i11_d080 1.0",
-  "bbob-biobj-mixint_f015_i11_d160 1.0",
-  "bbob-biobj-mixint_f015_i12_d005 1.0",
-  "bbob-biobj-mixint_f015_i12_d010 1.0",
-  "bbob-biobj-mixint_f015_i12_d020 1.0",
-  "bbob-biobj-mixint_f015_i12_d040 1.0",
-  "bbob-biobj-mixint_f015_i12_d080 1.0",
-  "bbob-biobj-mixint_f015_i12_d160 1.0",
-  "bbob-biobj-mixint_f015_i13_d005 1.0",
-  "bbob-biobj-mixint_f015_i13_d010 1.0",
-  "bbob-biobj-mixint_f015_i13_d020 1.0",
-  "bbob-biobj-mixint_f015_i13_d040 1.0",
-  "bbob-biobj-mixint_f015_i13_d080 1.0",
-  "bbob-biobj-mixint_f015_i13_d160 1.0",
-  "bbob-biobj-mixint_f015_i14_d005 1.0",
-  "bbob-biobj-mixint_f015_i14_d010 1.0",
-  "bbob-biobj-mixint_f015_i14_d020 1.0",
-  "bbob-biobj-mixint_f015_i14_d040 1.0",
-  "bbob-biobj-mixint_f015_i14_d080 1.0",
-  "bbob-biobj-mixint_f015_i14_d160 1.0",
-  "bbob-biobj-mixint_f015_i15_d005 1.0",
-  "bbob-biobj-mixint_f015_i15_d010 1.0",
-  "bbob-biobj-mixint_f015_i15_d020 1.0",
-  "bbob-biobj-mixint_f015_i15_d040 1.0",
-  "bbob-biobj-mixint_f015_i15_d080 1.0",
-  "bbob-biobj-mixint_f015_i15_d160 1.0",
-  "bbob-biobj-mixint_f016_i01_d005 1.0",
-  "bbob-biobj-mixint_f016_i01_d010 1.0",
-  "bbob-biobj-mixint_f016_i01_d020 1.0",
-  "bbob-biobj-mixint_f016_i01_d040 1.0",
-  "bbob-biobj-mixint_f016_i01_d080 1.0",
-  "bbob-biobj-mixint_f016_i01_d160 1.0",
-  "bbob-biobj-mixint_f016_i02_d005 1.0",
-  "bbob-biobj-mixint_f016_i02_d010 1.0",
-  "bbob-biobj-mixint_f016_i02_d020 1.0",
-  "bbob-biobj-mixint_f016_i02_d040 1.0",
-  "bbob-biobj-mixint_f016_i02_d080 1.0",
-  "bbob-biobj-mixint_f016_i02_d160 1.0",
-  "bbob-biobj-mixint_f016_i03_d005 1.0",
-  "bbob-biobj-mixint_f016_i03_d010 1.0",
-  "bbob-biobj-mixint_f016_i03_d020 1.0",
-  "bbob-biobj-mixint_f016_i03_d040 1.0",
-  "bbob-biobj-mixint_f016_i03_d080 1.0",
-  "bbob-biobj-mixint_f016_i03_d160 1.0",
-  "bbob-biobj-mixint_f016_i04_d005 1.0",
-  "bbob-biobj-mixint_f016_i04_d010 1.0",
-  "bbob-biobj-mixint_f016_i04_d020 1.0",
-  "bbob-biobj-mixint_f016_i04_d040 1.0",
-  "bbob-biobj-mixint_f016_i04_d080 1.0",
-  "bbob-biobj-mixint_f016_i04_d160 1.0",
-  "bbob-biobj-mixint_f016_i05_d005 1.0",
-  "bbob-biobj-mixint_f016_i05_d010 1.0",
-  "bbob-biobj-mixint_f016_i05_d020 1.0",
-  "bbob-biobj-mixint_f016_i05_d040 1.0",
-  "bbob-biobj-mixint_f016_i05_d080 1.0",
-  "bbob-biobj-mixint_f016_i05_d160 1.0",
-  "bbob-biobj-mixint_f016_i06_d005 1.0",
-  "bbob-biobj-mixint_f016_i06_d010 1.0",
-  "bbob-biobj-mixint_f016_i06_d020 1.0",
-  "bbob-biobj-mixint_f016_i06_d040 1.0",
-  "bbob-biobj-mixint_f016_i06_d080 1.0",
-  "bbob-biobj-mixint_f016_i06_d160 1.0",
-  "bbob-biobj-mixint_f016_i07_d005 1.0",
-  "bbob-biobj-mixint_f016_i07_d010 1.0",
-  "bbob-biobj-mixint_f016_i07_d020 1.0",
-  "bbob-biobj-mixint_f016_i07_d040 1.0",
-  "bbob-biobj-mixint_f016_i07_d080 1.0",
-  "bbob-biobj-mixint_f016_i07_d160 1.0",
-  "bbob-biobj-mixint_f016_i08_d005 1.0",
-  "bbob-biobj-mixint_f016_i08_d010 1.0",
-  "bbob-biobj-mixint_f016_i08_d020 1.0",
-  "bbob-biobj-mixint_f016_i08_d040 1.0",
-  "bbob-biobj-mixint_f016_i08_d080 1.0",
-  "bbob-biobj-mixint_f016_i08_d160 1.0",
-  "bbob-biobj-mixint_f016_i09_d005 1.0",
-  "bbob-biobj-mixint_f016_i09_d010 1.0",
-  "bbob-biobj-mixint_f016_i09_d020 1.0",
-  "bbob-biobj-mixint_f016_i09_d040 1.0",
-  "bbob-biobj-mixint_f016_i09_d080 1.0",
-  "bbob-biobj-mixint_f016_i09_d160 1.0",
-  "bbob-biobj-mixint_f016_i10_d005 1.0",
-  "bbob-biobj-mixint_f016_i10_d010 1.0",
-  "bbob-biobj-mixint_f016_i10_d020 1.0",
-  "bbob-biobj-mixint_f016_i10_d040 1.0",
-  "bbob-biobj-mixint_f016_i10_d080 1.0",
-  "bbob-biobj-mixint_f016_i10_d160 1.0",
-  "bbob-biobj-mixint_f016_i11_d005 1.0",
-  "bbob-biobj-mixint_f016_i11_d010 1.0",
-  "bbob-biobj-mixint_f016_i11_d020 1.0",
-  "bbob-biobj-mixint_f016_i11_d040 1.0",
-  "bbob-biobj-mixint_f016_i11_d080 1.0",
-  "bbob-biobj-mixint_f016_i11_d160 1.0",
-  "bbob-biobj-mixint_f016_i12_d005 1.0",
-  "bbob-biobj-mixint_f016_i12_d010 1.0",
-  "bbob-biobj-mixint_f016_i12_d020 1.0",
-  "bbob-biobj-mixint_f016_i12_d040 1.0",
-  "bbob-biobj-mixint_f016_i12_d080 1.0",
-  "bbob-biobj-mixint_f016_i12_d160 1.0",
-  "bbob-biobj-mixint_f016_i13_d005 1.0",
-  "bbob-biobj-mixint_f016_i13_d010 1.0",
-  "bbob-biobj-mixint_f016_i13_d020 1.0",
-  "bbob-biobj-mixint_f016_i13_d040 1.0",
-  "bbob-biobj-mixint_f016_i13_d080 1.0",
-  "bbob-biobj-mixint_f016_i13_d160 1.0",
-  "bbob-biobj-mixint_f016_i14_d005 1.0",
-  "bbob-biobj-mixint_f016_i14_d010 1.0",
-  "bbob-biobj-mixint_f016_i14_d020 1.0",
-  "bbob-biobj-mixint_f016_i14_d040 1.0",
-  "bbob-biobj-mixint_f016_i14_d080 1.0",
-  "bbob-biobj-mixint_f016_i14_d160 1.0",
-  "bbob-biobj-mixint_f016_i15_d005 1.0",
-  "bbob-biobj-mixint_f016_i15_d010 1.0",
-  "bbob-biobj-mixint_f016_i15_d020 1.0",
-  "bbob-biobj-mixint_f016_i15_d040 1.0",
-  "bbob-biobj-mixint_f016_i15_d080 1.0",
-  "bbob-biobj-mixint_f016_i15_d160 1.0",
-  "bbob-biobj-mixint_f017_i01_d005 1.0",
-  "bbob-biobj-mixint_f017_i01_d010 1.0",
-  "bbob-biobj-mixint_f017_i01_d020 1.0",
-  "bbob-biobj-mixint_f017_i01_d040 1.0",
-  "bbob-biobj-mixint_f017_i01_d080 1.0",
-  "bbob-biobj-mixint_f017_i01_d160 1.0",
-  "bbob-biobj-mixint_f017_i02_d005 1.0",
-  "bbob-biobj-mixint_f017_i02_d010 1.0",
-  "bbob-biobj-mixint_f017_i02_d020 1.0",
-  "bbob-biobj-mixint_f017_i02_d040 1.0",
-  "bbob-biobj-mixint_f017_i02_d080 1.0",
-  "bbob-biobj-mixint_f017_i02_d160 1.0",
-  "bbob-biobj-mixint_f017_i03_d005 1.0",
-  "bbob-biobj-mixint_f017_i03_d010 1.0",
-  "bbob-biobj-mixint_f017_i03_d020 1.0",
-  "bbob-biobj-mixint_f017_i03_d040 1.0",
-  "bbob-biobj-mixint_f017_i03_d080 1.0",
-  "bbob-biobj-mixint_f017_i03_d160 1.0",
-  "bbob-biobj-mixint_f017_i04_d005 1.0",
-  "bbob-biobj-mixint_f017_i04_d010 1.0",
-  "bbob-biobj-mixint_f017_i04_d020 1.0",
-  "bbob-biobj-mixint_f017_i04_d040 1.0",
-  "bbob-biobj-mixint_f017_i04_d080 1.0",
-  "bbob-biobj-mixint_f017_i04_d160 1.0",
-  "bbob-biobj-mixint_f017_i05_d005 1.0",
-  "bbob-biobj-mixint_f017_i05_d010 1.0",
-  "bbob-biobj-mixint_f017_i05_d020 1.0",
-  "bbob-biobj-mixint_f017_i05_d040 1.0",
-  "bbob-biobj-mixint_f017_i05_d080 1.0",
-  "bbob-biobj-mixint_f017_i05_d160 1.0",
-  "bbob-biobj-mixint_f017_i06_d005 1.0",
-  "bbob-biobj-mixint_f017_i06_d010 1.0",
-  "bbob-biobj-mixint_f017_i06_d020 1.0",
-  "bbob-biobj-mixint_f017_i06_d040 1.0",
-  "bbob-biobj-mixint_f017_i06_d080 1.0",
-  "bbob-biobj-mixint_f017_i06_d160 1.0",
-  "bbob-biobj-mixint_f017_i07_d005 1.0",
-  "bbob-biobj-mixint_f017_i07_d010 1.0",
-  "bbob-biobj-mixint_f017_i07_d020 1.0",
-  "bbob-biobj-mixint_f017_i07_d040 1.0",
-  "bbob-biobj-mixint_f017_i07_d080 1.0",
-  "bbob-biobj-mixint_f017_i07_d160 1.0",
-  "bbob-biobj-mixint_f017_i08_d005 1.0",
-  "bbob-biobj-mixint_f017_i08_d010 1.0",
-  "bbob-biobj-mixint_f017_i08_d020 1.0",
-  "bbob-biobj-mixint_f017_i08_d040 1.0",
-  "bbob-biobj-mixint_f017_i08_d080 1.0",
-  "bbob-biobj-mixint_f017_i08_d160 1.0",
-  "bbob-biobj-mixint_f017_i09_d005 1.0",
-  "bbob-biobj-mixint_f017_i09_d010 1.0",
-  "bbob-biobj-mixint_f017_i09_d020 1.0",
-  "bbob-biobj-mixint_f017_i09_d040 1.0",
-  "bbob-biobj-mixint_f017_i09_d080 1.0",
-  "bbob-biobj-mixint_f017_i09_d160 1.0",
-  "bbob-biobj-mixint_f017_i10_d005 1.0",
-  "bbob-biobj-mixint_f017_i10_d010 1.0",
-  "bbob-biobj-mixint_f017_i10_d020 1.0",
-  "bbob-biobj-mixint_f017_i10_d040 1.0",
-  "bbob-biobj-mixint_f017_i10_d080 1.0",
-  "bbob-biobj-mixint_f017_i10_d160 1.0",
-  "bbob-biobj-mixint_f017_i11_d005 1.0",
-  "bbob-biobj-mixint_f017_i11_d010 1.0",
-  "bbob-biobj-mixint_f017_i11_d020 1.0",
-  "bbob-biobj-mixint_f017_i11_d040 1.0",
-  "bbob-biobj-mixint_f017_i11_d080 1.0",
-  "bbob-biobj-mixint_f017_i11_d160 1.0",
-  "bbob-biobj-mixint_f017_i12_d005 1.0",
-  "bbob-biobj-mixint_f017_i12_d010 1.0",
-  "bbob-biobj-mixint_f017_i12_d020 1.0",
-  "bbob-biobj-mixint_f017_i12_d040 1.0",
-  "bbob-biobj-mixint_f017_i12_d080 1.0",
-  "bbob-biobj-mixint_f017_i12_d160 1.0",
-  "bbob-biobj-mixint_f017_i13_d005 1.0",
-  "bbob-biobj-mixint_f017_i13_d010 1.0",
-  "bbob-biobj-mixint_f017_i13_d020 1.0",
-  "bbob-biobj-mixint_f017_i13_d040 1.0",
-  "bbob-biobj-mixint_f017_i13_d080 1.0",
-  "bbob-biobj-mixint_f017_i13_d160 1.0",
-  "bbob-biobj-mixint_f017_i14_d005 1.0",
-  "bbob-biobj-mixint_f017_i14_d010 1.0",
-  "bbob-biobj-mixint_f017_i14_d020 1.0",
-  "bbob-biobj-mixint_f017_i14_d040 1.0",
-  "bbob-biobj-mixint_f017_i14_d080 1.0",
-  "bbob-biobj-mixint_f017_i14_d160 1.0",
-  "bbob-biobj-mixint_f017_i15_d005 1.0",
-  "bbob-biobj-mixint_f017_i15_d010 1.0",
-  "bbob-biobj-mixint_f017_i15_d020 1.0",
-  "bbob-biobj-mixint_f017_i15_d040 1.0",
-  "bbob-biobj-mixint_f017_i15_d080 1.0",
-  "bbob-biobj-mixint_f017_i15_d160 1.0",
-  "bbob-biobj-mixint_f018_i01_d005 1.0",
-  "bbob-biobj-mixint_f018_i01_d010 1.0",
-  "bbob-biobj-mixint_f018_i01_d020 1.0",
-  "bbob-biobj-mixint_f018_i01_d040 1.0",
-  "bbob-biobj-mixint_f018_i01_d080 1.0",
-  "bbob-biobj-mixint_f018_i01_d160 1.0",
-  "bbob-biobj-mixint_f018_i02_d005 1.0",
-  "bbob-biobj-mixint_f018_i02_d010 1.0",
-  "bbob-biobj-mixint_f018_i02_d020 1.0",
-  "bbob-biobj-mixint_f018_i02_d040 1.0",
-  "bbob-biobj-mixint_f018_i02_d080 1.0",
-  "bbob-biobj-mixint_f018_i02_d160 1.0",
-  "bbob-biobj-mixint_f018_i03_d005 1.0",
-  "bbob-biobj-mixint_f018_i03_d010 1.0",
-  "bbob-biobj-mixint_f018_i03_d020 1.0",
-  "bbob-biobj-mixint_f018_i03_d040 1.0",
-  "bbob-biobj-mixint_f018_i03_d080 1.0",
-  "bbob-biobj-mixint_f018_i03_d160 1.0",
-  "bbob-biobj-mixint_f018_i04_d005 1.0",
-  "bbob-biobj-mixint_f018_i04_d010 1.0",
-  "bbob-biobj-mixint_f018_i04_d020 1.0",
-  "bbob-biobj-mixint_f018_i04_d040 1.0",
-  "bbob-biobj-mixint_f018_i04_d080 1.0",
-  "bbob-biobj-mixint_f018_i04_d160 1.0",
-  "bbob-biobj-mixint_f018_i05_d005 1.0",
-  "bbob-biobj-mixint_f018_i05_d010 1.0",
-  "bbob-biobj-mixint_f018_i05_d020 1.0",
-  "bbob-biobj-mixint_f018_i05_d040 1.0",
-  "bbob-biobj-mixint_f018_i05_d080 1.0",
-  "bbob-biobj-mixint_f018_i05_d160 1.0",
-  "bbob-biobj-mixint_f018_i06_d005 1.0",
-  "bbob-biobj-mixint_f018_i06_d010 1.0",
-  "bbob-biobj-mixint_f018_i06_d020 1.0",
-  "bbob-biobj-mixint_f018_i06_d040 1.0",
-  "bbob-biobj-mixint_f018_i06_d080 1.0",
-  "bbob-biobj-mixint_f018_i06_d160 1.0",
-  "bbob-biobj-mixint_f018_i07_d005 1.0",
-  "bbob-biobj-mixint_f018_i07_d010 1.0",
-  "bbob-biobj-mixint_f018_i07_d020 1.0",
-  "bbob-biobj-mixint_f018_i07_d040 1.0",
-  "bbob-biobj-mixint_f018_i07_d080 1.0",
-  "bbob-biobj-mixint_f018_i07_d160 1.0",
-  "bbob-biobj-mixint_f018_i08_d005 1.0",
-  "bbob-biobj-mixint_f018_i08_d010 1.0",
-  "bbob-biobj-mixint_f018_i08_d020 1.0",
-  "bbob-biobj-mixint_f018_i08_d040 1.0",
-  "bbob-biobj-mixint_f018_i08_d080 1.0",
-  "bbob-biobj-mixint_f018_i08_d160 1.0",
-  "bbob-biobj-mixint_f018_i09_d005 1.0",
-  "bbob-biobj-mixint_f018_i09_d010 1.0",
-  "bbob-biobj-mixint_f018_i09_d020 1.0",
-  "bbob-biobj-mixint_f018_i09_d040 1.0",
-  "bbob-biobj-mixint_f018_i09_d080 1.0",
-  "bbob-biobj-mixint_f018_i09_d160 1.0",
-  "bbob-biobj-mixint_f018_i10_d005 1.0",
-  "bbob-biobj-mixint_f018_i10_d010 1.0",
-  "bbob-biobj-mixint_f018_i10_d020 1.0",
-  "bbob-biobj-mixint_f018_i10_d040 1.0",
-  "bbob-biobj-mixint_f018_i10_d080 1.0",
-  "bbob-biobj-mixint_f018_i10_d160 1.0",
-  "bbob-biobj-mixint_f018_i11_d005 1.0",
-  "bbob-biobj-mixint_f018_i11_d010 1.0",
-  "bbob-biobj-mixint_f018_i11_d020 1.0",
-  "bbob-biobj-mixint_f018_i11_d040 1.0",
-  "bbob-biobj-mixint_f018_i11_d080 1.0",
-  "bbob-biobj-mixint_f018_i11_d160 1.0",
-  "bbob-biobj-mixint_f018_i12_d005 1.0",
-  "bbob-biobj-mixint_f018_i12_d010 1.0",
-  "bbob-biobj-mixint_f018_i12_d020 1.0",
-  "bbob-biobj-mixint_f018_i12_d040 1.0",
-  "bbob-biobj-mixint_f018_i12_d080 1.0",
-  "bbob-biobj-mixint_f018_i12_d160 1.0",
-  "bbob-biobj-mixint_f018_i13_d005 1.0",
-  "bbob-biobj-mixint_f018_i13_d010 1.0",
-  "bbob-biobj-mixint_f018_i13_d020 1.0",
-  "bbob-biobj-mixint_f018_i13_d040 1.0",
-  "bbob-biobj-mixint_f018_i13_d080 1.0",
-  "bbob-biobj-mixint_f018_i13_d160 1.0",
-  "bbob-biobj-mixint_f018_i14_d005 1.0",
-  "bbob-biobj-mixint_f018_i14_d010 1.0",
-  "bbob-biobj-mixint_f018_i14_d020 1.0",
-  "bbob-biobj-mixint_f018_i14_d040 1.0",
-  "bbob-biobj-mixint_f018_i14_d080 1.0",
-  "bbob-biobj-mixint_f018_i14_d160 1.0",
-  "bbob-biobj-mixint_f018_i15_d005 1.0",
-  "bbob-biobj-mixint_f018_i15_d010 1.0",
-  "bbob-biobj-mixint_f018_i15_d020 1.0",
-  "bbob-biobj-mixint_f018_i15_d040 1.0",
-  "bbob-biobj-mixint_f018_i15_d080 1.0",
-  "bbob-biobj-mixint_f018_i15_d160 1.0",
-  "bbob-biobj-mixint_f019_i01_d005 1.0",
-  "bbob-biobj-mixint_f019_i01_d010 1.0",
-  "bbob-biobj-mixint_f019_i01_d020 1.0",
-  "bbob-biobj-mixint_f019_i01_d040 1.0",
-  "bbob-biobj-mixint_f019_i01_d080 1.0",
-  "bbob-biobj-mixint_f019_i01_d160 1.0",
-  "bbob-biobj-mixint_f019_i02_d005 1.0",
-  "bbob-biobj-mixint_f019_i02_d010 1.0",
-  "bbob-biobj-mixint_f019_i02_d020 1.0",
-  "bbob-biobj-mixint_f019_i02_d040 1.0",
-  "bbob-biobj-mixint_f019_i02_d080 1.0",
-  "bbob-biobj-mixint_f019_i02_d160 1.0",
-  "bbob-biobj-mixint_f019_i03_d005 1.0",
-  "bbob-biobj-mixint_f019_i03_d010 1.0",
-  "bbob-biobj-mixint_f019_i03_d020 1.0",
-  "bbob-biobj-mixint_f019_i03_d040 1.0",
-  "bbob-biobj-mixint_f019_i03_d080 1.0",
-  "bbob-biobj-mixint_f019_i03_d160 1.0",
-  "bbob-biobj-mixint_f019_i04_d005 1.0",
-  "bbob-biobj-mixint_f019_i04_d010 1.0",
-  "bbob-biobj-mixint_f019_i04_d020 1.0",
-  "bbob-biobj-mixint_f019_i04_d040 1.0",
-  "bbob-biobj-mixint_f019_i04_d080 1.0",
-  "bbob-biobj-mixint_f019_i04_d160 1.0",
-  "bbob-biobj-mixint_f019_i05_d005 1.0",
-  "bbob-biobj-mixint_f019_i05_d010 1.0",
-  "bbob-biobj-mixint_f019_i05_d020 1.0",
-  "bbob-biobj-mixint_f019_i05_d040 1.0",
-  "bbob-biobj-mixint_f019_i05_d080 1.0",
-  "bbob-biobj-mixint_f019_i05_d160 1.0",
-  "bbob-biobj-mixint_f019_i06_d005 1.0",
-  "bbob-biobj-mixint_f019_i06_d010 1.0",
-  "bbob-biobj-mixint_f019_i06_d020 1.0",
-  "bbob-biobj-mixint_f019_i06_d040 1.0",
-  "bbob-biobj-mixint_f019_i06_d080 1.0",
-  "bbob-biobj-mixint_f019_i06_d160 1.0",
-  "bbob-biobj-mixint_f019_i07_d005 1.0",
-  "bbob-biobj-mixint_f019_i07_d010 1.0",
-  "bbob-biobj-mixint_f019_i07_d020 1.0",
-  "bbob-biobj-mixint_f019_i07_d040 1.0",
-  "bbob-biobj-mixint_f019_i07_d080 1.0",
-  "bbob-biobj-mixint_f019_i07_d160 1.0",
-  "bbob-biobj-mixint_f019_i08_d005 1.0",
-  "bbob-biobj-mixint_f019_i08_d010 1.0",
-  "bbob-biobj-mixint_f019_i08_d020 1.0",
-  "bbob-biobj-mixint_f019_i08_d040 1.0",
-  "bbob-biobj-mixint_f019_i08_d080 1.0",
-  "bbob-biobj-mixint_f019_i08_d160 1.0",
-  "bbob-biobj-mixint_f019_i09_d005 1.0",
-  "bbob-biobj-mixint_f019_i09_d010 1.0",
-  "bbob-biobj-mixint_f019_i09_d020 1.0",
-  "bbob-biobj-mixint_f019_i09_d040 1.0",
-  "bbob-biobj-mixint_f019_i09_d080 1.0",
-  "bbob-biobj-mixint_f019_i09_d160 1.0",
-  "bbob-biobj-mixint_f019_i10_d005 1.0",
-  "bbob-biobj-mixint_f019_i10_d010 1.0",
-  "bbob-biobj-mixint_f019_i10_d020 1.0",
-  "bbob-biobj-mixint_f019_i10_d040 1.0",
-  "bbob-biobj-mixint_f019_i10_d080 1.0",
-  "bbob-biobj-mixint_f019_i10_d160 1.0",
-  "bbob-biobj-mixint_f019_i11_d005 1.0",
-  "bbob-biobj-mixint_f019_i11_d010 1.0",
-  "bbob-biobj-mixint_f019_i11_d020 1.0",
-  "bbob-biobj-mixint_f019_i11_d040 1.0",
-  "bbob-biobj-mixint_f019_i11_d080 1.0",
-  "bbob-biobj-mixint_f019_i11_d160 1.0",
-  "bbob-biobj-mixint_f019_i12_d005 1.0",
-  "bbob-biobj-mixint_f019_i12_d010 1.0",
-  "bbob-biobj-mixint_f019_i12_d020 1.0",
-  "bbob-biobj-mixint_f019_i12_d040 1.0",
-  "bbob-biobj-mixint_f019_i12_d080 1.0",
-  "bbob-biobj-mixint_f019_i12_d160 1.0",
-  "bbob-biobj-mixint_f019_i13_d005 1.0",
-  "bbob-biobj-mixint_f019_i13_d010 1.0",
-  "bbob-biobj-mixint_f019_i13_d020 1.0",
-  "bbob-biobj-mixint_f019_i13_d040 1.0",
-  "bbob-biobj-mixint_f019_i13_d080 1.0",
-  "bbob-biobj-mixint_f019_i13_d160 1.0",
-  "bbob-biobj-mixint_f019_i14_d005 1.0",
-  "bbob-biobj-mixint_f019_i14_d010 1.0",
-  "bbob-biobj-mixint_f019_i14_d020 1.0",
-  "bbob-biobj-mixint_f019_i14_d040 1.0",
-  "bbob-biobj-mixint_f019_i14_d080 1.0",
-  "bbob-biobj-mixint_f019_i14_d160 1.0",
-  "bbob-biobj-mixint_f019_i15_d005 1.0",
-  "bbob-biobj-mixint_f019_i15_d010 1.0",
-  "bbob-biobj-mixint_f019_i15_d020 1.0",
-  "bbob-biobj-mixint_f019_i15_d040 1.0",
-  "bbob-biobj-mixint_f019_i15_d080 1.0",
-  "bbob-biobj-mixint_f019_i15_d160 1.0",
-  "bbob-biobj-mixint_f020_i01_d005 1.0",
-  "bbob-biobj-mixint_f020_i01_d010 1.0",
-  "bbob-biobj-mixint_f020_i01_d020 1.0",
-  "bbob-biobj-mixint_f020_i01_d040 1.0",
-  "bbob-biobj-mixint_f020_i01_d080 1.0",
-  "bbob-biobj-mixint_f020_i01_d160 1.0",
-  "bbob-biobj-mixint_f020_i02_d005 1.0",
-  "bbob-biobj-mixint_f020_i02_d010 1.0",
-  "bbob-biobj-mixint_f020_i02_d020 1.0",
-  "bbob-biobj-mixint_f020_i02_d040 1.0",
-  "bbob-biobj-mixint_f020_i02_d080 1.0",
-  "bbob-biobj-mixint_f020_i02_d160 1.0",
-  "bbob-biobj-mixint_f020_i03_d005 1.0",
-  "bbob-biobj-mixint_f020_i03_d010 1.0",
-  "bbob-biobj-mixint_f020_i03_d020 1.0",
-  "bbob-biobj-mixint_f020_i03_d040 1.0",
-  "bbob-biobj-mixint_f020_i03_d080 1.0",
-  "bbob-biobj-mixint_f020_i03_d160 1.0",
-  "bbob-biobj-mixint_f020_i04_d005 1.0",
-  "bbob-biobj-mixint_f020_i04_d010 1.0",
-  "bbob-biobj-mixint_f020_i04_d020 1.0",
-  "bbob-biobj-mixint_f020_i04_d040 1.0",
-  "bbob-biobj-mixint_f020_i04_d080 1.0",
-  "bbob-biobj-mixint_f020_i04_d160 1.0",
-  "bbob-biobj-mixint_f020_i05_d005 1.0",
-  "bbob-biobj-mixint_f020_i05_d010 1.0",
-  "bbob-biobj-mixint_f020_i05_d020 1.0",
-  "bbob-biobj-mixint_f020_i05_d040 1.0",
-  "bbob-biobj-mixint_f020_i05_d080 1.0",
-  "bbob-biobj-mixint_f020_i05_d160 1.0",
-  "bbob-biobj-mixint_f020_i06_d005 1.0",
-  "bbob-biobj-mixint_f020_i06_d010 1.0",
-  "bbob-biobj-mixint_f020_i06_d020 1.0",
-  "bbob-biobj-mixint_f020_i06_d040 1.0",
-  "bbob-biobj-mixint_f020_i06_d080 1.0",
-  "bbob-biobj-mixint_f020_i06_d160 1.0",
-  "bbob-biobj-mixint_f020_i07_d005 1.0",
-  "bbob-biobj-mixint_f020_i07_d010 1.0",
-  "bbob-biobj-mixint_f020_i07_d020 1.0",
-  "bbob-biobj-mixint_f020_i07_d040 1.0",
-  "bbob-biobj-mixint_f020_i07_d080 1.0",
-  "bbob-biobj-mixint_f020_i07_d160 1.0",
-  "bbob-biobj-mixint_f020_i08_d005 1.0",
-  "bbob-biobj-mixint_f020_i08_d010 1.0",
-  "bbob-biobj-mixint_f020_i08_d020 1.0",
-  "bbob-biobj-mixint_f020_i08_d040 1.0",
-  "bbob-biobj-mixint_f020_i08_d080 1.0",
-  "bbob-biobj-mixint_f020_i08_d160 1.0",
-  "bbob-biobj-mixint_f020_i09_d005 1.0",
-  "bbob-biobj-mixint_f020_i09_d010 1.0",
-  "bbob-biobj-mixint_f020_i09_d020 1.0",
-  "bbob-biobj-mixint_f020_i09_d040 1.0",
-  "bbob-biobj-mixint_f020_i09_d080 1.0",
-  "bbob-biobj-mixint_f020_i09_d160 1.0",
-  "bbob-biobj-mixint_f020_i10_d005 1.0",
-  "bbob-biobj-mixint_f020_i10_d010 1.0",
-  "bbob-biobj-mixint_f020_i10_d020 1.0",
-  "bbob-biobj-mixint_f020_i10_d040 1.0",
-  "bbob-biobj-mixint_f020_i10_d080 1.0",
-  "bbob-biobj-mixint_f020_i10_d160 1.0",
-  "bbob-biobj-mixint_f020_i11_d005 1.0",
-  "bbob-biobj-mixint_f020_i11_d010 1.0",
-  "bbob-biobj-mixint_f020_i11_d020 1.0",
-  "bbob-biobj-mixint_f020_i11_d040 1.0",
-  "bbob-biobj-mixint_f020_i11_d080 1.0",
-  "bbob-biobj-mixint_f020_i11_d160 1.0",
-  "bbob-biobj-mixint_f020_i12_d005 1.0",
-  "bbob-biobj-mixint_f020_i12_d010 1.0",
-  "bbob-biobj-mixint_f020_i12_d020 1.0",
-  "bbob-biobj-mixint_f020_i12_d040 1.0",
-  "bbob-biobj-mixint_f020_i12_d080 1.0",
-  "bbob-biobj-mixint_f020_i12_d160 1.0",
-  "bbob-biobj-mixint_f020_i13_d005 1.0",
-  "bbob-biobj-mixint_f020_i13_d010 1.0",
-  "bbob-biobj-mixint_f020_i13_d020 1.0",
-  "bbob-biobj-mixint_f020_i13_d040 1.0",
-  "bbob-biobj-mixint_f020_i13_d080 1.0",
-  "bbob-biobj-mixint_f020_i13_d160 1.0",
-  "bbob-biobj-mixint_f020_i14_d005 1.0",
-  "bbob-biobj-mixint_f020_i14_d010 1.0",
-  "bbob-biobj-mixint_f020_i14_d020 1.0",
-  "bbob-biobj-mixint_f020_i14_d040 1.0",
-  "bbob-biobj-mixint_f020_i14_d080 1.0",
-  "bbob-biobj-mixint_f020_i14_d160 1.0",
-  "bbob-biobj-mixint_f020_i15_d005 1.0",
-  "bbob-biobj-mixint_f020_i15_d010 1.0",
-  "bbob-biobj-mixint_f020_i15_d020 1.0",
-  "bbob-biobj-mixint_f020_i15_d040 1.0",
-  "bbob-biobj-mixint_f020_i15_d080 1.0",
-  "bbob-biobj-mixint_f020_i15_d160 1.0",
-  "bbob-biobj-mixint_f021_i01_d005 1.0",
-  "bbob-biobj-mixint_f021_i01_d010 1.0",
-  "bbob-biobj-mixint_f021_i01_d020 1.0",
-  "bbob-biobj-mixint_f021_i01_d040 1.0",
-  "bbob-biobj-mixint_f021_i01_d080 1.0",
-  "bbob-biobj-mixint_f021_i01_d160 1.0",
-  "bbob-biobj-mixint_f021_i02_d005 1.0",
-  "bbob-biobj-mixint_f021_i02_d010 1.0",
-  "bbob-biobj-mixint_f021_i02_d020 1.0",
-  "bbob-biobj-mixint_f021_i02_d040 1.0",
-  "bbob-biobj-mixint_f021_i02_d080 1.0",
-  "bbob-biobj-mixint_f021_i02_d160 1.0",
-  "bbob-biobj-mixint_f021_i03_d005 1.0",
-  "bbob-biobj-mixint_f021_i03_d010 1.0",
-  "bbob-biobj-mixint_f021_i03_d020 1.0",
-  "bbob-biobj-mixint_f021_i03_d040 1.0",
-  "bbob-biobj-mixint_f021_i03_d080 1.0",
-  "bbob-biobj-mixint_f021_i03_d160 1.0",
-  "bbob-biobj-mixint_f021_i04_d005 1.0",
-  "bbob-biobj-mixint_f021_i04_d010 1.0",
-  "bbob-biobj-mixint_f021_i04_d020 1.0",
-  "bbob-biobj-mixint_f021_i04_d040 1.0",
-  "bbob-biobj-mixint_f021_i04_d080 1.0",
-  "bbob-biobj-mixint_f021_i04_d160 1.0",
-  "bbob-biobj-mixint_f021_i05_d005 1.0",
-  "bbob-biobj-mixint_f021_i05_d010 1.0",
-  "bbob-biobj-mixint_f021_i05_d020 1.0",
-  "bbob-biobj-mixint_f021_i05_d040 1.0",
-  "bbob-biobj-mixint_f021_i05_d080 1.0",
-  "bbob-biobj-mixint_f021_i05_d160 1.0",
-  "bbob-biobj-mixint_f021_i06_d005 1.0",
-  "bbob-biobj-mixint_f021_i06_d010 1.0",
-  "bbob-biobj-mixint_f021_i06_d020 1.0",
-  "bbob-biobj-mixint_f021_i06_d040 1.0",
-  "bbob-biobj-mixint_f021_i06_d080 1.0",
-  "bbob-biobj-mixint_f021_i06_d160 1.0",
-  "bbob-biobj-mixint_f021_i07_d005 1.0",
-  "bbob-biobj-mixint_f021_i07_d010 1.0",
-  "bbob-biobj-mixint_f021_i07_d020 1.0",
-  "bbob-biobj-mixint_f021_i07_d040 1.0",
-  "bbob-biobj-mixint_f021_i07_d080 1.0",
-  "bbob-biobj-mixint_f021_i07_d160 1.0",
-  "bbob-biobj-mixint_f021_i08_d005 1.0",
-  "bbob-biobj-mixint_f021_i08_d010 1.0",
-  "bbob-biobj-mixint_f021_i08_d020 1.0",
-  "bbob-biobj-mixint_f021_i08_d040 1.0",
-  "bbob-biobj-mixint_f021_i08_d080 1.0",
-  "bbob-biobj-mixint_f021_i08_d160 1.0",
-  "bbob-biobj-mixint_f021_i09_d005 1.0",
-  "bbob-biobj-mixint_f021_i09_d010 1.0",
-  "bbob-biobj-mixint_f021_i09_d020 1.0",
-  "bbob-biobj-mixint_f021_i09_d040 1.0",
-  "bbob-biobj-mixint_f021_i09_d080 1.0",
-  "bbob-biobj-mixint_f021_i09_d160 1.0",
-  "bbob-biobj-mixint_f021_i10_d005 1.0",
-  "bbob-biobj-mixint_f021_i10_d010 1.0",
-  "bbob-biobj-mixint_f021_i10_d020 1.0",
-  "bbob-biobj-mixint_f021_i10_d040 1.0",
-  "bbob-biobj-mixint_f021_i10_d080 1.0",
-  "bbob-biobj-mixint_f021_i10_d160 1.0",
-  "bbob-biobj-mixint_f021_i11_d005 1.0",
-  "bbob-biobj-mixint_f021_i11_d010 1.0",
-  "bbob-biobj-mixint_f021_i11_d020 1.0",
-  "bbob-biobj-mixint_f021_i11_d040 1.0",
-  "bbob-biobj-mixint_f021_i11_d080 1.0",
-  "bbob-biobj-mixint_f021_i11_d160 1.0",
-  "bbob-biobj-mixint_f021_i12_d005 1.0",
-  "bbob-biobj-mixint_f021_i12_d010 1.0",
-  "bbob-biobj-mixint_f021_i12_d020 1.0",
-  "bbob-biobj-mixint_f021_i12_d040 1.0",
-  "bbob-biobj-mixint_f021_i12_d080 1.0",
-  "bbob-biobj-mixint_f021_i12_d160 1.0",
-  "bbob-biobj-mixint_f021_i13_d005 1.0",
-  "bbob-biobj-mixint_f021_i13_d010 1.0",
-  "bbob-biobj-mixint_f021_i13_d020 1.0",
-  "bbob-biobj-mixint_f021_i13_d040 1.0",
-  "bbob-biobj-mixint_f021_i13_d080 1.0",
-  "bbob-biobj-mixint_f021_i13_d160 1.0",
-  "bbob-biobj-mixint_f021_i14_d005 1.0",
-  "bbob-biobj-mixint_f021_i14_d010 1.0",
-  "bbob-biobj-mixint_f021_i14_d020 1.0",
-  "bbob-biobj-mixint_f021_i14_d040 1.0",
-  "bbob-biobj-mixint_f021_i14_d080 1.0",
-  "bbob-biobj-mixint_f021_i14_d160 1.0",
-  "bbob-biobj-mixint_f021_i15_d005 1.0",
-  "bbob-biobj-mixint_f021_i15_d010 1.0",
-  "bbob-biobj-mixint_f021_i15_d020 1.0",
-  "bbob-biobj-mixint_f021_i15_d040 1.0",
-  "bbob-biobj-mixint_f021_i15_d080 1.0",
-  "bbob-biobj-mixint_f021_i15_d160 1.0",
-  "bbob-biobj-mixint_f022_i01_d005 1.0",
-  "bbob-biobj-mixint_f022_i01_d010 1.0",
-  "bbob-biobj-mixint_f022_i01_d020 1.0",
-  "bbob-biobj-mixint_f022_i01_d040 1.0",
-  "bbob-biobj-mixint_f022_i01_d080 1.0",
-  "bbob-biobj-mixint_f022_i01_d160 1.0",
-  "bbob-biobj-mixint_f022_i02_d005 1.0",
-  "bbob-biobj-mixint_f022_i02_d010 1.0",
-  "bbob-biobj-mixint_f022_i02_d020 1.0",
-  "bbob-biobj-mixint_f022_i02_d040 1.0",
-  "bbob-biobj-mixint_f022_i02_d080 1.0",
-  "bbob-biobj-mixint_f022_i02_d160 1.0",
-  "bbob-biobj-mixint_f022_i03_d005 1.0",
-  "bbob-biobj-mixint_f022_i03_d010 1.0",
-  "bbob-biobj-mixint_f022_i03_d020 1.0",
-  "bbob-biobj-mixint_f022_i03_d040 1.0",
-  "bbob-biobj-mixint_f022_i03_d080 1.0",
-  "bbob-biobj-mixint_f022_i03_d160 1.0",
-  "bbob-biobj-mixint_f022_i04_d005 1.0",
-  "bbob-biobj-mixint_f022_i04_d010 1.0",
-  "bbob-biobj-mixint_f022_i04_d020 1.0",
-  "bbob-biobj-mixint_f022_i04_d040 1.0",
-  "bbob-biobj-mixint_f022_i04_d080 1.0",
-  "bbob-biobj-mixint_f022_i04_d160 1.0",
-  "bbob-biobj-mixint_f022_i05_d005 1.0",
-  "bbob-biobj-mixint_f022_i05_d010 1.0",
-  "bbob-biobj-mixint_f022_i05_d020 1.0",
-  "bbob-biobj-mixint_f022_i05_d040 1.0",
-  "bbob-biobj-mixint_f022_i05_d080 1.0",
-  "bbob-biobj-mixint_f022_i05_d160 1.0",
-  "bbob-biobj-mixint_f022_i06_d005 1.0",
-  "bbob-biobj-mixint_f022_i06_d010 1.0",
-  "bbob-biobj-mixint_f022_i06_d020 1.0",
-  "bbob-biobj-mixint_f022_i06_d040 1.0",
-  "bbob-biobj-mixint_f022_i06_d080 1.0",
-  "bbob-biobj-mixint_f022_i06_d160 1.0",
-  "bbob-biobj-mixint_f022_i07_d005 1.0",
-  "bbob-biobj-mixint_f022_i07_d010 1.0",
-  "bbob-biobj-mixint_f022_i07_d020 1.0",
-  "bbob-biobj-mixint_f022_i07_d040 1.0",
-  "bbob-biobj-mixint_f022_i07_d080 1.0",
-  "bbob-biobj-mixint_f022_i07_d160 1.0",
-  "bbob-biobj-mixint_f022_i08_d005 1.0",
-  "bbob-biobj-mixint_f022_i08_d010 1.0",
-  "bbob-biobj-mixint_f022_i08_d020 1.0",
-  "bbob-biobj-mixint_f022_i08_d040 1.0",
-  "bbob-biobj-mixint_f022_i08_d080 1.0",
-  "bbob-biobj-mixint_f022_i08_d160 1.0",
-  "bbob-biobj-mixint_f022_i09_d005 1.0",
-  "bbob-biobj-mixint_f022_i09_d010 1.0",
-  "bbob-biobj-mixint_f022_i09_d020 1.0",
-  "bbob-biobj-mixint_f022_i09_d040 1.0",
-  "bbob-biobj-mixint_f022_i09_d080 1.0",
-  "bbob-biobj-mixint_f022_i09_d160 1.0",
-  "bbob-biobj-mixint_f022_i10_d005 1.0",
-  "bbob-biobj-mixint_f022_i10_d010 1.0",
-  "bbob-biobj-mixint_f022_i10_d020 1.0",
-  "bbob-biobj-mixint_f022_i10_d040 1.0",
-  "bbob-biobj-mixint_f022_i10_d080 1.0",
-  "bbob-biobj-mixint_f022_i10_d160 1.0",
-  "bbob-biobj-mixint_f022_i11_d005 1.0",
-  "bbob-biobj-mixint_f022_i11_d010 1.0",
-  "bbob-biobj-mixint_f022_i11_d020 1.0",
-  "bbob-biobj-mixint_f022_i11_d040 1.0",
-  "bbob-biobj-mixint_f022_i11_d080 1.0",
-  "bbob-biobj-mixint_f022_i11_d160 1.0",
-  "bbob-biobj-mixint_f022_i12_d005 1.0",
-  "bbob-biobj-mixint_f022_i12_d010 1.0",
-  "bbob-biobj-mixint_f022_i12_d020 1.0",
-  "bbob-biobj-mixint_f022_i12_d040 1.0",
-  "bbob-biobj-mixint_f022_i12_d080 1.0",
-  "bbob-biobj-mixint_f022_i12_d160 1.0",
-  "bbob-biobj-mixint_f022_i13_d005 1.0",
-  "bbob-biobj-mixint_f022_i13_d010 1.0",
-  "bbob-biobj-mixint_f022_i13_d020 1.0",
-  "bbob-biobj-mixint_f022_i13_d040 1.0",
-  "bbob-biobj-mixint_f022_i13_d080 1.0",
-  "bbob-biobj-mixint_f022_i13_d160 1.0",
-  "bbob-biobj-mixint_f022_i14_d005 1.0",
-  "bbob-biobj-mixint_f022_i14_d010 1.0",
-  "bbob-biobj-mixint_f022_i14_d020 1.0",
-  "bbob-biobj-mixint_f022_i14_d040 1.0",
-  "bbob-biobj-mixint_f022_i14_d080 1.0",
-  "bbob-biobj-mixint_f022_i14_d160 1.0",
-  "bbob-biobj-mixint_f022_i15_d005 1.0",
-  "bbob-biobj-mixint_f022_i15_d010 1.0",
-  "bbob-biobj-mixint_f022_i15_d020 1.0",
-  "bbob-biobj-mixint_f022_i15_d040 1.0",
-  "bbob-biobj-mixint_f022_i15_d080 1.0",
-  "bbob-biobj-mixint_f022_i15_d160 1.0",
-  "bbob-biobj-mixint_f023_i01_d005 1.0",
-  "bbob-biobj-mixint_f023_i01_d010 1.0",
-  "bbob-biobj-mixint_f023_i01_d020 1.0",
-  "bbob-biobj-mixint_f023_i01_d040 1.0",
-  "bbob-biobj-mixint_f023_i01_d080 1.0",
-  "bbob-biobj-mixint_f023_i01_d160 1.0",
-  "bbob-biobj-mixint_f023_i02_d005 1.0",
-  "bbob-biobj-mixint_f023_i02_d010 1.0",
-  "bbob-biobj-mixint_f023_i02_d020 1.0",
-  "bbob-biobj-mixint_f023_i02_d040 1.0",
-  "bbob-biobj-mixint_f023_i02_d080 1.0",
-  "bbob-biobj-mixint_f023_i02_d160 1.0",
-  "bbob-biobj-mixint_f023_i03_d005 1.0",
-  "bbob-biobj-mixint_f023_i03_d010 1.0",
-  "bbob-biobj-mixint_f023_i03_d020 1.0",
-  "bbob-biobj-mixint_f023_i03_d040 1.0",
-  "bbob-biobj-mixint_f023_i03_d080 1.0",
-  "bbob-biobj-mixint_f023_i03_d160 1.0",
-  "bbob-biobj-mixint_f023_i04_d005 1.0",
-  "bbob-biobj-mixint_f023_i04_d010 1.0",
-  "bbob-biobj-mixint_f023_i04_d020 1.0",
-  "bbob-biobj-mixint_f023_i04_d040 1.0",
-  "bbob-biobj-mixint_f023_i04_d080 1.0",
-  "bbob-biobj-mixint_f023_i04_d160 1.0",
-  "bbob-biobj-mixint_f023_i05_d005 1.0",
-  "bbob-biobj-mixint_f023_i05_d010 1.0",
-  "bbob-biobj-mixint_f023_i05_d020 1.0",
-  "bbob-biobj-mixint_f023_i05_d040 1.0",
-  "bbob-biobj-mixint_f023_i05_d080 1.0",
-  "bbob-biobj-mixint_f023_i05_d160 1.0",
-  "bbob-biobj-mixint_f023_i06_d005 1.0",
-  "bbob-biobj-mixint_f023_i06_d010 1.0",
-  "bbob-biobj-mixint_f023_i06_d020 1.0",
-  "bbob-biobj-mixint_f023_i06_d040 1.0",
-  "bbob-biobj-mixint_f023_i06_d080 1.0",
-  "bbob-biobj-mixint_f023_i06_d160 1.0",
-  "bbob-biobj-mixint_f023_i07_d005 1.0",
-  "bbob-biobj-mixint_f023_i07_d010 1.0",
-  "bbob-biobj-mixint_f023_i07_d020 1.0",
-  "bbob-biobj-mixint_f023_i07_d040 1.0",
-  "bbob-biobj-mixint_f023_i07_d080 1.0",
-  "bbob-biobj-mixint_f023_i07_d160 1.0",
-  "bbob-biobj-mixint_f023_i08_d005 1.0",
-  "bbob-biobj-mixint_f023_i08_d010 1.0",
-  "bbob-biobj-mixint_f023_i08_d020 1.0",
-  "bbob-biobj-mixint_f023_i08_d040 1.0",
-  "bbob-biobj-mixint_f023_i08_d080 1.0",
-  "bbob-biobj-mixint_f023_i08_d160 1.0",
-  "bbob-biobj-mixint_f023_i09_d005 1.0",
-  "bbob-biobj-mixint_f023_i09_d010 1.0",
-  "bbob-biobj-mixint_f023_i09_d020 1.0",
-  "bbob-biobj-mixint_f023_i09_d040 1.0",
-  "bbob-biobj-mixint_f023_i09_d080 1.0",
-  "bbob-biobj-mixint_f023_i09_d160 1.0",
-  "bbob-biobj-mixint_f023_i10_d005 1.0",
-  "bbob-biobj-mixint_f023_i10_d010 1.0",
-  "bbob-biobj-mixint_f023_i10_d020 1.0",
-  "bbob-biobj-mixint_f023_i10_d040 1.0",
-  "bbob-biobj-mixint_f023_i10_d080 1.0",
-  "bbob-biobj-mixint_f023_i10_d160 1.0",
-  "bbob-biobj-mixint_f023_i11_d005 1.0",
-  "bbob-biobj-mixint_f023_i11_d010 1.0",
-  "bbob-biobj-mixint_f023_i11_d020 1.0",
-  "bbob-biobj-mixint_f023_i11_d040 1.0",
-  "bbob-biobj-mixint_f023_i11_d080 1.0",
-  "bbob-biobj-mixint_f023_i11_d160 1.0",
-  "bbob-biobj-mixint_f023_i12_d005 1.0",
-  "bbob-biobj-mixint_f023_i12_d010 1.0",
-  "bbob-biobj-mixint_f023_i12_d020 1.0",
-  "bbob-biobj-mixint_f023_i12_d040 1.0",
-  "bbob-biobj-mixint_f023_i12_d080 1.0",
-  "bbob-biobj-mixint_f023_i12_d160 1.0",
-  "bbob-biobj-mixint_f023_i13_d005 1.0",
-  "bbob-biobj-mixint_f023_i13_d010 1.0",
-  "bbob-biobj-mixint_f023_i13_d020 1.0",
-  "bbob-biobj-mixint_f023_i13_d040 1.0",
-  "bbob-biobj-mixint_f023_i13_d080 1.0",
-  "bbob-biobj-mixint_f023_i13_d160 1.0",
-  "bbob-biobj-mixint_f023_i14_d005 1.0",
-  "bbob-biobj-mixint_f023_i14_d010 1.0",
-  "bbob-biobj-mixint_f023_i14_d020 1.0",
-  "bbob-biobj-mixint_f023_i14_d040 1.0",
-  "bbob-biobj-mixint_f023_i14_d080 1.0",
-  "bbob-biobj-mixint_f023_i14_d160 1.0",
-  "bbob-biobj-mixint_f023_i15_d005 1.0",
-  "bbob-biobj-mixint_f023_i15_d010 1.0",
-  "bbob-biobj-mixint_f023_i15_d020 1.0",
-  "bbob-biobj-mixint_f023_i15_d040 1.0",
-  "bbob-biobj-mixint_f023_i15_d080 1.0",
-  "bbob-biobj-mixint_f023_i15_d160 1.0",
-  "bbob-biobj-mixint_f024_i01_d005 1.0",
-  "bbob-biobj-mixint_f024_i01_d010 1.0",
-  "bbob-biobj-mixint_f024_i01_d020 1.0",
-  "bbob-biobj-mixint_f024_i01_d040 1.0",
-  "bbob-biobj-mixint_f024_i01_d080 1.0",
-  "bbob-biobj-mixint_f024_i01_d160 1.0",
-  "bbob-biobj-mixint_f024_i02_d005 1.0",
-  "bbob-biobj-mixint_f024_i02_d010 1.0",
-  "bbob-biobj-mixint_f024_i02_d020 1.0",
-  "bbob-biobj-mixint_f024_i02_d040 1.0",
-  "bbob-biobj-mixint_f024_i02_d080 1.0",
-  "bbob-biobj-mixint_f024_i02_d160 1.0",
-  "bbob-biobj-mixint_f024_i03_d005 1.0",
-  "bbob-biobj-mixint_f024_i03_d010 1.0",
-  "bbob-biobj-mixint_f024_i03_d020 1.0",
-  "bbob-biobj-mixint_f024_i03_d040 1.0",
-  "bbob-biobj-mixint_f024_i03_d080 1.0",
-  "bbob-biobj-mixint_f024_i03_d160 1.0",
-  "bbob-biobj-mixint_f024_i04_d005 1.0",
-  "bbob-biobj-mixint_f024_i04_d010 1.0",
-  "bbob-biobj-mixint_f024_i04_d020 1.0",
-  "bbob-biobj-mixint_f024_i04_d040 1.0",
-  "bbob-biobj-mixint_f024_i04_d080 1.0",
-  "bbob-biobj-mixint_f024_i04_d160 1.0",
-  "bbob-biobj-mixint_f024_i05_d005 1.0",
-  "bbob-biobj-mixint_f024_i05_d010 1.0",
-  "bbob-biobj-mixint_f024_i05_d020 1.0",
-  "bbob-biobj-mixint_f024_i05_d040 1.0",
-  "bbob-biobj-mixint_f024_i05_d080 1.0",
-  "bbob-biobj-mixint_f024_i05_d160 1.0",
-  "bbob-biobj-mixint_f024_i06_d005 1.0",
-  "bbob-biobj-mixint_f024_i06_d010 1.0",
-  "bbob-biobj-mixint_f024_i06_d020 1.0",
-  "bbob-biobj-mixint_f024_i06_d040 1.0",
-  "bbob-biobj-mixint_f024_i06_d080 1.0",
-  "bbob-biobj-mixint_f024_i06_d160 1.0",
-  "bbob-biobj-mixint_f024_i07_d005 1.0",
-  "bbob-biobj-mixint_f024_i07_d010 1.0",
-  "bbob-biobj-mixint_f024_i07_d020 1.0",
-  "bbob-biobj-mixint_f024_i07_d040 1.0",
-  "bbob-biobj-mixint_f024_i07_d080 1.0",
-  "bbob-biobj-mixint_f024_i07_d160 1.0",
-  "bbob-biobj-mixint_f024_i08_d005 1.0",
-  "bbob-biobj-mixint_f024_i08_d010 1.0",
-  "bbob-biobj-mixint_f024_i08_d020 1.0",
-  "bbob-biobj-mixint_f024_i08_d040 1.0",
-  "bbob-biobj-mixint_f024_i08_d080 1.0",
-  "bbob-biobj-mixint_f024_i08_d160 1.0",
-  "bbob-biobj-mixint_f024_i09_d005 1.0",
-  "bbob-biobj-mixint_f024_i09_d010 1.0",
-  "bbob-biobj-mixint_f024_i09_d020 1.0",
-  "bbob-biobj-mixint_f024_i09_d040 1.0",
-  "bbob-biobj-mixint_f024_i09_d080 1.0",
-  "bbob-biobj-mixint_f024_i09_d160 1.0",
-  "bbob-biobj-mixint_f024_i10_d005 1.0",
-  "bbob-biobj-mixint_f024_i10_d010 1.0",
-  "bbob-biobj-mixint_f024_i10_d020 1.0",
-  "bbob-biobj-mixint_f024_i10_d040 1.0",
-  "bbob-biobj-mixint_f024_i10_d080 1.0",
-  "bbob-biobj-mixint_f024_i10_d160 1.0",
-  "bbob-biobj-mixint_f024_i11_d005 1.0",
-  "bbob-biobj-mixint_f024_i11_d010 1.0",
-  "bbob-biobj-mixint_f024_i11_d020 1.0",
-  "bbob-biobj-mixint_f024_i11_d040 1.0",
-  "bbob-biobj-mixint_f024_i11_d080 1.0",
-  "bbob-biobj-mixint_f024_i11_d160 1.0",
-  "bbob-biobj-mixint_f024_i12_d005 1.0",
-  "bbob-biobj-mixint_f024_i12_d010 1.0",
-  "bbob-biobj-mixint_f024_i12_d020 1.0",
-  "bbob-biobj-mixint_f024_i12_d040 1.0",
-  "bbob-biobj-mixint_f024_i12_d080 1.0",
-  "bbob-biobj-mixint_f024_i12_d160 1.0",
-  "bbob-biobj-mixint_f024_i13_d005 1.0",
-  "bbob-biobj-mixint_f024_i13_d010 1.0",
-  "bbob-biobj-mixint_f024_i13_d020 1.0",
-  "bbob-biobj-mixint_f024_i13_d040 1.0",
-  "bbob-biobj-mixint_f024_i13_d080 1.0",
-  "bbob-biobj-mixint_f024_i13_d160 1.0",
-  "bbob-biobj-mixint_f024_i14_d005 1.0",
-  "bbob-biobj-mixint_f024_i14_d010 1.0",
-  "bbob-biobj-mixint_f024_i14_d020 1.0",
-  "bbob-biobj-mixint_f024_i14_d040 1.0",
-  "bbob-biobj-mixint_f024_i14_d080 1.0",
-  "bbob-biobj-mixint_f024_i14_d160 1.0",
-  "bbob-biobj-mixint_f024_i15_d005 1.0",
-  "bbob-biobj-mixint_f024_i15_d010 1.0",
-  "bbob-biobj-mixint_f024_i15_d020 1.0",
-  "bbob-biobj-mixint_f024_i15_d040 1.0",
-  "bbob-biobj-mixint_f024_i15_d080 1.0",
-  "bbob-biobj-mixint_f024_i15_d160 1.0",
-  "bbob-biobj-mixint_f025_i01_d005 1.0",
-  "bbob-biobj-mixint_f025_i01_d010 1.0",
-  "bbob-biobj-mixint_f025_i01_d020 1.0",
-  "bbob-biobj-mixint_f025_i01_d040 1.0",
-  "bbob-biobj-mixint_f025_i01_d080 1.0",
-  "bbob-biobj-mixint_f025_i01_d160 1.0",
-  "bbob-biobj-mixint_f025_i02_d005 1.0",
-  "bbob-biobj-mixint_f025_i02_d010 1.0",
-  "bbob-biobj-mixint_f025_i02_d020 1.0",
-  "bbob-biobj-mixint_f025_i02_d040 1.0",
-  "bbob-biobj-mixint_f025_i02_d080 1.0",
-  "bbob-biobj-mixint_f025_i02_d160 1.0",
-  "bbob-biobj-mixint_f025_i03_d005 1.0",
-  "bbob-biobj-mixint_f025_i03_d010 1.0",
-  "bbob-biobj-mixint_f025_i03_d020 1.0",
-  "bbob-biobj-mixint_f025_i03_d040 1.0",
-  "bbob-biobj-mixint_f025_i03_d080 1.0",
-  "bbob-biobj-mixint_f025_i03_d160 1.0",
-  "bbob-biobj-mixint_f025_i04_d005 1.0",
-  "bbob-biobj-mixint_f025_i04_d010 1.0",
-  "bbob-biobj-mixint_f025_i04_d020 1.0",
-  "bbob-biobj-mixint_f025_i04_d040 1.0",
-  "bbob-biobj-mixint_f025_i04_d080 1.0",
-  "bbob-biobj-mixint_f025_i04_d160 1.0",
-  "bbob-biobj-mixint_f025_i05_d005 1.0",
-  "bbob-biobj-mixint_f025_i05_d010 1.0",
-  "bbob-biobj-mixint_f025_i05_d020 1.0",
-  "bbob-biobj-mixint_f025_i05_d040 1.0",
-  "bbob-biobj-mixint_f025_i05_d080 1.0",
-  "bbob-biobj-mixint_f025_i05_d160 1.0",
-  "bbob-biobj-mixint_f025_i06_d005 1.0",
-  "bbob-biobj-mixint_f025_i06_d010 1.0",
-  "bbob-biobj-mixint_f025_i06_d020 1.0",
-  "bbob-biobj-mixint_f025_i06_d040 1.0",
-  "bbob-biobj-mixint_f025_i06_d080 1.0",
-  "bbob-biobj-mixint_f025_i06_d160 1.0",
-  "bbob-biobj-mixint_f025_i07_d005 1.0",
-  "bbob-biobj-mixint_f025_i07_d010 1.0",
-  "bbob-biobj-mixint_f025_i07_d020 1.0",
-  "bbob-biobj-mixint_f025_i07_d040 1.0",
-  "bbob-biobj-mixint_f025_i07_d080 1.0",
-  "bbob-biobj-mixint_f025_i07_d160 1.0",
-  "bbob-biobj-mixint_f025_i08_d005 1.0",
-  "bbob-biobj-mixint_f025_i08_d010 1.0",
-  "bbob-biobj-mixint_f025_i08_d020 1.0",
-  "bbob-biobj-mixint_f025_i08_d040 1.0",
-  "bbob-biobj-mixint_f025_i08_d080 1.0",
-  "bbob-biobj-mixint_f025_i08_d160 1.0",
-  "bbob-biobj-mixint_f025_i09_d005 1.0",
-  "bbob-biobj-mixint_f025_i09_d010 1.0",
-  "bbob-biobj-mixint_f025_i09_d020 1.0",
-  "bbob-biobj-mixint_f025_i09_d040 1.0",
-  "bbob-biobj-mixint_f025_i09_d080 1.0",
-  "bbob-biobj-mixint_f025_i09_d160 1.0",
-  "bbob-biobj-mixint_f025_i10_d005 1.0",
-  "bbob-biobj-mixint_f025_i10_d010 1.0",
-  "bbob-biobj-mixint_f025_i10_d020 1.0",
-  "bbob-biobj-mixint_f025_i10_d040 1.0",
-  "bbob-biobj-mixint_f025_i10_d080 1.0",
-  "bbob-biobj-mixint_f025_i10_d160 1.0",
-  "bbob-biobj-mixint_f025_i11_d005 1.0",
-  "bbob-biobj-mixint_f025_i11_d010 1.0",
-  "bbob-biobj-mixint_f025_i11_d020 1.0",
-  "bbob-biobj-mixint_f025_i11_d040 1.0",
-  "bbob-biobj-mixint_f025_i11_d080 1.0",
-  "bbob-biobj-mixint_f025_i11_d160 1.0",
-  "bbob-biobj-mixint_f025_i12_d005 1.0",
-  "bbob-biobj-mixint_f025_i12_d010 1.0",
-  "bbob-biobj-mixint_f025_i12_d020 1.0",
-  "bbob-biobj-mixint_f025_i12_d040 1.0",
-  "bbob-biobj-mixint_f025_i12_d080 1.0",
-  "bbob-biobj-mixint_f025_i12_d160 1.0",
-  "bbob-biobj-mixint_f025_i13_d005 1.0",
-  "bbob-biobj-mixint_f025_i13_d010 1.0",
-  "bbob-biobj-mixint_f025_i13_d020 1.0",
-  "bbob-biobj-mixint_f025_i13_d040 1.0",
-  "bbob-biobj-mixint_f025_i13_d080 1.0",
-  "bbob-biobj-mixint_f025_i13_d160 1.0",
-  "bbob-biobj-mixint_f025_i14_d005 1.0",
-  "bbob-biobj-mixint_f025_i14_d010 1.0",
-  "bbob-biobj-mixint_f025_i14_d020 1.0",
-  "bbob-biobj-mixint_f025_i14_d040 1.0",
-  "bbob-biobj-mixint_f025_i14_d080 1.0",
-  "bbob-biobj-mixint_f025_i14_d160 1.0",
-  "bbob-biobj-mixint_f025_i15_d005 1.0",
-  "bbob-biobj-mixint_f025_i15_d010 1.0",
-  "bbob-biobj-mixint_f025_i15_d020 1.0",
-  "bbob-biobj-mixint_f025_i15_d040 1.0",
-  "bbob-biobj-mixint_f025_i15_d080 1.0",
-  "bbob-biobj-mixint_f025_i15_d160 1.0",
-  "bbob-biobj-mixint_f026_i01_d005 1.0",
-  "bbob-biobj-mixint_f026_i01_d010 1.0",
-  "bbob-biobj-mixint_f026_i01_d020 1.0",
-  "bbob-biobj-mixint_f026_i01_d040 1.0",
-  "bbob-biobj-mixint_f026_i01_d080 1.0",
-  "bbob-biobj-mixint_f026_i01_d160 1.0",
-  "bbob-biobj-mixint_f026_i02_d005 1.0",
-  "bbob-biobj-mixint_f026_i02_d010 1.0",
-  "bbob-biobj-mixint_f026_i02_d020 1.0",
-  "bbob-biobj-mixint_f026_i02_d040 1.0",
-  "bbob-biobj-mixint_f026_i02_d080 1.0",
-  "bbob-biobj-mixint_f026_i02_d160 1.0",
-  "bbob-biobj-mixint_f026_i03_d005 1.0",
-  "bbob-biobj-mixint_f026_i03_d010 1.0",
-  "bbob-biobj-mixint_f026_i03_d020 1.0",
-  "bbob-biobj-mixint_f026_i03_d040 1.0",
-  "bbob-biobj-mixint_f026_i03_d080 1.0",
-  "bbob-biobj-mixint_f026_i03_d160 1.0",
-  "bbob-biobj-mixint_f026_i04_d005 1.0",
-  "bbob-biobj-mixint_f026_i04_d010 1.0",
-  "bbob-biobj-mixint_f026_i04_d020 1.0",
-  "bbob-biobj-mixint_f026_i04_d040 1.0",
-  "bbob-biobj-mixint_f026_i04_d080 1.0",
-  "bbob-biobj-mixint_f026_i04_d160 1.0",
-  "bbob-biobj-mixint_f026_i05_d005 1.0",
-  "bbob-biobj-mixint_f026_i05_d010 1.0",
-  "bbob-biobj-mixint_f026_i05_d020 1.0",
-  "bbob-biobj-mixint_f026_i05_d040 1.0",
-  "bbob-biobj-mixint_f026_i05_d080 1.0",
-  "bbob-biobj-mixint_f026_i05_d160 1.0",
-  "bbob-biobj-mixint_f026_i06_d005 1.0",
-  "bbob-biobj-mixint_f026_i06_d010 1.0",
-  "bbob-biobj-mixint_f026_i06_d020 1.0",
-  "bbob-biobj-mixint_f026_i06_d040 1.0",
-  "bbob-biobj-mixint_f026_i06_d080 1.0",
-  "bbob-biobj-mixint_f026_i06_d160 1.0",
-  "bbob-biobj-mixint_f026_i07_d005 1.0",
-  "bbob-biobj-mixint_f026_i07_d010 1.0",
-  "bbob-biobj-mixint_f026_i07_d020 1.0",
-  "bbob-biobj-mixint_f026_i07_d040 1.0",
-  "bbob-biobj-mixint_f026_i07_d080 1.0",
-  "bbob-biobj-mixint_f026_i07_d160 1.0",
-  "bbob-biobj-mixint_f026_i08_d005 1.0",
-  "bbob-biobj-mixint_f026_i08_d010 1.0",
-  "bbob-biobj-mixint_f026_i08_d020 1.0",
-  "bbob-biobj-mixint_f026_i08_d040 1.0",
-  "bbob-biobj-mixint_f026_i08_d080 1.0",
-  "bbob-biobj-mixint_f026_i08_d160 1.0",
-  "bbob-biobj-mixint_f026_i09_d005 1.0",
-  "bbob-biobj-mixint_f026_i09_d010 1.0",
-  "bbob-biobj-mixint_f026_i09_d020 1.0",
-  "bbob-biobj-mixint_f026_i09_d040 1.0",
-  "bbob-biobj-mixint_f026_i09_d080 1.0",
-  "bbob-biobj-mixint_f026_i09_d160 1.0",
-  "bbob-biobj-mixint_f026_i10_d005 1.0",
-  "bbob-biobj-mixint_f026_i10_d010 1.0",
-  "bbob-biobj-mixint_f026_i10_d020 1.0",
-  "bbob-biobj-mixint_f026_i10_d040 1.0",
-  "bbob-biobj-mixint_f026_i10_d080 1.0",
-  "bbob-biobj-mixint_f026_i10_d160 1.0",
-  "bbob-biobj-mixint_f026_i11_d005 1.0",
-  "bbob-biobj-mixint_f026_i11_d010 1.0",
-  "bbob-biobj-mixint_f026_i11_d020 1.0",
-  "bbob-biobj-mixint_f026_i11_d040 1.0",
-  "bbob-biobj-mixint_f026_i11_d080 1.0",
-  "bbob-biobj-mixint_f026_i11_d160 1.0",
-  "bbob-biobj-mixint_f026_i12_d005 1.0",
-  "bbob-biobj-mixint_f026_i12_d010 1.0",
-  "bbob-biobj-mixint_f026_i12_d020 1.0",
-  "bbob-biobj-mixint_f026_i12_d040 1.0",
-  "bbob-biobj-mixint_f026_i12_d080 1.0",
-  "bbob-biobj-mixint_f026_i12_d160 1.0",
-  "bbob-biobj-mixint_f026_i13_d005 1.0",
-  "bbob-biobj-mixint_f026_i13_d010 1.0",
-  "bbob-biobj-mixint_f026_i13_d020 1.0",
-  "bbob-biobj-mixint_f026_i13_d040 1.0",
-  "bbob-biobj-mixint_f026_i13_d080 1.0",
-  "bbob-biobj-mixint_f026_i13_d160 1.0",
-  "bbob-biobj-mixint_f026_i14_d005 1.0",
-  "bbob-biobj-mixint_f026_i14_d010 1.0",
-  "bbob-biobj-mixint_f026_i14_d020 1.0",
-  "bbob-biobj-mixint_f026_i14_d040 1.0",
-  "bbob-biobj-mixint_f026_i14_d080 1.0",
-  "bbob-biobj-mixint_f026_i14_d160 1.0",
-  "bbob-biobj-mixint_f026_i15_d005 1.0",
-  "bbob-biobj-mixint_f026_i15_d010 1.0",
-  "bbob-biobj-mixint_f026_i15_d020 1.0",
-  "bbob-biobj-mixint_f026_i15_d040 1.0",
-  "bbob-biobj-mixint_f026_i15_d080 1.0",
-  "bbob-biobj-mixint_f026_i15_d160 1.0",
-  "bbob-biobj-mixint_f027_i01_d005 1.0",
-  "bbob-biobj-mixint_f027_i01_d010 1.0",
-  "bbob-biobj-mixint_f027_i01_d020 1.0",
-  "bbob-biobj-mixint_f027_i01_d040 1.0",
-  "bbob-biobj-mixint_f027_i01_d080 1.0",
-  "bbob-biobj-mixint_f027_i01_d160 1.0",
-  "bbob-biobj-mixint_f027_i02_d005 1.0",
-  "bbob-biobj-mixint_f027_i02_d010 1.0",
-  "bbob-biobj-mixint_f027_i02_d020 1.0",
-  "bbob-biobj-mixint_f027_i02_d040 1.0",
-  "bbob-biobj-mixint_f027_i02_d080 1.0",
-  "bbob-biobj-mixint_f027_i02_d160 1.0",
-  "bbob-biobj-mixint_f027_i03_d005 1.0",
-  "bbob-biobj-mixint_f027_i03_d010 1.0",
-  "bbob-biobj-mixint_f027_i03_d020 1.0",
-  "bbob-biobj-mixint_f027_i03_d040 1.0",
-  "bbob-biobj-mixint_f027_i03_d080 1.0",
-  "bbob-biobj-mixint_f027_i03_d160 1.0",
-  "bbob-biobj-mixint_f027_i04_d005 1.0",
-  "bbob-biobj-mixint_f027_i04_d010 1.0",
-  "bbob-biobj-mixint_f027_i04_d020 1.0",
-  "bbob-biobj-mixint_f027_i04_d040 1.0",
-  "bbob-biobj-mixint_f027_i04_d080 1.0",
-  "bbob-biobj-mixint_f027_i04_d160 1.0",
-  "bbob-biobj-mixint_f027_i05_d005 1.0",
-  "bbob-biobj-mixint_f027_i05_d010 1.0",
-  "bbob-biobj-mixint_f027_i05_d020 1.0",
-  "bbob-biobj-mixint_f027_i05_d040 1.0",
-  "bbob-biobj-mixint_f027_i05_d080 1.0",
-  "bbob-biobj-mixint_f027_i05_d160 1.0",
-  "bbob-biobj-mixint_f027_i06_d005 1.0",
-  "bbob-biobj-mixint_f027_i06_d010 1.0",
-  "bbob-biobj-mixint_f027_i06_d020 1.0",
-  "bbob-biobj-mixint_f027_i06_d040 1.0",
-  "bbob-biobj-mixint_f027_i06_d080 1.0",
-  "bbob-biobj-mixint_f027_i06_d160 1.0",
-  "bbob-biobj-mixint_f027_i07_d005 1.0",
-  "bbob-biobj-mixint_f027_i07_d010 1.0",
-  "bbob-biobj-mixint_f027_i07_d020 1.0",
-  "bbob-biobj-mixint_f027_i07_d040 1.0",
-  "bbob-biobj-mixint_f027_i07_d080 1.0",
-  "bbob-biobj-mixint_f027_i07_d160 1.0",
-  "bbob-biobj-mixint_f027_i08_d005 1.0",
-  "bbob-biobj-mixint_f027_i08_d010 1.0",
-  "bbob-biobj-mixint_f027_i08_d020 1.0",
-  "bbob-biobj-mixint_f027_i08_d040 1.0",
-  "bbob-biobj-mixint_f027_i08_d080 1.0",
-  "bbob-biobj-mixint_f027_i08_d160 1.0",
-  "bbob-biobj-mixint_f027_i09_d005 1.0",
-  "bbob-biobj-mixint_f027_i09_d010 1.0",
-  "bbob-biobj-mixint_f027_i09_d020 1.0",
-  "bbob-biobj-mixint_f027_i09_d040 1.0",
-  "bbob-biobj-mixint_f027_i09_d080 1.0",
-  "bbob-biobj-mixint_f027_i09_d160 1.0",
-  "bbob-biobj-mixint_f027_i10_d005 1.0",
-  "bbob-biobj-mixint_f027_i10_d010 1.0",
-  "bbob-biobj-mixint_f027_i10_d020 1.0",
-  "bbob-biobj-mixint_f027_i10_d040 1.0",
-  "bbob-biobj-mixint_f027_i10_d080 1.0",
-  "bbob-biobj-mixint_f027_i10_d160 1.0",
-  "bbob-biobj-mixint_f027_i11_d005 1.0",
-  "bbob-biobj-mixint_f027_i11_d010 1.0",
-  "bbob-biobj-mixint_f027_i11_d020 1.0",
-  "bbob-biobj-mixint_f027_i11_d040 1.0",
-  "bbob-biobj-mixint_f027_i11_d080 1.0",
-  "bbob-biobj-mixint_f027_i11_d160 1.0",
-  "bbob-biobj-mixint_f027_i12_d005 1.0",
-  "bbob-biobj-mixint_f027_i12_d010 1.0",
-  "bbob-biobj-mixint_f027_i12_d020 1.0",
-  "bbob-biobj-mixint_f027_i12_d040 1.0",
-  "bbob-biobj-mixint_f027_i12_d080 1.0",
-  "bbob-biobj-mixint_f027_i12_d160 1.0",
-  "bbob-biobj-mixint_f027_i13_d005 1.0",
-  "bbob-biobj-mixint_f027_i13_d010 1.0",
-  "bbob-biobj-mixint_f027_i13_d020 1.0",
-  "bbob-biobj-mixint_f027_i13_d040 1.0",
-  "bbob-biobj-mixint_f027_i13_d080 1.0",
-  "bbob-biobj-mixint_f027_i13_d160 1.0",
-  "bbob-biobj-mixint_f027_i14_d005 1.0",
-  "bbob-biobj-mixint_f027_i14_d010 1.0",
-  "bbob-biobj-mixint_f027_i14_d020 1.0",
-  "bbob-biobj-mixint_f027_i14_d040 1.0",
-  "bbob-biobj-mixint_f027_i14_d080 1.0",
-  "bbob-biobj-mixint_f027_i14_d160 1.0",
-  "bbob-biobj-mixint_f027_i15_d005 1.0",
-  "bbob-biobj-mixint_f027_i15_d010 1.0",
-  "bbob-biobj-mixint_f027_i15_d020 1.0",
-  "bbob-biobj-mixint_f027_i15_d040 1.0",
-  "bbob-biobj-mixint_f027_i15_d080 1.0",
-  "bbob-biobj-mixint_f027_i15_d160 1.0",
-  "bbob-biobj-mixint_f028_i01_d005 1.0",
-  "bbob-biobj-mixint_f028_i01_d010 1.0",
-  "bbob-biobj-mixint_f028_i01_d020 1.0",
-  "bbob-biobj-mixint_f028_i01_d040 1.0",
-  "bbob-biobj-mixint_f028_i01_d080 1.0",
-  "bbob-biobj-mixint_f028_i01_d160 1.0",
-  "bbob-biobj-mixint_f028_i02_d005 1.0",
-  "bbob-biobj-mixint_f028_i02_d010 1.0",
-  "bbob-biobj-mixint_f028_i02_d020 1.0",
-  "bbob-biobj-mixint_f028_i02_d040 1.0",
-  "bbob-biobj-mixint_f028_i02_d080 1.0",
-  "bbob-biobj-mixint_f028_i02_d160 1.0",
-  "bbob-biobj-mixint_f028_i03_d005 1.0",
-  "bbob-biobj-mixint_f028_i03_d010 1.0",
-  "bbob-biobj-mixint_f028_i03_d020 1.0",
-  "bbob-biobj-mixint_f028_i03_d040 1.0",
-  "bbob-biobj-mixint_f028_i03_d080 1.0",
-  "bbob-biobj-mixint_f028_i03_d160 1.0",
-  "bbob-biobj-mixint_f028_i04_d005 1.0",
-  "bbob-biobj-mixint_f028_i04_d010 1.0",
-  "bbob-biobj-mixint_f028_i04_d020 1.0",
-  "bbob-biobj-mixint_f028_i04_d040 1.0",
-  "bbob-biobj-mixint_f028_i04_d080 1.0",
-  "bbob-biobj-mixint_f028_i04_d160 1.0",
-  "bbob-biobj-mixint_f028_i05_d005 1.0",
-  "bbob-biobj-mixint_f028_i05_d010 1.0",
-  "bbob-biobj-mixint_f028_i05_d020 1.0",
-  "bbob-biobj-mixint_f028_i05_d040 1.0",
-  "bbob-biobj-mixint_f028_i05_d080 1.0",
-  "bbob-biobj-mixint_f028_i05_d160 1.0",
-  "bbob-biobj-mixint_f028_i06_d005 1.0",
-  "bbob-biobj-mixint_f028_i06_d010 1.0",
-  "bbob-biobj-mixint_f028_i06_d020 1.0",
-  "bbob-biobj-mixint_f028_i06_d040 1.0",
-  "bbob-biobj-mixint_f028_i06_d080 1.0",
-  "bbob-biobj-mixint_f028_i06_d160 1.0",
-  "bbob-biobj-mixint_f028_i07_d005 1.0",
-  "bbob-biobj-mixint_f028_i07_d010 1.0",
-  "bbob-biobj-mixint_f028_i07_d020 1.0",
-  "bbob-biobj-mixint_f028_i07_d040 1.0",
-  "bbob-biobj-mixint_f028_i07_d080 1.0",
-  "bbob-biobj-mixint_f028_i07_d160 1.0",
-  "bbob-biobj-mixint_f028_i08_d005 1.0",
-  "bbob-biobj-mixint_f028_i08_d010 1.0",
-  "bbob-biobj-mixint_f028_i08_d020 1.0",
-  "bbob-biobj-mixint_f028_i08_d040 1.0",
-  "bbob-biobj-mixint_f028_i08_d080 1.0",
-  "bbob-biobj-mixint_f028_i08_d160 1.0",
-  "bbob-biobj-mixint_f028_i09_d005 1.0",
-  "bbob-biobj-mixint_f028_i09_d010 1.0",
-  "bbob-biobj-mixint_f028_i09_d020 1.0",
-  "bbob-biobj-mixint_f028_i09_d040 1.0",
-  "bbob-biobj-mixint_f028_i09_d080 1.0",
-  "bbob-biobj-mixint_f028_i09_d160 1.0",
-  "bbob-biobj-mixint_f028_i10_d005 1.0",
-  "bbob-biobj-mixint_f028_i10_d010 1.0",
-  "bbob-biobj-mixint_f028_i10_d020 1.0",
-  "bbob-biobj-mixint_f028_i10_d040 1.0",
-  "bbob-biobj-mixint_f028_i10_d080 1.0",
-  "bbob-biobj-mixint_f028_i10_d160 1.0",
-  "bbob-biobj-mixint_f028_i11_d005 1.0",
-  "bbob-biobj-mixint_f028_i11_d010 1.0",
-  "bbob-biobj-mixint_f028_i11_d020 1.0",
-  "bbob-biobj-mixint_f028_i11_d040 1.0",
-  "bbob-biobj-mixint_f028_i11_d080 1.0",
-  "bbob-biobj-mixint_f028_i11_d160 1.0",
-  "bbob-biobj-mixint_f028_i12_d005 1.0",
-  "bbob-biobj-mixint_f028_i12_d010 1.0",
-  "bbob-biobj-mixint_f028_i12_d020 1.0",
-  "bbob-biobj-mixint_f028_i12_d040 1.0",
-  "bbob-biobj-mixint_f028_i12_d080 1.0",
-  "bbob-biobj-mixint_f028_i12_d160 1.0",
-  "bbob-biobj-mixint_f028_i13_d005 1.0",
-  "bbob-biobj-mixint_f028_i13_d010 1.0",
-  "bbob-biobj-mixint_f028_i13_d020 1.0",
-  "bbob-biobj-mixint_f028_i13_d040 1.0",
-  "bbob-biobj-mixint_f028_i13_d080 1.0",
-  "bbob-biobj-mixint_f028_i13_d160 1.0",
-  "bbob-biobj-mixint_f028_i14_d005 1.0",
-  "bbob-biobj-mixint_f028_i14_d010 1.0",
-  "bbob-biobj-mixint_f028_i14_d020 1.0",
-  "bbob-biobj-mixint_f028_i14_d040 1.0",
-  "bbob-biobj-mixint_f028_i14_d080 1.0",
-  "bbob-biobj-mixint_f028_i14_d160 1.0",
-  "bbob-biobj-mixint_f028_i15_d005 1.0",
-  "bbob-biobj-mixint_f028_i15_d010 1.0",
-  "bbob-biobj-mixint_f028_i15_d020 1.0",
-  "bbob-biobj-mixint_f028_i15_d040 1.0",
-  "bbob-biobj-mixint_f028_i15_d080 1.0",
-  "bbob-biobj-mixint_f028_i15_d160 1.0",
-  "bbob-biobj-mixint_f029_i01_d005 1.0",
-  "bbob-biobj-mixint_f029_i01_d010 1.0",
-  "bbob-biobj-mixint_f029_i01_d020 1.0",
-  "bbob-biobj-mixint_f029_i01_d040 1.0",
-  "bbob-biobj-mixint_f029_i01_d080 1.0",
-  "bbob-biobj-mixint_f029_i01_d160 1.0",
-  "bbob-biobj-mixint_f029_i02_d005 1.0",
-  "bbob-biobj-mixint_f029_i02_d010 1.0",
-  "bbob-biobj-mixint_f029_i02_d020 1.0",
-  "bbob-biobj-mixint_f029_i02_d040 1.0",
-  "bbob-biobj-mixint_f029_i02_d080 1.0",
-  "bbob-biobj-mixint_f029_i02_d160 1.0",
-  "bbob-biobj-mixint_f029_i03_d005 1.0",
-  "bbob-biobj-mixint_f029_i03_d010 1.0",
-  "bbob-biobj-mixint_f029_i03_d020 1.0",
-  "bbob-biobj-mixint_f029_i03_d040 1.0",
-  "bbob-biobj-mixint_f029_i03_d080 1.0",
-  "bbob-biobj-mixint_f029_i03_d160 1.0",
-  "bbob-biobj-mixint_f029_i04_d005 1.0",
-  "bbob-biobj-mixint_f029_i04_d010 1.0",
-  "bbob-biobj-mixint_f029_i04_d020 1.0",
-  "bbob-biobj-mixint_f029_i04_d040 1.0",
-  "bbob-biobj-mixint_f029_i04_d080 1.0",
-  "bbob-biobj-mixint_f029_i04_d160 1.0",
-  "bbob-biobj-mixint_f029_i05_d005 1.0",
-  "bbob-biobj-mixint_f029_i05_d010 1.0",
-  "bbob-biobj-mixint_f029_i05_d020 1.0",
-  "bbob-biobj-mixint_f029_i05_d040 1.0",
-  "bbob-biobj-mixint_f029_i05_d080 1.0",
-  "bbob-biobj-mixint_f029_i05_d160 1.0",
-  "bbob-biobj-mixint_f029_i06_d005 1.0",
-  "bbob-biobj-mixint_f029_i06_d010 1.0",
-  "bbob-biobj-mixint_f029_i06_d020 1.0",
-  "bbob-biobj-mixint_f029_i06_d040 1.0",
-  "bbob-biobj-mixint_f029_i06_d080 1.0",
-  "bbob-biobj-mixint_f029_i06_d160 1.0",
-  "bbob-biobj-mixint_f029_i07_d005 1.0",
-  "bbob-biobj-mixint_f029_i07_d010 1.0",
-  "bbob-biobj-mixint_f029_i07_d020 1.0",
-  "bbob-biobj-mixint_f029_i07_d040 1.0",
-  "bbob-biobj-mixint_f029_i07_d080 1.0",
-  "bbob-biobj-mixint_f029_i07_d160 1.0",
-  "bbob-biobj-mixint_f029_i08_d005 1.0",
-  "bbob-biobj-mixint_f029_i08_d010 1.0",
-  "bbob-biobj-mixint_f029_i08_d020 1.0",
-  "bbob-biobj-mixint_f029_i08_d040 1.0",
-  "bbob-biobj-mixint_f029_i08_d080 1.0",
-  "bbob-biobj-mixint_f029_i08_d160 1.0",
-  "bbob-biobj-mixint_f029_i09_d005 1.0",
-  "bbob-biobj-mixint_f029_i09_d010 1.0",
-  "bbob-biobj-mixint_f029_i09_d020 1.0",
-  "bbob-biobj-mixint_f029_i09_d040 1.0",
-  "bbob-biobj-mixint_f029_i09_d080 1.0",
-  "bbob-biobj-mixint_f029_i09_d160 1.0",
-  "bbob-biobj-mixint_f029_i10_d005 1.0",
-  "bbob-biobj-mixint_f029_i10_d010 1.0",
-  "bbob-biobj-mixint_f029_i10_d020 1.0",
-  "bbob-biobj-mixint_f029_i10_d040 1.0",
-  "bbob-biobj-mixint_f029_i10_d080 1.0",
-  "bbob-biobj-mixint_f029_i10_d160 1.0",
-  "bbob-biobj-mixint_f029_i11_d005 1.0",
-  "bbob-biobj-mixint_f029_i11_d010 1.0",
-  "bbob-biobj-mixint_f029_i11_d020 1.0",
-  "bbob-biobj-mixint_f029_i11_d040 1.0",
-  "bbob-biobj-mixint_f029_i11_d080 1.0",
-  "bbob-biobj-mixint_f029_i11_d160 1.0",
-  "bbob-biobj-mixint_f029_i12_d005 1.0",
-  "bbob-biobj-mixint_f029_i12_d010 1.0",
-  "bbob-biobj-mixint_f029_i12_d020 1.0",
-  "bbob-biobj-mixint_f029_i12_d040 1.0",
-  "bbob-biobj-mixint_f029_i12_d080 1.0",
-  "bbob-biobj-mixint_f029_i12_d160 1.0",
-  "bbob-biobj-mixint_f029_i13_d005 1.0",
-  "bbob-biobj-mixint_f029_i13_d010 1.0",
-  "bbob-biobj-mixint_f029_i13_d020 1.0",
-  "bbob-biobj-mixint_f029_i13_d040 1.0",
-  "bbob-biobj-mixint_f029_i13_d080 1.0",
-  "bbob-biobj-mixint_f029_i13_d160 1.0",
-  "bbob-biobj-mixint_f029_i14_d005 1.0",
-  "bbob-biobj-mixint_f029_i14_d010 1.0",
-  "bbob-biobj-mixint_f029_i14_d020 1.0",
-  "bbob-biobj-mixint_f029_i14_d040 1.0",
-  "bbob-biobj-mixint_f029_i14_d080 1.0",
-  "bbob-biobj-mixint_f029_i14_d160 1.0",
-  "bbob-biobj-mixint_f029_i15_d005 1.0",
-  "bbob-biobj-mixint_f029_i15_d010 1.0",
-  "bbob-biobj-mixint_f029_i15_d020 1.0",
-  "bbob-biobj-mixint_f029_i15_d040 1.0",
-  "bbob-biobj-mixint_f029_i15_d080 1.0",
-  "bbob-biobj-mixint_f029_i15_d160 1.0",
-  "bbob-biobj-mixint_f030_i01_d005 1.0",
-  "bbob-biobj-mixint_f030_i01_d010 1.0",
-  "bbob-biobj-mixint_f030_i01_d020 1.0",
-  "bbob-biobj-mixint_f030_i01_d040 1.0",
-  "bbob-biobj-mixint_f030_i01_d080 1.0",
-  "bbob-biobj-mixint_f030_i01_d160 1.0",
-  "bbob-biobj-mixint_f030_i02_d005 1.0",
-  "bbob-biobj-mixint_f030_i02_d010 1.0",
-  "bbob-biobj-mixint_f030_i02_d020 1.0",
-  "bbob-biobj-mixint_f030_i02_d040 1.0",
-  "bbob-biobj-mixint_f030_i02_d080 1.0",
-  "bbob-biobj-mixint_f030_i02_d160 1.0",
-  "bbob-biobj-mixint_f030_i03_d005 1.0",
-  "bbob-biobj-mixint_f030_i03_d010 1.0",
-  "bbob-biobj-mixint_f030_i03_d020 1.0",
-  "bbob-biobj-mixint_f030_i03_d040 1.0",
-  "bbob-biobj-mixint_f030_i03_d080 1.0",
-  "bbob-biobj-mixint_f030_i03_d160 1.0",
-  "bbob-biobj-mixint_f030_i04_d005 1.0",
-  "bbob-biobj-mixint_f030_i04_d010 1.0",
-  "bbob-biobj-mixint_f030_i04_d020 1.0",
-  "bbob-biobj-mixint_f030_i04_d040 1.0",
-  "bbob-biobj-mixint_f030_i04_d080 1.0",
-  "bbob-biobj-mixint_f030_i04_d160 1.0",
-  "bbob-biobj-mixint_f030_i05_d005 1.0",
-  "bbob-biobj-mixint_f030_i05_d010 1.0",
-  "bbob-biobj-mixint_f030_i05_d020 1.0",
-  "bbob-biobj-mixint_f030_i05_d040 1.0",
-  "bbob-biobj-mixint_f030_i05_d080 1.0",
-  "bbob-biobj-mixint_f030_i05_d160 1.0",
-  "bbob-biobj-mixint_f030_i06_d005 1.0",
-  "bbob-biobj-mixint_f030_i06_d010 1.0",
-  "bbob-biobj-mixint_f030_i06_d020 1.0",
-  "bbob-biobj-mixint_f030_i06_d040 1.0",
-  "bbob-biobj-mixint_f030_i06_d080 1.0",
-  "bbob-biobj-mixint_f030_i06_d160 1.0",
-  "bbob-biobj-mixint_f030_i07_d005 1.0",
-  "bbob-biobj-mixint_f030_i07_d010 1.0",
-  "bbob-biobj-mixint_f030_i07_d020 1.0",
-  "bbob-biobj-mixint_f030_i07_d040 1.0",
-  "bbob-biobj-mixint_f030_i07_d080 1.0",
-  "bbob-biobj-mixint_f030_i07_d160 1.0",
-  "bbob-biobj-mixint_f030_i08_d005 1.0",
-  "bbob-biobj-mixint_f030_i08_d010 1.0",
-  "bbob-biobj-mixint_f030_i08_d020 1.0",
-  "bbob-biobj-mixint_f030_i08_d040 1.0",
-  "bbob-biobj-mixint_f030_i08_d080 1.0",
-  "bbob-biobj-mixint_f030_i08_d160 1.0",
-  "bbob-biobj-mixint_f030_i09_d005 1.0",
-  "bbob-biobj-mixint_f030_i09_d010 1.0",
-  "bbob-biobj-mixint_f030_i09_d020 1.0",
-  "bbob-biobj-mixint_f030_i09_d040 1.0",
-  "bbob-biobj-mixint_f030_i09_d080 1.0",
-  "bbob-biobj-mixint_f030_i09_d160 1.0",
-  "bbob-biobj-mixint_f030_i10_d005 1.0",
-  "bbob-biobj-mixint_f030_i10_d010 1.0",
-  "bbob-biobj-mixint_f030_i10_d020 1.0",
-  "bbob-biobj-mixint_f030_i10_d040 1.0",
-  "bbob-biobj-mixint_f030_i10_d080 1.0",
-  "bbob-biobj-mixint_f030_i10_d160 1.0",
-  "bbob-biobj-mixint_f030_i11_d005 1.0",
-  "bbob-biobj-mixint_f030_i11_d010 1.0",
-  "bbob-biobj-mixint_f030_i11_d020 1.0",
-  "bbob-biobj-mixint_f030_i11_d040 1.0",
-  "bbob-biobj-mixint_f030_i11_d080 1.0",
-  "bbob-biobj-mixint_f030_i11_d160 1.0",
-  "bbob-biobj-mixint_f030_i12_d005 1.0",
-  "bbob-biobj-mixint_f030_i12_d010 1.0",
-  "bbob-biobj-mixint_f030_i12_d020 1.0",
-  "bbob-biobj-mixint_f030_i12_d040 1.0",
-  "bbob-biobj-mixint_f030_i12_d080 1.0",
-  "bbob-biobj-mixint_f030_i12_d160 1.0",
-  "bbob-biobj-mixint_f030_i13_d005 1.0",
-  "bbob-biobj-mixint_f030_i13_d010 1.0",
-  "bbob-biobj-mixint_f030_i13_d020 1.0",
-  "bbob-biobj-mixint_f030_i13_d040 1.0",
-  "bbob-biobj-mixint_f030_i13_d080 1.0",
-  "bbob-biobj-mixint_f030_i13_d160 1.0",
-  "bbob-biobj-mixint_f030_i14_d005 1.0",
-  "bbob-biobj-mixint_f030_i14_d010 1.0",
-  "bbob-biobj-mixint_f030_i14_d020 1.0",
-  "bbob-biobj-mixint_f030_i14_d040 1.0",
-  "bbob-biobj-mixint_f030_i14_d080 1.0",
-  "bbob-biobj-mixint_f030_i14_d160 1.0",
-  "bbob-biobj-mixint_f030_i15_d005 1.0",
-  "bbob-biobj-mixint_f030_i15_d010 1.0",
-  "bbob-biobj-mixint_f030_i15_d020 1.0",
-  "bbob-biobj-mixint_f030_i15_d040 1.0",
-  "bbob-biobj-mixint_f030_i15_d080 1.0",
-  "bbob-biobj-mixint_f030_i15_d160 1.0",
-  "bbob-biobj-mixint_f031_i01_d005 1.0",
-  "bbob-biobj-mixint_f031_i01_d010 1.0",
-  "bbob-biobj-mixint_f031_i01_d020 1.0",
-  "bbob-biobj-mixint_f031_i01_d040 1.0",
-  "bbob-biobj-mixint_f031_i01_d080 1.0",
-  "bbob-biobj-mixint_f031_i01_d160 1.0",
-  "bbob-biobj-mixint_f031_i02_d005 1.0",
-  "bbob-biobj-mixint_f031_i02_d010 1.0",
-  "bbob-biobj-mixint_f031_i02_d020 1.0",
-  "bbob-biobj-mixint_f031_i02_d040 1.0",
-  "bbob-biobj-mixint_f031_i02_d080 1.0",
-  "bbob-biobj-mixint_f031_i02_d160 1.0",
-  "bbob-biobj-mixint_f031_i03_d005 1.0",
-  "bbob-biobj-mixint_f031_i03_d010 1.0",
-  "bbob-biobj-mixint_f031_i03_d020 1.0",
-  "bbob-biobj-mixint_f031_i03_d040 1.0",
-  "bbob-biobj-mixint_f031_i03_d080 1.0",
-  "bbob-biobj-mixint_f031_i03_d160 1.0",
-  "bbob-biobj-mixint_f031_i04_d005 1.0",
-  "bbob-biobj-mixint_f031_i04_d010 1.0",
-  "bbob-biobj-mixint_f031_i04_d020 1.0",
-  "bbob-biobj-mixint_f031_i04_d040 1.0",
-  "bbob-biobj-mixint_f031_i04_d080 1.0",
-  "bbob-biobj-mixint_f031_i04_d160 1.0",
-  "bbob-biobj-mixint_f031_i05_d005 1.0",
-  "bbob-biobj-mixint_f031_i05_d010 1.0",
-  "bbob-biobj-mixint_f031_i05_d020 1.0",
-  "bbob-biobj-mixint_f031_i05_d040 1.0",
-  "bbob-biobj-mixint_f031_i05_d080 1.0",
-  "bbob-biobj-mixint_f031_i05_d160 1.0",
-  "bbob-biobj-mixint_f031_i06_d005 1.0",
-  "bbob-biobj-mixint_f031_i06_d010 1.0",
-  "bbob-biobj-mixint_f031_i06_d020 1.0",
-  "bbob-biobj-mixint_f031_i06_d040 1.0",
-  "bbob-biobj-mixint_f031_i06_d080 1.0",
-  "bbob-biobj-mixint_f031_i06_d160 1.0",
-  "bbob-biobj-mixint_f031_i07_d005 1.0",
-  "bbob-biobj-mixint_f031_i07_d010 1.0",
-  "bbob-biobj-mixint_f031_i07_d020 1.0",
-  "bbob-biobj-mixint_f031_i07_d040 1.0",
-  "bbob-biobj-mixint_f031_i07_d080 1.0",
-  "bbob-biobj-mixint_f031_i07_d160 1.0",
-  "bbob-biobj-mixint_f031_i08_d005 1.0",
-  "bbob-biobj-mixint_f031_i08_d010 1.0",
-  "bbob-biobj-mixint_f031_i08_d020 1.0",
-  "bbob-biobj-mixint_f031_i08_d040 1.0",
-  "bbob-biobj-mixint_f031_i08_d080 1.0",
-  "bbob-biobj-mixint_f031_i08_d160 1.0",
-  "bbob-biobj-mixint_f031_i09_d005 1.0",
-  "bbob-biobj-mixint_f031_i09_d010 1.0",
-  "bbob-biobj-mixint_f031_i09_d020 1.0",
-  "bbob-biobj-mixint_f031_i09_d040 1.0",
-  "bbob-biobj-mixint_f031_i09_d080 1.0",
-  "bbob-biobj-mixint_f031_i09_d160 1.0",
-  "bbob-biobj-mixint_f031_i10_d005 1.0",
-  "bbob-biobj-mixint_f031_i10_d010 1.0",
-  "bbob-biobj-mixint_f031_i10_d020 1.0",
-  "bbob-biobj-mixint_f031_i10_d040 1.0",
-  "bbob-biobj-mixint_f031_i10_d080 1.0",
-  "bbob-biobj-mixint_f031_i10_d160 1.0",
-  "bbob-biobj-mixint_f031_i11_d005 1.0",
-  "bbob-biobj-mixint_f031_i11_d010 1.0",
-  "bbob-biobj-mixint_f031_i11_d020 1.0",
-  "bbob-biobj-mixint_f031_i11_d040 1.0",
-  "bbob-biobj-mixint_f031_i11_d080 1.0",
-  "bbob-biobj-mixint_f031_i11_d160 1.0",
-  "bbob-biobj-mixint_f031_i12_d005 1.0",
-  "bbob-biobj-mixint_f031_i12_d010 1.0",
-  "bbob-biobj-mixint_f031_i12_d020 1.0",
-  "bbob-biobj-mixint_f031_i12_d040 1.0",
-  "bbob-biobj-mixint_f031_i12_d080 1.0",
-  "bbob-biobj-mixint_f031_i12_d160 1.0",
-  "bbob-biobj-mixint_f031_i13_d005 1.0",
-  "bbob-biobj-mixint_f031_i13_d010 1.0",
-  "bbob-biobj-mixint_f031_i13_d020 1.0",
-  "bbob-biobj-mixint_f031_i13_d040 1.0",
-  "bbob-biobj-mixint_f031_i13_d080 1.0",
-  "bbob-biobj-mixint_f031_i13_d160 1.0",
-  "bbob-biobj-mixint_f031_i14_d005 1.0",
-  "bbob-biobj-mixint_f031_i14_d010 1.0",
-  "bbob-biobj-mixint_f031_i14_d020 1.0",
-  "bbob-biobj-mixint_f031_i14_d040 1.0",
-  "bbob-biobj-mixint_f031_i14_d080 1.0",
-  "bbob-biobj-mixint_f031_i14_d160 1.0",
-  "bbob-biobj-mixint_f031_i15_d005 1.0",
-  "bbob-biobj-mixint_f031_i15_d010 1.0",
-  "bbob-biobj-mixint_f031_i15_d020 1.0",
-  "bbob-biobj-mixint_f031_i15_d040 1.0",
-  "bbob-biobj-mixint_f031_i15_d080 1.0",
-  "bbob-biobj-mixint_f031_i15_d160 1.0",
-  "bbob-biobj-mixint_f032_i01_d005 1.0",
-  "bbob-biobj-mixint_f032_i01_d010 1.0",
-  "bbob-biobj-mixint_f032_i01_d020 1.0",
-  "bbob-biobj-mixint_f032_i01_d040 1.0",
-  "bbob-biobj-mixint_f032_i01_d080 1.0",
-  "bbob-biobj-mixint_f032_i01_d160 1.0",
-  "bbob-biobj-mixint_f032_i02_d005 1.0",
-  "bbob-biobj-mixint_f032_i02_d010 1.0",
-  "bbob-biobj-mixint_f032_i02_d020 1.0",
-  "bbob-biobj-mixint_f032_i02_d040 1.0",
-  "bbob-biobj-mixint_f032_i02_d080 1.0",
-  "bbob-biobj-mixint_f032_i02_d160 1.0",
-  "bbob-biobj-mixint_f032_i03_d005 1.0",
-  "bbob-biobj-mixint_f032_i03_d010 1.0",
-  "bbob-biobj-mixint_f032_i03_d020 1.0",
-  "bbob-biobj-mixint_f032_i03_d040 1.0",
-  "bbob-biobj-mixint_f032_i03_d080 1.0",
-  "bbob-biobj-mixint_f032_i03_d160 1.0",
-  "bbob-biobj-mixint_f032_i04_d005 1.0",
-  "bbob-biobj-mixint_f032_i04_d010 1.0",
-  "bbob-biobj-mixint_f032_i04_d020 1.0",
-  "bbob-biobj-mixint_f032_i04_d040 1.0",
-  "bbob-biobj-mixint_f032_i04_d080 1.0",
-  "bbob-biobj-mixint_f032_i04_d160 1.0",
-  "bbob-biobj-mixint_f032_i05_d005 1.0",
-  "bbob-biobj-mixint_f032_i05_d010 1.0",
-  "bbob-biobj-mixint_f032_i05_d020 1.0",
-  "bbob-biobj-mixint_f032_i05_d040 1.0",
-  "bbob-biobj-mixint_f032_i05_d080 1.0",
-  "bbob-biobj-mixint_f032_i05_d160 1.0",
-  "bbob-biobj-mixint_f032_i06_d005 1.0",
-  "bbob-biobj-mixint_f032_i06_d010 1.0",
-  "bbob-biobj-mixint_f032_i06_d020 1.0",
-  "bbob-biobj-mixint_f032_i06_d040 1.0",
-  "bbob-biobj-mixint_f032_i06_d080 1.0",
-  "bbob-biobj-mixint_f032_i06_d160 1.0",
-  "bbob-biobj-mixint_f032_i07_d005 1.0",
-  "bbob-biobj-mixint_f032_i07_d010 1.0",
-  "bbob-biobj-mixint_f032_i07_d020 1.0",
-  "bbob-biobj-mixint_f032_i07_d040 1.0",
-  "bbob-biobj-mixint_f032_i07_d080 1.0",
-  "bbob-biobj-mixint_f032_i07_d160 1.0",
-  "bbob-biobj-mixint_f032_i08_d005 1.0",
-  "bbob-biobj-mixint_f032_i08_d010 1.0",
-  "bbob-biobj-mixint_f032_i08_d020 1.0",
-  "bbob-biobj-mixint_f032_i08_d040 1.0",
-  "bbob-biobj-mixint_f032_i08_d080 1.0",
-  "bbob-biobj-mixint_f032_i08_d160 1.0",
-  "bbob-biobj-mixint_f032_i09_d005 1.0",
-  "bbob-biobj-mixint_f032_i09_d010 1.0",
-  "bbob-biobj-mixint_f032_i09_d020 1.0",
-  "bbob-biobj-mixint_f032_i09_d040 1.0",
-  "bbob-biobj-mixint_f032_i09_d080 1.0",
-  "bbob-biobj-mixint_f032_i09_d160 1.0",
-  "bbob-biobj-mixint_f032_i10_d005 1.0",
-  "bbob-biobj-mixint_f032_i10_d010 1.0",
-  "bbob-biobj-mixint_f032_i10_d020 1.0",
-  "bbob-biobj-mixint_f032_i10_d040 1.0",
-  "bbob-biobj-mixint_f032_i10_d080 1.0",
-  "bbob-biobj-mixint_f032_i10_d160 1.0",
-  "bbob-biobj-mixint_f032_i11_d005 1.0",
-  "bbob-biobj-mixint_f032_i11_d010 1.0",
-  "bbob-biobj-mixint_f032_i11_d020 1.0",
-  "bbob-biobj-mixint_f032_i11_d040 1.0",
-  "bbob-biobj-mixint_f032_i11_d080 1.0",
-  "bbob-biobj-mixint_f032_i11_d160 1.0",
-  "bbob-biobj-mixint_f032_i12_d005 1.0",
-  "bbob-biobj-mixint_f032_i12_d010 1.0",
-  "bbob-biobj-mixint_f032_i12_d020 1.0",
-  "bbob-biobj-mixint_f032_i12_d040 1.0",
-  "bbob-biobj-mixint_f032_i12_d080 1.0",
-  "bbob-biobj-mixint_f032_i12_d160 1.0",
-  "bbob-biobj-mixint_f032_i13_d005 1.0",
-  "bbob-biobj-mixint_f032_i13_d010 1.0",
-  "bbob-biobj-mixint_f032_i13_d020 1.0",
-  "bbob-biobj-mixint_f032_i13_d040 1.0",
-  "bbob-biobj-mixint_f032_i13_d080 1.0",
-  "bbob-biobj-mixint_f032_i13_d160 1.0",
-  "bbob-biobj-mixint_f032_i14_d005 1.0",
-  "bbob-biobj-mixint_f032_i14_d010 1.0",
-  "bbob-biobj-mixint_f032_i14_d020 1.0",
-  "bbob-biobj-mixint_f032_i14_d040 1.0",
-  "bbob-biobj-mixint_f032_i14_d080 1.0",
-  "bbob-biobj-mixint_f032_i14_d160 1.0",
-  "bbob-biobj-mixint_f032_i15_d005 1.0",
-  "bbob-biobj-mixint_f032_i15_d010 1.0",
-  "bbob-biobj-mixint_f032_i15_d020 1.0",
-  "bbob-biobj-mixint_f032_i15_d040 1.0",
-  "bbob-biobj-mixint_f032_i15_d080 1.0",
-  "bbob-biobj-mixint_f032_i15_d160 1.0",
-  "bbob-biobj-mixint_f033_i01_d005 1.0",
-  "bbob-biobj-mixint_f033_i01_d010 1.0",
-  "bbob-biobj-mixint_f033_i01_d020 1.0",
-  "bbob-biobj-mixint_f033_i01_d040 1.0",
-  "bbob-biobj-mixint_f033_i01_d080 1.0",
-  "bbob-biobj-mixint_f033_i01_d160 1.0",
-  "bbob-biobj-mixint_f033_i02_d005 1.0",
-  "bbob-biobj-mixint_f033_i02_d010 1.0",
-  "bbob-biobj-mixint_f033_i02_d020 1.0",
-  "bbob-biobj-mixint_f033_i02_d040 1.0",
-  "bbob-biobj-mixint_f033_i02_d080 1.0",
-  "bbob-biobj-mixint_f033_i02_d160 1.0",
-  "bbob-biobj-mixint_f033_i03_d005 1.0",
-  "bbob-biobj-mixint_f033_i03_d010 1.0",
-  "bbob-biobj-mixint_f033_i03_d020 1.0",
-  "bbob-biobj-mixint_f033_i03_d040 1.0",
-  "bbob-biobj-mixint_f033_i03_d080 1.0",
-  "bbob-biobj-mixint_f033_i03_d160 1.0",
-  "bbob-biobj-mixint_f033_i04_d005 1.0",
-  "bbob-biobj-mixint_f033_i04_d010 1.0",
-  "bbob-biobj-mixint_f033_i04_d020 1.0",
-  "bbob-biobj-mixint_f033_i04_d040 1.0",
-  "bbob-biobj-mixint_f033_i04_d080 1.0",
-  "bbob-biobj-mixint_f033_i04_d160 1.0",
-  "bbob-biobj-mixint_f033_i05_d005 1.0",
-  "bbob-biobj-mixint_f033_i05_d010 1.0",
-  "bbob-biobj-mixint_f033_i05_d020 1.0",
-  "bbob-biobj-mixint_f033_i05_d040 1.0",
-  "bbob-biobj-mixint_f033_i05_d080 1.0",
-  "bbob-biobj-mixint_f033_i05_d160 1.0",
-  "bbob-biobj-mixint_f033_i06_d005 1.0",
-  "bbob-biobj-mixint_f033_i06_d010 1.0",
-  "bbob-biobj-mixint_f033_i06_d020 1.0",
-  "bbob-biobj-mixint_f033_i06_d040 1.0",
-  "bbob-biobj-mixint_f033_i06_d080 1.0",
-  "bbob-biobj-mixint_f033_i06_d160 1.0",
-  "bbob-biobj-mixint_f033_i07_d005 1.0",
-  "bbob-biobj-mixint_f033_i07_d010 1.0",
-  "bbob-biobj-mixint_f033_i07_d020 1.0",
-  "bbob-biobj-mixint_f033_i07_d040 1.0",
-  "bbob-biobj-mixint_f033_i07_d080 1.0",
-  "bbob-biobj-mixint_f033_i07_d160 1.0",
-  "bbob-biobj-mixint_f033_i08_d005 1.0",
-  "bbob-biobj-mixint_f033_i08_d010 1.0",
-  "bbob-biobj-mixint_f033_i08_d020 1.0",
-  "bbob-biobj-mixint_f033_i08_d040 1.0",
-  "bbob-biobj-mixint_f033_i08_d080 1.0",
-  "bbob-biobj-mixint_f033_i08_d160 1.0",
-  "bbob-biobj-mixint_f033_i09_d005 1.0",
-  "bbob-biobj-mixint_f033_i09_d010 1.0",
-  "bbob-biobj-mixint_f033_i09_d020 1.0",
-  "bbob-biobj-mixint_f033_i09_d040 1.0",
-  "bbob-biobj-mixint_f033_i09_d080 1.0",
-  "bbob-biobj-mixint_f033_i09_d160 1.0",
-  "bbob-biobj-mixint_f033_i10_d005 1.0",
-  "bbob-biobj-mixint_f033_i10_d010 1.0",
-  "bbob-biobj-mixint_f033_i10_d020 1.0",
-  "bbob-biobj-mixint_f033_i10_d040 1.0",
-  "bbob-biobj-mixint_f033_i10_d080 1.0",
-  "bbob-biobj-mixint_f033_i10_d160 1.0",
-  "bbob-biobj-mixint_f033_i11_d005 1.0",
-  "bbob-biobj-mixint_f033_i11_d010 1.0",
-  "bbob-biobj-mixint_f033_i11_d020 1.0",
-  "bbob-biobj-mixint_f033_i11_d040 1.0",
-  "bbob-biobj-mixint_f033_i11_d080 1.0",
-  "bbob-biobj-mixint_f033_i11_d160 1.0",
-  "bbob-biobj-mixint_f033_i12_d005 1.0",
-  "bbob-biobj-mixint_f033_i12_d010 1.0",
-  "bbob-biobj-mixint_f033_i12_d020 1.0",
-  "bbob-biobj-mixint_f033_i12_d040 1.0",
-  "bbob-biobj-mixint_f033_i12_d080 1.0",
-  "bbob-biobj-mixint_f033_i12_d160 1.0",
-  "bbob-biobj-mixint_f033_i13_d005 1.0",
-  "bbob-biobj-mixint_f033_i13_d010 1.0",
-  "bbob-biobj-mixint_f033_i13_d020 1.0",
-  "bbob-biobj-mixint_f033_i13_d040 1.0",
-  "bbob-biobj-mixint_f033_i13_d080 1.0",
-  "bbob-biobj-mixint_f033_i13_d160 1.0",
-  "bbob-biobj-mixint_f033_i14_d005 1.0",
-  "bbob-biobj-mixint_f033_i14_d010 1.0",
-  "bbob-biobj-mixint_f033_i14_d020 1.0",
-  "bbob-biobj-mixint_f033_i14_d040 1.0",
-  "bbob-biobj-mixint_f033_i14_d080 1.0",
-  "bbob-biobj-mixint_f033_i14_d160 1.0",
-  "bbob-biobj-mixint_f033_i15_d005 1.0",
-  "bbob-biobj-mixint_f033_i15_d010 1.0",
-  "bbob-biobj-mixint_f033_i15_d020 1.0",
-  "bbob-biobj-mixint_f033_i15_d040 1.0",
-  "bbob-biobj-mixint_f033_i15_d080 1.0",
-  "bbob-biobj-mixint_f033_i15_d160 1.0",
-  "bbob-biobj-mixint_f034_i01_d005 1.0",
-  "bbob-biobj-mixint_f034_i01_d010 1.0",
-  "bbob-biobj-mixint_f034_i01_d020 1.0",
-  "bbob-biobj-mixint_f034_i01_d040 1.0",
-  "bbob-biobj-mixint_f034_i01_d080 1.0",
-  "bbob-biobj-mixint_f034_i01_d160 1.0",
-  "bbob-biobj-mixint_f034_i02_d005 1.0",
-  "bbob-biobj-mixint_f034_i02_d010 1.0",
-  "bbob-biobj-mixint_f034_i02_d020 1.0",
-  "bbob-biobj-mixint_f034_i02_d040 1.0",
-  "bbob-biobj-mixint_f034_i02_d080 1.0",
-  "bbob-biobj-mixint_f034_i02_d160 1.0",
-  "bbob-biobj-mixint_f034_i03_d005 1.0",
-  "bbob-biobj-mixint_f034_i03_d010 1.0",
-  "bbob-biobj-mixint_f034_i03_d020 1.0",
-  "bbob-biobj-mixint_f034_i03_d040 1.0",
-  "bbob-biobj-mixint_f034_i03_d080 1.0",
-  "bbob-biobj-mixint_f034_i03_d160 1.0",
-  "bbob-biobj-mixint_f034_i04_d005 1.0",
-  "bbob-biobj-mixint_f034_i04_d010 1.0",
-  "bbob-biobj-mixint_f034_i04_d020 1.0",
-  "bbob-biobj-mixint_f034_i04_d040 1.0",
-  "bbob-biobj-mixint_f034_i04_d080 1.0",
-  "bbob-biobj-mixint_f034_i04_d160 1.0",
-  "bbob-biobj-mixint_f034_i05_d005 1.0",
-  "bbob-biobj-mixint_f034_i05_d010 1.0",
-  "bbob-biobj-mixint_f034_i05_d020 1.0",
-  "bbob-biobj-mixint_f034_i05_d040 1.0",
-  "bbob-biobj-mixint_f034_i05_d080 1.0",
-  "bbob-biobj-mixint_f034_i05_d160 1.0",
-  "bbob-biobj-mixint_f034_i06_d005 1.0",
-  "bbob-biobj-mixint_f034_i06_d010 1.0",
-  "bbob-biobj-mixint_f034_i06_d020 1.0",
-  "bbob-biobj-mixint_f034_i06_d040 1.0",
-  "bbob-biobj-mixint_f034_i06_d080 1.0",
-  "bbob-biobj-mixint_f034_i06_d160 1.0",
-  "bbob-biobj-mixint_f034_i07_d005 1.0",
-  "bbob-biobj-mixint_f034_i07_d010 1.0",
-  "bbob-biobj-mixint_f034_i07_d020 1.0",
-  "bbob-biobj-mixint_f034_i07_d040 1.0",
-  "bbob-biobj-mixint_f034_i07_d080 1.0",
-  "bbob-biobj-mixint_f034_i07_d160 1.0",
-  "bbob-biobj-mixint_f034_i08_d005 1.0",
-  "bbob-biobj-mixint_f034_i08_d010 1.0",
-  "bbob-biobj-mixint_f034_i08_d020 1.0",
-  "bbob-biobj-mixint_f034_i08_d040 1.0",
-  "bbob-biobj-mixint_f034_i08_d080 1.0",
-  "bbob-biobj-mixint_f034_i08_d160 1.0",
-  "bbob-biobj-mixint_f034_i09_d005 1.0",
-  "bbob-biobj-mixint_f034_i09_d010 1.0",
-  "bbob-biobj-mixint_f034_i09_d020 1.0",
-  "bbob-biobj-mixint_f034_i09_d040 1.0",
-  "bbob-biobj-mixint_f034_i09_d080 1.0",
-  "bbob-biobj-mixint_f034_i09_d160 1.0",
-  "bbob-biobj-mixint_f034_i10_d005 1.0",
-  "bbob-biobj-mixint_f034_i10_d010 1.0",
-  "bbob-biobj-mixint_f034_i10_d020 1.0",
-  "bbob-biobj-mixint_f034_i10_d040 1.0",
-  "bbob-biobj-mixint_f034_i10_d080 1.0",
-  "bbob-biobj-mixint_f034_i10_d160 1.0",
-  "bbob-biobj-mixint_f034_i11_d005 1.0",
-  "bbob-biobj-mixint_f034_i11_d010 1.0",
-  "bbob-biobj-mixint_f034_i11_d020 1.0",
-  "bbob-biobj-mixint_f034_i11_d040 1.0",
-  "bbob-biobj-mixint_f034_i11_d080 1.0",
-  "bbob-biobj-mixint_f034_i11_d160 1.0",
-  "bbob-biobj-mixint_f034_i12_d005 1.0",
-  "bbob-biobj-mixint_f034_i12_d010 1.0",
-  "bbob-biobj-mixint_f034_i12_d020 1.0",
-  "bbob-biobj-mixint_f034_i12_d040 1.0",
-  "bbob-biobj-mixint_f034_i12_d080 1.0",
-  "bbob-biobj-mixint_f034_i12_d160 1.0",
-  "bbob-biobj-mixint_f034_i13_d005 1.0",
-  "bbob-biobj-mixint_f034_i13_d010 1.0",
-  "bbob-biobj-mixint_f034_i13_d020 1.0",
-  "bbob-biobj-mixint_f034_i13_d040 1.0",
-  "bbob-biobj-mixint_f034_i13_d080 1.0",
-  "bbob-biobj-mixint_f034_i13_d160 1.0",
-  "bbob-biobj-mixint_f034_i14_d005 1.0",
-  "bbob-biobj-mixint_f034_i14_d010 1.0",
-  "bbob-biobj-mixint_f034_i14_d020 1.0",
-  "bbob-biobj-mixint_f034_i14_d040 1.0",
-  "bbob-biobj-mixint_f034_i14_d080 1.0",
-  "bbob-biobj-mixint_f034_i14_d160 1.0",
-  "bbob-biobj-mixint_f034_i15_d005 1.0",
-  "bbob-biobj-mixint_f034_i15_d010 1.0",
-  "bbob-biobj-mixint_f034_i15_d020 1.0",
-  "bbob-biobj-mixint_f034_i15_d040 1.0",
-  "bbob-biobj-mixint_f034_i15_d080 1.0",
-  "bbob-biobj-mixint_f034_i15_d160 1.0",
-  "bbob-biobj-mixint_f035_i01_d005 1.0",
-  "bbob-biobj-mixint_f035_i01_d010 1.0",
-  "bbob-biobj-mixint_f035_i01_d020 1.0",
-  "bbob-biobj-mixint_f035_i01_d040 1.0",
-  "bbob-biobj-mixint_f035_i01_d080 1.0",
-  "bbob-biobj-mixint_f035_i01_d160 1.0",
-  "bbob-biobj-mixint_f035_i02_d005 1.0",
-  "bbob-biobj-mixint_f035_i02_d010 1.0",
-  "bbob-biobj-mixint_f035_i02_d020 1.0",
-  "bbob-biobj-mixint_f035_i02_d040 1.0",
-  "bbob-biobj-mixint_f035_i02_d080 1.0",
-  "bbob-biobj-mixint_f035_i02_d160 1.0",
-  "bbob-biobj-mixint_f035_i03_d005 1.0",
-  "bbob-biobj-mixint_f035_i03_d010 1.0",
-  "bbob-biobj-mixint_f035_i03_d020 1.0",
-  "bbob-biobj-mixint_f035_i03_d040 1.0",
-  "bbob-biobj-mixint_f035_i03_d080 1.0",
-  "bbob-biobj-mixint_f035_i03_d160 1.0",
-  "bbob-biobj-mixint_f035_i04_d005 1.0",
-  "bbob-biobj-mixint_f035_i04_d010 1.0",
-  "bbob-biobj-mixint_f035_i04_d020 1.0",
-  "bbob-biobj-mixint_f035_i04_d040 1.0",
-  "bbob-biobj-mixint_f035_i04_d080 1.0",
-  "bbob-biobj-mixint_f035_i04_d160 1.0",
-  "bbob-biobj-mixint_f035_i05_d005 1.0",
-  "bbob-biobj-mixint_f035_i05_d010 1.0",
-  "bbob-biobj-mixint_f035_i05_d020 1.0",
-  "bbob-biobj-mixint_f035_i05_d040 1.0",
-  "bbob-biobj-mixint_f035_i05_d080 1.0",
-  "bbob-biobj-mixint_f035_i05_d160 1.0",
-  "bbob-biobj-mixint_f035_i06_d005 1.0",
-  "bbob-biobj-mixint_f035_i06_d010 1.0",
-  "bbob-biobj-mixint_f035_i06_d020 1.0",
-  "bbob-biobj-mixint_f035_i06_d040 1.0",
-  "bbob-biobj-mixint_f035_i06_d080 1.0",
-  "bbob-biobj-mixint_f035_i06_d160 1.0",
-  "bbob-biobj-mixint_f035_i07_d005 1.0",
-  "bbob-biobj-mixint_f035_i07_d010 1.0",
-  "bbob-biobj-mixint_f035_i07_d020 1.0",
-  "bbob-biobj-mixint_f035_i07_d040 1.0",
-  "bbob-biobj-mixint_f035_i07_d080 1.0",
-  "bbob-biobj-mixint_f035_i07_d160 1.0",
-  "bbob-biobj-mixint_f035_i08_d005 1.0",
-  "bbob-biobj-mixint_f035_i08_d010 1.0",
-  "bbob-biobj-mixint_f035_i08_d020 1.0",
-  "bbob-biobj-mixint_f035_i08_d040 1.0",
-  "bbob-biobj-mixint_f035_i08_d080 1.0",
-  "bbob-biobj-mixint_f035_i08_d160 1.0",
-  "bbob-biobj-mixint_f035_i09_d005 1.0",
-  "bbob-biobj-mixint_f035_i09_d010 1.0",
-  "bbob-biobj-mixint_f035_i09_d020 1.0",
-  "bbob-biobj-mixint_f035_i09_d040 1.0",
-  "bbob-biobj-mixint_f035_i09_d080 1.0",
-  "bbob-biobj-mixint_f035_i09_d160 1.0",
-  "bbob-biobj-mixint_f035_i10_d005 1.0",
-  "bbob-biobj-mixint_f035_i10_d010 1.0",
-  "bbob-biobj-mixint_f035_i10_d020 1.0",
-  "bbob-biobj-mixint_f035_i10_d040 1.0",
-  "bbob-biobj-mixint_f035_i10_d080 1.0",
-  "bbob-biobj-mixint_f035_i10_d160 1.0",
-  "bbob-biobj-mixint_f035_i11_d005 1.0",
-  "bbob-biobj-mixint_f035_i11_d010 1.0",
-  "bbob-biobj-mixint_f035_i11_d020 1.0",
-  "bbob-biobj-mixint_f035_i11_d040 1.0",
-  "bbob-biobj-mixint_f035_i11_d080 1.0",
-  "bbob-biobj-mixint_f035_i11_d160 1.0",
-  "bbob-biobj-mixint_f035_i12_d005 1.0",
-  "bbob-biobj-mixint_f035_i12_d010 1.0",
-  "bbob-biobj-mixint_f035_i12_d020 1.0",
-  "bbob-biobj-mixint_f035_i12_d040 1.0",
-  "bbob-biobj-mixint_f035_i12_d080 1.0",
-  "bbob-biobj-mixint_f035_i12_d160 1.0",
-  "bbob-biobj-mixint_f035_i13_d005 1.0",
-  "bbob-biobj-mixint_f035_i13_d010 1.0",
-  "bbob-biobj-mixint_f035_i13_d020 1.0",
-  "bbob-biobj-mixint_f035_i13_d040 1.0",
-  "bbob-biobj-mixint_f035_i13_d080 1.0",
-  "bbob-biobj-mixint_f035_i13_d160 1.0",
-  "bbob-biobj-mixint_f035_i14_d005 1.0",
-  "bbob-biobj-mixint_f035_i14_d010 1.0",
-  "bbob-biobj-mixint_f035_i14_d020 1.0",
-  "bbob-biobj-mixint_f035_i14_d040 1.0",
-  "bbob-biobj-mixint_f035_i14_d080 1.0",
-  "bbob-biobj-mixint_f035_i14_d160 1.0",
-  "bbob-biobj-mixint_f035_i15_d005 1.0",
-  "bbob-biobj-mixint_f035_i15_d010 1.0",
-  "bbob-biobj-mixint_f035_i15_d020 1.0",
-  "bbob-biobj-mixint_f035_i15_d040 1.0",
-  "bbob-biobj-mixint_f035_i15_d080 1.0",
-  "bbob-biobj-mixint_f035_i15_d160 1.0",
-  "bbob-biobj-mixint_f036_i01_d005 1.0",
-  "bbob-biobj-mixint_f036_i01_d010 1.0",
-  "bbob-biobj-mixint_f036_i01_d020 1.0",
-  "bbob-biobj-mixint_f036_i01_d040 1.0",
-  "bbob-biobj-mixint_f036_i01_d080 1.0",
-  "bbob-biobj-mixint_f036_i01_d160 1.0",
-  "bbob-biobj-mixint_f036_i02_d005 1.0",
-  "bbob-biobj-mixint_f036_i02_d010 1.0",
-  "bbob-biobj-mixint_f036_i02_d020 1.0",
-  "bbob-biobj-mixint_f036_i02_d040 1.0",
-  "bbob-biobj-mixint_f036_i02_d080 1.0",
-  "bbob-biobj-mixint_f036_i02_d160 1.0",
-  "bbob-biobj-mixint_f036_i03_d005 1.0",
-  "bbob-biobj-mixint_f036_i03_d010 1.0",
-  "bbob-biobj-mixint_f036_i03_d020 1.0",
-  "bbob-biobj-mixint_f036_i03_d040 1.0",
-  "bbob-biobj-mixint_f036_i03_d080 1.0",
-  "bbob-biobj-mixint_f036_i03_d160 1.0",
-  "bbob-biobj-mixint_f036_i04_d005 1.0",
-  "bbob-biobj-mixint_f036_i04_d010 1.0",
-  "bbob-biobj-mixint_f036_i04_d020 1.0",
-  "bbob-biobj-mixint_f036_i04_d040 1.0",
-  "bbob-biobj-mixint_f036_i04_d080 1.0",
-  "bbob-biobj-mixint_f036_i04_d160 1.0",
-  "bbob-biobj-mixint_f036_i05_d005 1.0",
-  "bbob-biobj-mixint_f036_i05_d010 1.0",
-  "bbob-biobj-mixint_f036_i05_d020 1.0",
-  "bbob-biobj-mixint_f036_i05_d040 1.0",
-  "bbob-biobj-mixint_f036_i05_d080 1.0",
-  "bbob-biobj-mixint_f036_i05_d160 1.0",
-  "bbob-biobj-mixint_f036_i06_d005 1.0",
-  "bbob-biobj-mixint_f036_i06_d010 1.0",
-  "bbob-biobj-mixint_f036_i06_d020 1.0",
-  "bbob-biobj-mixint_f036_i06_d040 1.0",
-  "bbob-biobj-mixint_f036_i06_d080 1.0",
-  "bbob-biobj-mixint_f036_i06_d160 1.0",
-  "bbob-biobj-mixint_f036_i07_d005 1.0",
-  "bbob-biobj-mixint_f036_i07_d010 1.0",
-  "bbob-biobj-mixint_f036_i07_d020 1.0",
-  "bbob-biobj-mixint_f036_i07_d040 1.0",
-  "bbob-biobj-mixint_f036_i07_d080 1.0",
-  "bbob-biobj-mixint_f036_i07_d160 1.0",
-  "bbob-biobj-mixint_f036_i08_d005 1.0",
-  "bbob-biobj-mixint_f036_i08_d010 1.0",
-  "bbob-biobj-mixint_f036_i08_d020 1.0",
-  "bbob-biobj-mixint_f036_i08_d040 1.0",
-  "bbob-biobj-mixint_f036_i08_d080 1.0",
-  "bbob-biobj-mixint_f036_i08_d160 1.0",
-  "bbob-biobj-mixint_f036_i09_d005 1.0",
-  "bbob-biobj-mixint_f036_i09_d010 1.0",
-  "bbob-biobj-mixint_f036_i09_d020 1.0",
-  "bbob-biobj-mixint_f036_i09_d040 1.0",
-  "bbob-biobj-mixint_f036_i09_d080 1.0",
-  "bbob-biobj-mixint_f036_i09_d160 1.0",
-  "bbob-biobj-mixint_f036_i10_d005 1.0",
-  "bbob-biobj-mixint_f036_i10_d010 1.0",
-  "bbob-biobj-mixint_f036_i10_d020 1.0",
-  "bbob-biobj-mixint_f036_i10_d040 1.0",
-  "bbob-biobj-mixint_f036_i10_d080 1.0",
-  "bbob-biobj-mixint_f036_i10_d160 1.0",
-  "bbob-biobj-mixint_f036_i11_d005 1.0",
-  "bbob-biobj-mixint_f036_i11_d010 1.0",
-  "bbob-biobj-mixint_f036_i11_d020 1.0",
-  "bbob-biobj-mixint_f036_i11_d040 1.0",
-  "bbob-biobj-mixint_f036_i11_d080 1.0",
-  "bbob-biobj-mixint_f036_i11_d160 1.0",
-  "bbob-biobj-mixint_f036_i12_d005 1.0",
-  "bbob-biobj-mixint_f036_i12_d010 1.0",
-  "bbob-biobj-mixint_f036_i12_d020 1.0",
-  "bbob-biobj-mixint_f036_i12_d040 1.0",
-  "bbob-biobj-mixint_f036_i12_d080 1.0",
-  "bbob-biobj-mixint_f036_i12_d160 1.0",
-  "bbob-biobj-mixint_f036_i13_d005 1.0",
-  "bbob-biobj-mixint_f036_i13_d010 1.0",
-  "bbob-biobj-mixint_f036_i13_d020 1.0",
-  "bbob-biobj-mixint_f036_i13_d040 1.0",
-  "bbob-biobj-mixint_f036_i13_d080 1.0",
-  "bbob-biobj-mixint_f036_i13_d160 1.0",
-  "bbob-biobj-mixint_f036_i14_d005 1.0",
-  "bbob-biobj-mixint_f036_i14_d010 1.0",
-  "bbob-biobj-mixint_f036_i14_d020 1.0",
-  "bbob-biobj-mixint_f036_i14_d040 1.0",
-  "bbob-biobj-mixint_f036_i14_d080 1.0",
-  "bbob-biobj-mixint_f036_i14_d160 1.0",
-  "bbob-biobj-mixint_f036_i15_d005 1.0",
-  "bbob-biobj-mixint_f036_i15_d010 1.0",
-  "bbob-biobj-mixint_f036_i15_d020 1.0",
-  "bbob-biobj-mixint_f036_i15_d040 1.0",
-  "bbob-biobj-mixint_f036_i15_d080 1.0",
-  "bbob-biobj-mixint_f036_i15_d160 1.0",
-  "bbob-biobj-mixint_f037_i01_d005 1.0",
-  "bbob-biobj-mixint_f037_i01_d010 1.0",
-  "bbob-biobj-mixint_f037_i01_d020 1.0",
-  "bbob-biobj-mixint_f037_i01_d040 1.0",
-  "bbob-biobj-mixint_f037_i01_d080 1.0",
-  "bbob-biobj-mixint_f037_i01_d160 1.0",
-  "bbob-biobj-mixint_f037_i02_d005 1.0",
-  "bbob-biobj-mixint_f037_i02_d010 1.0",
-  "bbob-biobj-mixint_f037_i02_d020 1.0",
-  "bbob-biobj-mixint_f037_i02_d040 1.0",
-  "bbob-biobj-mixint_f037_i02_d080 1.0",
-  "bbob-biobj-mixint_f037_i02_d160 1.0",
-  "bbob-biobj-mixint_f037_i03_d005 1.0",
-  "bbob-biobj-mixint_f037_i03_d010 1.0",
-  "bbob-biobj-mixint_f037_i03_d020 1.0",
-  "bbob-biobj-mixint_f037_i03_d040 1.0",
-  "bbob-biobj-mixint_f037_i03_d080 1.0",
-  "bbob-biobj-mixint_f037_i03_d160 1.0",
-  "bbob-biobj-mixint_f037_i04_d005 1.0",
-  "bbob-biobj-mixint_f037_i04_d010 1.0",
-  "bbob-biobj-mixint_f037_i04_d020 1.0",
-  "bbob-biobj-mixint_f037_i04_d040 1.0",
-  "bbob-biobj-mixint_f037_i04_d080 1.0",
-  "bbob-biobj-mixint_f037_i04_d160 1.0",
-  "bbob-biobj-mixint_f037_i05_d005 1.0",
-  "bbob-biobj-mixint_f037_i05_d010 1.0",
-  "bbob-biobj-mixint_f037_i05_d020 1.0",
-  "bbob-biobj-mixint_f037_i05_d040 1.0",
-  "bbob-biobj-mixint_f037_i05_d080 1.0",
-  "bbob-biobj-mixint_f037_i05_d160 1.0",
-  "bbob-biobj-mixint_f037_i06_d005 1.0",
-  "bbob-biobj-mixint_f037_i06_d010 1.0",
-  "bbob-biobj-mixint_f037_i06_d020 1.0",
-  "bbob-biobj-mixint_f037_i06_d040 1.0",
-  "bbob-biobj-mixint_f037_i06_d080 1.0",
-  "bbob-biobj-mixint_f037_i06_d160 1.0",
-  "bbob-biobj-mixint_f037_i07_d005 1.0",
-  "bbob-biobj-mixint_f037_i07_d010 1.0",
-  "bbob-biobj-mixint_f037_i07_d020 1.0",
-  "bbob-biobj-mixint_f037_i07_d040 1.0",
-  "bbob-biobj-mixint_f037_i07_d080 1.0",
-  "bbob-biobj-mixint_f037_i07_d160 1.0",
-  "bbob-biobj-mixint_f037_i08_d005 1.0",
-  "bbob-biobj-mixint_f037_i08_d010 1.0",
-  "bbob-biobj-mixint_f037_i08_d020 1.0",
-  "bbob-biobj-mixint_f037_i08_d040 1.0",
-  "bbob-biobj-mixint_f037_i08_d080 1.0",
-  "bbob-biobj-mixint_f037_i08_d160 1.0",
-  "bbob-biobj-mixint_f037_i09_d005 1.0",
-  "bbob-biobj-mixint_f037_i09_d010 1.0",
-  "bbob-biobj-mixint_f037_i09_d020 1.0",
-  "bbob-biobj-mixint_f037_i09_d040 1.0",
-  "bbob-biobj-mixint_f037_i09_d080 1.0",
-  "bbob-biobj-mixint_f037_i09_d160 1.0",
-  "bbob-biobj-mixint_f037_i10_d005 1.0",
-  "bbob-biobj-mixint_f037_i10_d010 1.0",
-  "bbob-biobj-mixint_f037_i10_d020 1.0",
-  "bbob-biobj-mixint_f037_i10_d040 1.0",
-  "bbob-biobj-mixint_f037_i10_d080 1.0",
-  "bbob-biobj-mixint_f037_i10_d160 1.0",
-  "bbob-biobj-mixint_f037_i11_d005 1.0",
-  "bbob-biobj-mixint_f037_i11_d010 1.0",
-  "bbob-biobj-mixint_f037_i11_d020 1.0",
-  "bbob-biobj-mixint_f037_i11_d040 1.0",
-  "bbob-biobj-mixint_f037_i11_d080 1.0",
-  "bbob-biobj-mixint_f037_i11_d160 1.0",
-  "bbob-biobj-mixint_f037_i12_d005 1.0",
-  "bbob-biobj-mixint_f037_i12_d010 1.0",
-  "bbob-biobj-mixint_f037_i12_d020 1.0",
-  "bbob-biobj-mixint_f037_i12_d040 1.0",
-  "bbob-biobj-mixint_f037_i12_d080 1.0",
-  "bbob-biobj-mixint_f037_i12_d160 1.0",
-  "bbob-biobj-mixint_f037_i13_d005 1.0",
-  "bbob-biobj-mixint_f037_i13_d010 1.0",
-  "bbob-biobj-mixint_f037_i13_d020 1.0",
-  "bbob-biobj-mixint_f037_i13_d040 1.0",
-  "bbob-biobj-mixint_f037_i13_d080 1.0",
-  "bbob-biobj-mixint_f037_i13_d160 1.0",
-  "bbob-biobj-mixint_f037_i14_d005 1.0",
-  "bbob-biobj-mixint_f037_i14_d010 1.0",
-  "bbob-biobj-mixint_f037_i14_d020 1.0",
-  "bbob-biobj-mixint_f037_i14_d040 1.0",
-  "bbob-biobj-mixint_f037_i14_d080 1.0",
-  "bbob-biobj-mixint_f037_i14_d160 1.0",
-  "bbob-biobj-mixint_f037_i15_d005 1.0",
-  "bbob-biobj-mixint_f037_i15_d010 1.0",
-  "bbob-biobj-mixint_f037_i15_d020 1.0",
-  "bbob-biobj-mixint_f037_i15_d040 1.0",
-  "bbob-biobj-mixint_f037_i15_d080 1.0",
-  "bbob-biobj-mixint_f037_i15_d160 1.0",
-  "bbob-biobj-mixint_f038_i01_d005 1.0",
-  "bbob-biobj-mixint_f038_i01_d010 1.0",
-  "bbob-biobj-mixint_f038_i01_d020 1.0",
-  "bbob-biobj-mixint_f038_i01_d040 1.0",
-  "bbob-biobj-mixint_f038_i01_d080 1.0",
-  "bbob-biobj-mixint_f038_i01_d160 1.0",
-  "bbob-biobj-mixint_f038_i02_d005 1.0",
-  "bbob-biobj-mixint_f038_i02_d010 1.0",
-  "bbob-biobj-mixint_f038_i02_d020 1.0",
-  "bbob-biobj-mixint_f038_i02_d040 1.0",
-  "bbob-biobj-mixint_f038_i02_d080 1.0",
-  "bbob-biobj-mixint_f038_i02_d160 1.0",
-  "bbob-biobj-mixint_f038_i03_d005 1.0",
-  "bbob-biobj-mixint_f038_i03_d010 1.0",
-  "bbob-biobj-mixint_f038_i03_d020 1.0",
-  "bbob-biobj-mixint_f038_i03_d040 1.0",
-  "bbob-biobj-mixint_f038_i03_d080 1.0",
-  "bbob-biobj-mixint_f038_i03_d160 1.0",
-  "bbob-biobj-mixint_f038_i04_d005 1.0",
-  "bbob-biobj-mixint_f038_i04_d010 1.0",
-  "bbob-biobj-mixint_f038_i04_d020 1.0",
-  "bbob-biobj-mixint_f038_i04_d040 1.0",
-  "bbob-biobj-mixint_f038_i04_d080 1.0",
-  "bbob-biobj-mixint_f038_i04_d160 1.0",
-  "bbob-biobj-mixint_f038_i05_d005 1.0",
-  "bbob-biobj-mixint_f038_i05_d010 1.0",
-  "bbob-biobj-mixint_f038_i05_d020 1.0",
-  "bbob-biobj-mixint_f038_i05_d040 1.0",
-  "bbob-biobj-mixint_f038_i05_d080 1.0",
-  "bbob-biobj-mixint_f038_i05_d160 1.0",
-  "bbob-biobj-mixint_f038_i06_d005 1.0",
-  "bbob-biobj-mixint_f038_i06_d010 1.0",
-  "bbob-biobj-mixint_f038_i06_d020 1.0",
-  "bbob-biobj-mixint_f038_i06_d040 1.0",
-  "bbob-biobj-mixint_f038_i06_d080 1.0",
-  "bbob-biobj-mixint_f038_i06_d160 1.0",
-  "bbob-biobj-mixint_f038_i07_d005 1.0",
-  "bbob-biobj-mixint_f038_i07_d010 1.0",
-  "bbob-biobj-mixint_f038_i07_d020 1.0",
-  "bbob-biobj-mixint_f038_i07_d040 1.0",
-  "bbob-biobj-mixint_f038_i07_d080 1.0",
-  "bbob-biobj-mixint_f038_i07_d160 1.0",
-  "bbob-biobj-mixint_f038_i08_d005 1.0",
-  "bbob-biobj-mixint_f038_i08_d010 1.0",
-  "bbob-biobj-mixint_f038_i08_d020 1.0",
-  "bbob-biobj-mixint_f038_i08_d040 1.0",
-  "bbob-biobj-mixint_f038_i08_d080 1.0",
-  "bbob-biobj-mixint_f038_i08_d160 1.0",
-  "bbob-biobj-mixint_f038_i09_d005 1.0",
-  "bbob-biobj-mixint_f038_i09_d010 1.0",
-  "bbob-biobj-mixint_f038_i09_d020 1.0",
-  "bbob-biobj-mixint_f038_i09_d040 1.0",
-  "bbob-biobj-mixint_f038_i09_d080 1.0",
-  "bbob-biobj-mixint_f038_i09_d160 1.0",
-  "bbob-biobj-mixint_f038_i10_d005 1.0",
-  "bbob-biobj-mixint_f038_i10_d010 1.0",
-  "bbob-biobj-mixint_f038_i10_d020 1.0",
-  "bbob-biobj-mixint_f038_i10_d040 1.0",
-  "bbob-biobj-mixint_f038_i10_d080 1.0",
-  "bbob-biobj-mixint_f038_i10_d160 1.0",
-  "bbob-biobj-mixint_f038_i11_d005 1.0",
-  "bbob-biobj-mixint_f038_i11_d010 1.0",
-  "bbob-biobj-mixint_f038_i11_d020 1.0",
-  "bbob-biobj-mixint_f038_i11_d040 1.0",
-  "bbob-biobj-mixint_f038_i11_d080 1.0",
-  "bbob-biobj-mixint_f038_i11_d160 1.0",
-  "bbob-biobj-mixint_f038_i12_d005 1.0",
-  "bbob-biobj-mixint_f038_i12_d010 1.0",
-  "bbob-biobj-mixint_f038_i12_d020 1.0",
-  "bbob-biobj-mixint_f038_i12_d040 1.0",
-  "bbob-biobj-mixint_f038_i12_d080 1.0",
-  "bbob-biobj-mixint_f038_i12_d160 1.0",
-  "bbob-biobj-mixint_f038_i13_d005 1.0",
-  "bbob-biobj-mixint_f038_i13_d010 1.0",
-  "bbob-biobj-mixint_f038_i13_d020 1.0",
-  "bbob-biobj-mixint_f038_i13_d040 1.0",
-  "bbob-biobj-mixint_f038_i13_d080 1.0",
-  "bbob-biobj-mixint_f038_i13_d160 1.0",
-  "bbob-biobj-mixint_f038_i14_d005 1.0",
-  "bbob-biobj-mixint_f038_i14_d010 1.0",
-  "bbob-biobj-mixint_f038_i14_d020 1.0",
-  "bbob-biobj-mixint_f038_i14_d040 1.0",
-  "bbob-biobj-mixint_f038_i14_d080 1.0",
-  "bbob-biobj-mixint_f038_i14_d160 1.0",
-  "bbob-biobj-mixint_f038_i15_d005 1.0",
-  "bbob-biobj-mixint_f038_i15_d010 1.0",
-  "bbob-biobj-mixint_f038_i15_d020 1.0",
-  "bbob-biobj-mixint_f038_i15_d040 1.0",
-  "bbob-biobj-mixint_f038_i15_d080 1.0",
-  "bbob-biobj-mixint_f038_i15_d160 1.0",
-  "bbob-biobj-mixint_f039_i01_d005 1.0",
-  "bbob-biobj-mixint_f039_i01_d010 1.0",
-  "bbob-biobj-mixint_f039_i01_d020 1.0",
-  "bbob-biobj-mixint_f039_i01_d040 1.0",
-  "bbob-biobj-mixint_f039_i01_d080 1.0",
-  "bbob-biobj-mixint_f039_i01_d160 1.0",
-  "bbob-biobj-mixint_f039_i02_d005 1.0",
-  "bbob-biobj-mixint_f039_i02_d010 1.0",
-  "bbob-biobj-mixint_f039_i02_d020 1.0",
-  "bbob-biobj-mixint_f039_i02_d040 1.0",
-  "bbob-biobj-mixint_f039_i02_d080 1.0",
-  "bbob-biobj-mixint_f039_i02_d160 1.0",
-  "bbob-biobj-mixint_f039_i03_d005 1.0",
-  "bbob-biobj-mixint_f039_i03_d010 1.0",
-  "bbob-biobj-mixint_f039_i03_d020 1.0",
-  "bbob-biobj-mixint_f039_i03_d040 1.0",
-  "bbob-biobj-mixint_f039_i03_d080 1.0",
-  "bbob-biobj-mixint_f039_i03_d160 1.0",
-  "bbob-biobj-mixint_f039_i04_d005 1.0",
-  "bbob-biobj-mixint_f039_i04_d010 1.0",
-  "bbob-biobj-mixint_f039_i04_d020 1.0",
-  "bbob-biobj-mixint_f039_i04_d040 1.0",
-  "bbob-biobj-mixint_f039_i04_d080 1.0",
-  "bbob-biobj-mixint_f039_i04_d160 1.0",
-  "bbob-biobj-mixint_f039_i05_d005 1.0",
-  "bbob-biobj-mixint_f039_i05_d010 1.0",
-  "bbob-biobj-mixint_f039_i05_d020 1.0",
-  "bbob-biobj-mixint_f039_i05_d040 1.0",
-  "bbob-biobj-mixint_f039_i05_d080 1.0",
-  "bbob-biobj-mixint_f039_i05_d160 1.0",
-  "bbob-biobj-mixint_f039_i06_d005 1.0",
-  "bbob-biobj-mixint_f039_i06_d010 1.0",
-  "bbob-biobj-mixint_f039_i06_d020 1.0",
-  "bbob-biobj-mixint_f039_i06_d040 1.0",
-  "bbob-biobj-mixint_f039_i06_d080 1.0",
-  "bbob-biobj-mixint_f039_i06_d160 1.0",
-  "bbob-biobj-mixint_f039_i07_d005 1.0",
-  "bbob-biobj-mixint_f039_i07_d010 1.0",
-  "bbob-biobj-mixint_f039_i07_d020 1.0",
-  "bbob-biobj-mixint_f039_i07_d040 1.0",
-  "bbob-biobj-mixint_f039_i07_d080 1.0",
-  "bbob-biobj-mixint_f039_i07_d160 1.0",
-  "bbob-biobj-mixint_f039_i08_d005 1.0",
-  "bbob-biobj-mixint_f039_i08_d010 1.0",
-  "bbob-biobj-mixint_f039_i08_d020 1.0",
-  "bbob-biobj-mixint_f039_i08_d040 1.0",
-  "bbob-biobj-mixint_f039_i08_d080 1.0",
-  "bbob-biobj-mixint_f039_i08_d160 1.0",
-  "bbob-biobj-mixint_f039_i09_d005 1.0",
-  "bbob-biobj-mixint_f039_i09_d010 1.0",
-  "bbob-biobj-mixint_f039_i09_d020 1.0",
-  "bbob-biobj-mixint_f039_i09_d040 1.0",
-  "bbob-biobj-mixint_f039_i09_d080 1.0",
-  "bbob-biobj-mixint_f039_i09_d160 1.0",
-  "bbob-biobj-mixint_f039_i10_d005 1.0",
-  "bbob-biobj-mixint_f039_i10_d010 1.0",
-  "bbob-biobj-mixint_f039_i10_d020 1.0",
-  "bbob-biobj-mixint_f039_i10_d040 1.0",
-  "bbob-biobj-mixint_f039_i10_d080 1.0",
-  "bbob-biobj-mixint_f039_i10_d160 1.0",
-  "bbob-biobj-mixint_f039_i11_d005 1.0",
-  "bbob-biobj-mixint_f039_i11_d010 1.0",
-  "bbob-biobj-mixint_f039_i11_d020 1.0",
-  "bbob-biobj-mixint_f039_i11_d040 1.0",
-  "bbob-biobj-mixint_f039_i11_d080 1.0",
-  "bbob-biobj-mixint_f039_i11_d160 1.0",
-  "bbob-biobj-mixint_f039_i12_d005 1.0",
-  "bbob-biobj-mixint_f039_i12_d010 1.0",
-  "bbob-biobj-mixint_f039_i12_d020 1.0",
-  "bbob-biobj-mixint_f039_i12_d040 1.0",
-  "bbob-biobj-mixint_f039_i12_d080 1.0",
-  "bbob-biobj-mixint_f039_i12_d160 1.0",
-  "bbob-biobj-mixint_f039_i13_d005 1.0",
-  "bbob-biobj-mixint_f039_i13_d010 1.0",
-  "bbob-biobj-mixint_f039_i13_d020 1.0",
-  "bbob-biobj-mixint_f039_i13_d040 1.0",
-  "bbob-biobj-mixint_f039_i13_d080 1.0",
-  "bbob-biobj-mixint_f039_i13_d160 1.0",
-  "bbob-biobj-mixint_f039_i14_d005 1.0",
-  "bbob-biobj-mixint_f039_i14_d010 1.0",
-  "bbob-biobj-mixint_f039_i14_d020 1.0",
-  "bbob-biobj-mixint_f039_i14_d040 1.0",
-  "bbob-biobj-mixint_f039_i14_d080 1.0",
-  "bbob-biobj-mixint_f039_i14_d160 1.0",
-  "bbob-biobj-mixint_f039_i15_d005 1.0",
-  "bbob-biobj-mixint_f039_i15_d010 1.0",
-  "bbob-biobj-mixint_f039_i15_d020 1.0",
-  "bbob-biobj-mixint_f039_i15_d040 1.0",
-  "bbob-biobj-mixint_f039_i15_d080 1.0",
-  "bbob-biobj-mixint_f039_i15_d160 1.0",
-  "bbob-biobj-mixint_f040_i01_d005 1.0",
-  "bbob-biobj-mixint_f040_i01_d010 1.0",
-  "bbob-biobj-mixint_f040_i01_d020 1.0",
-  "bbob-biobj-mixint_f040_i01_d040 1.0",
-  "bbob-biobj-mixint_f040_i01_d080 1.0",
-  "bbob-biobj-mixint_f040_i01_d160 1.0",
-  "bbob-biobj-mixint_f040_i02_d005 1.0",
-  "bbob-biobj-mixint_f040_i02_d010 1.0",
-  "bbob-biobj-mixint_f040_i02_d020 1.0",
-  "bbob-biobj-mixint_f040_i02_d040 1.0",
-  "bbob-biobj-mixint_f040_i02_d080 1.0",
-  "bbob-biobj-mixint_f040_i02_d160 1.0",
-  "bbob-biobj-mixint_f040_i03_d005 1.0",
-  "bbob-biobj-mixint_f040_i03_d010 1.0",
-  "bbob-biobj-mixint_f040_i03_d020 1.0",
-  "bbob-biobj-mixint_f040_i03_d040 1.0",
-  "bbob-biobj-mixint_f040_i03_d080 1.0",
-  "bbob-biobj-mixint_f040_i03_d160 1.0",
-  "bbob-biobj-mixint_f040_i04_d005 1.0",
-  "bbob-biobj-mixint_f040_i04_d010 1.0",
-  "bbob-biobj-mixint_f040_i04_d020 1.0",
-  "bbob-biobj-mixint_f040_i04_d040 1.0",
-  "bbob-biobj-mixint_f040_i04_d080 1.0",
-  "bbob-biobj-mixint_f040_i04_d160 1.0",
-  "bbob-biobj-mixint_f040_i05_d005 1.0",
-  "bbob-biobj-mixint_f040_i05_d010 1.0",
-  "bbob-biobj-mixint_f040_i05_d020 1.0",
-  "bbob-biobj-mixint_f040_i05_d040 1.0",
-  "bbob-biobj-mixint_f040_i05_d080 1.0",
-  "bbob-biobj-mixint_f040_i05_d160 1.0",
-  "bbob-biobj-mixint_f040_i06_d005 1.0",
-  "bbob-biobj-mixint_f040_i06_d010 1.0",
-  "bbob-biobj-mixint_f040_i06_d020 1.0",
-  "bbob-biobj-mixint_f040_i06_d040 1.0",
-  "bbob-biobj-mixint_f040_i06_d080 1.0",
-  "bbob-biobj-mixint_f040_i06_d160 1.0",
-  "bbob-biobj-mixint_f040_i07_d005 1.0",
-  "bbob-biobj-mixint_f040_i07_d010 1.0",
-  "bbob-biobj-mixint_f040_i07_d020 1.0",
-  "bbob-biobj-mixint_f040_i07_d040 1.0",
-  "bbob-biobj-mixint_f040_i07_d080 1.0",
-  "bbob-biobj-mixint_f040_i07_d160 1.0",
-  "bbob-biobj-mixint_f040_i08_d005 1.0",
-  "bbob-biobj-mixint_f040_i08_d010 1.0",
-  "bbob-biobj-mixint_f040_i08_d020 1.0",
-  "bbob-biobj-mixint_f040_i08_d040 1.0",
-  "bbob-biobj-mixint_f040_i08_d080 1.0",
-  "bbob-biobj-mixint_f040_i08_d160 1.0",
-  "bbob-biobj-mixint_f040_i09_d005 1.0",
-  "bbob-biobj-mixint_f040_i09_d010 1.0",
-  "bbob-biobj-mixint_f040_i09_d020 1.0",
-  "bbob-biobj-mixint_f040_i09_d040 1.0",
-  "bbob-biobj-mixint_f040_i09_d080 1.0",
-  "bbob-biobj-mixint_f040_i09_d160 1.0",
-  "bbob-biobj-mixint_f040_i10_d005 1.0",
-  "bbob-biobj-mixint_f040_i10_d010 1.0",
-  "bbob-biobj-mixint_f040_i10_d020 1.0",
-  "bbob-biobj-mixint_f040_i10_d040 1.0",
-  "bbob-biobj-mixint_f040_i10_d080 1.0",
-  "bbob-biobj-mixint_f040_i10_d160 1.0",
-  "bbob-biobj-mixint_f040_i11_d005 1.0",
-  "bbob-biobj-mixint_f040_i11_d010 1.0",
-  "bbob-biobj-mixint_f040_i11_d020 1.0",
-  "bbob-biobj-mixint_f040_i11_d040 1.0",
-  "bbob-biobj-mixint_f040_i11_d080 1.0",
-  "bbob-biobj-mixint_f040_i11_d160 1.0",
-  "bbob-biobj-mixint_f040_i12_d005 1.0",
-  "bbob-biobj-mixint_f040_i12_d010 1.0",
-  "bbob-biobj-mixint_f040_i12_d020 1.0",
-  "bbob-biobj-mixint_f040_i12_d040 1.0",
-  "bbob-biobj-mixint_f040_i12_d080 1.0",
-  "bbob-biobj-mixint_f040_i12_d160 1.0",
-  "bbob-biobj-mixint_f040_i13_d005 1.0",
-  "bbob-biobj-mixint_f040_i13_d010 1.0",
-  "bbob-biobj-mixint_f040_i13_d020 1.0",
-  "bbob-biobj-mixint_f040_i13_d040 1.0",
-  "bbob-biobj-mixint_f040_i13_d080 1.0",
-  "bbob-biobj-mixint_f040_i13_d160 1.0",
-  "bbob-biobj-mixint_f040_i14_d005 1.0",
-  "bbob-biobj-mixint_f040_i14_d010 1.0",
-  "bbob-biobj-mixint_f040_i14_d020 1.0",
-  "bbob-biobj-mixint_f040_i14_d040 1.0",
-  "bbob-biobj-mixint_f040_i14_d080 1.0",
-  "bbob-biobj-mixint_f040_i14_d160 1.0",
-  "bbob-biobj-mixint_f040_i15_d005 1.0",
-  "bbob-biobj-mixint_f040_i15_d010 1.0",
-  "bbob-biobj-mixint_f040_i15_d020 1.0",
-  "bbob-biobj-mixint_f040_i15_d040 1.0",
-  "bbob-biobj-mixint_f040_i15_d080 1.0",
-  "bbob-biobj-mixint_f040_i15_d160 1.0",
-  "bbob-biobj-mixint_f041_i01_d005 1.0",
-  "bbob-biobj-mixint_f041_i01_d010 1.0",
-  "bbob-biobj-mixint_f041_i01_d020 1.0",
-  "bbob-biobj-mixint_f041_i01_d040 1.0",
-  "bbob-biobj-mixint_f041_i01_d080 1.0",
-  "bbob-biobj-mixint_f041_i01_d160 1.0",
-  "bbob-biobj-mixint_f041_i02_d005 1.0",
-  "bbob-biobj-mixint_f041_i02_d010 1.0",
-  "bbob-biobj-mixint_f041_i02_d020 1.0",
-  "bbob-biobj-mixint_f041_i02_d040 1.0",
-  "bbob-biobj-mixint_f041_i02_d080 1.0",
-  "bbob-biobj-mixint_f041_i02_d160 1.0",
-  "bbob-biobj-mixint_f041_i03_d005 1.0",
-  "bbob-biobj-mixint_f041_i03_d010 1.0",
-  "bbob-biobj-mixint_f041_i03_d020 1.0",
-  "bbob-biobj-mixint_f041_i03_d040 1.0",
-  "bbob-biobj-mixint_f041_i03_d080 1.0",
-  "bbob-biobj-mixint_f041_i03_d160 1.0",
-  "bbob-biobj-mixint_f041_i04_d005 1.0",
-  "bbob-biobj-mixint_f041_i04_d010 1.0",
-  "bbob-biobj-mixint_f041_i04_d020 1.0",
-  "bbob-biobj-mixint_f041_i04_d040 1.0",
-  "bbob-biobj-mixint_f041_i04_d080 1.0",
-  "bbob-biobj-mixint_f041_i04_d160 1.0",
-  "bbob-biobj-mixint_f041_i05_d005 1.0",
-  "bbob-biobj-mixint_f041_i05_d010 1.0",
-  "bbob-biobj-mixint_f041_i05_d020 1.0",
-  "bbob-biobj-mixint_f041_i05_d040 1.0",
-  "bbob-biobj-mixint_f041_i05_d080 1.0",
-  "bbob-biobj-mixint_f041_i05_d160 1.0",
-  "bbob-biobj-mixint_f041_i06_d005 1.0",
-  "bbob-biobj-mixint_f041_i06_d010 1.0",
-  "bbob-biobj-mixint_f041_i06_d020 1.0",
-  "bbob-biobj-mixint_f041_i06_d040 1.0",
-  "bbob-biobj-mixint_f041_i06_d080 1.0",
-  "bbob-biobj-mixint_f041_i06_d160 1.0",
-  "bbob-biobj-mixint_f041_i07_d005 1.0",
-  "bbob-biobj-mixint_f041_i07_d010 1.0",
-  "bbob-biobj-mixint_f041_i07_d020 1.0",
-  "bbob-biobj-mixint_f041_i07_d040 1.0",
-  "bbob-biobj-mixint_f041_i07_d080 1.0",
-  "bbob-biobj-mixint_f041_i07_d160 1.0",
-  "bbob-biobj-mixint_f041_i08_d005 1.0",
-  "bbob-biobj-mixint_f041_i08_d010 1.0",
-  "bbob-biobj-mixint_f041_i08_d020 1.0",
-  "bbob-biobj-mixint_f041_i08_d040 1.0",
-  "bbob-biobj-mixint_f041_i08_d080 1.0",
-  "bbob-biobj-mixint_f041_i08_d160 1.0",
-  "bbob-biobj-mixint_f041_i09_d005 1.0",
-  "bbob-biobj-mixint_f041_i09_d010 1.0",
-  "bbob-biobj-mixint_f041_i09_d020 1.0",
-  "bbob-biobj-mixint_f041_i09_d040 1.0",
-  "bbob-biobj-mixint_f041_i09_d080 1.0",
-  "bbob-biobj-mixint_f041_i09_d160 1.0",
-  "bbob-biobj-mixint_f041_i10_d005 1.0",
-  "bbob-biobj-mixint_f041_i10_d010 1.0",
-  "bbob-biobj-mixint_f041_i10_d020 1.0",
-  "bbob-biobj-mixint_f041_i10_d040 1.0",
-  "bbob-biobj-mixint_f041_i10_d080 1.0",
-  "bbob-biobj-mixint_f041_i10_d160 1.0",
-  "bbob-biobj-mixint_f041_i11_d005 1.0",
-  "bbob-biobj-mixint_f041_i11_d010 1.0",
-  "bbob-biobj-mixint_f041_i11_d020 1.0",
-  "bbob-biobj-mixint_f041_i11_d040 1.0",
-  "bbob-biobj-mixint_f041_i11_d080 1.0",
-  "bbob-biobj-mixint_f041_i11_d160 1.0",
-  "bbob-biobj-mixint_f041_i12_d005 1.0",
-  "bbob-biobj-mixint_f041_i12_d010 1.0",
-  "bbob-biobj-mixint_f041_i12_d020 1.0",
-  "bbob-biobj-mixint_f041_i12_d040 1.0",
-  "bbob-biobj-mixint_f041_i12_d080 1.0",
-  "bbob-biobj-mixint_f041_i12_d160 1.0",
-  "bbob-biobj-mixint_f041_i13_d005 1.0",
-  "bbob-biobj-mixint_f041_i13_d010 1.0",
-  "bbob-biobj-mixint_f041_i13_d020 1.0",
-  "bbob-biobj-mixint_f041_i13_d040 1.0",
-  "bbob-biobj-mixint_f041_i13_d080 1.0",
-  "bbob-biobj-mixint_f041_i13_d160 1.0",
-  "bbob-biobj-mixint_f041_i14_d005 1.0",
-  "bbob-biobj-mixint_f041_i14_d010 1.0",
-  "bbob-biobj-mixint_f041_i14_d020 1.0",
-  "bbob-biobj-mixint_f041_i14_d040 1.0",
-  "bbob-biobj-mixint_f041_i14_d080 1.0",
-  "bbob-biobj-mixint_f041_i14_d160 1.0",
-  "bbob-biobj-mixint_f041_i15_d005 1.0",
-  "bbob-biobj-mixint_f041_i15_d010 1.0",
-  "bbob-biobj-mixint_f041_i15_d020 1.0",
-  "bbob-biobj-mixint_f041_i15_d040 1.0",
-  "bbob-biobj-mixint_f041_i15_d080 1.0",
-  "bbob-biobj-mixint_f041_i15_d160 1.0",
-  "bbob-biobj-mixint_f042_i01_d005 1.0",
-  "bbob-biobj-mixint_f042_i01_d010 1.0",
-  "bbob-biobj-mixint_f042_i01_d020 1.0",
-  "bbob-biobj-mixint_f042_i01_d040 1.0",
-  "bbob-biobj-mixint_f042_i01_d080 1.0",
-  "bbob-biobj-mixint_f042_i01_d160 1.0",
-  "bbob-biobj-mixint_f042_i02_d005 1.0",
-  "bbob-biobj-mixint_f042_i02_d010 1.0",
-  "bbob-biobj-mixint_f042_i02_d020 1.0",
-  "bbob-biobj-mixint_f042_i02_d040 1.0",
-  "bbob-biobj-mixint_f042_i02_d080 1.0",
-  "bbob-biobj-mixint_f042_i02_d160 1.0",
-  "bbob-biobj-mixint_f042_i03_d005 1.0",
-  "bbob-biobj-mixint_f042_i03_d010 1.0",
-  "bbob-biobj-mixint_f042_i03_d020 1.0",
-  "bbob-biobj-mixint_f042_i03_d040 1.0",
-  "bbob-biobj-mixint_f042_i03_d080 1.0",
-  "bbob-biobj-mixint_f042_i03_d160 1.0",
-  "bbob-biobj-mixint_f042_i04_d005 1.0",
-  "bbob-biobj-mixint_f042_i04_d010 1.0",
-  "bbob-biobj-mixint_f042_i04_d020 1.0",
-  "bbob-biobj-mixint_f042_i04_d040 1.0",
-  "bbob-biobj-mixint_f042_i04_d080 1.0",
-  "bbob-biobj-mixint_f042_i04_d160 1.0",
-  "bbob-biobj-mixint_f042_i05_d005 1.0",
-  "bbob-biobj-mixint_f042_i05_d010 1.0",
-  "bbob-biobj-mixint_f042_i05_d020 1.0",
-  "bbob-biobj-mixint_f042_i05_d040 1.0",
-  "bbob-biobj-mixint_f042_i05_d080 1.0",
-  "bbob-biobj-mixint_f042_i05_d160 1.0",
-  "bbob-biobj-mixint_f042_i06_d005 1.0",
-  "bbob-biobj-mixint_f042_i06_d010 1.0",
-  "bbob-biobj-mixint_f042_i06_d020 1.0",
-  "bbob-biobj-mixint_f042_i06_d040 1.0",
-  "bbob-biobj-mixint_f042_i06_d080 1.0",
-  "bbob-biobj-mixint_f042_i06_d160 1.0",
-  "bbob-biobj-mixint_f042_i07_d005 1.0",
-  "bbob-biobj-mixint_f042_i07_d010 1.0",
-  "bbob-biobj-mixint_f042_i07_d020 1.0",
-  "bbob-biobj-mixint_f042_i07_d040 1.0",
-  "bbob-biobj-mixint_f042_i07_d080 1.0",
-  "bbob-biobj-mixint_f042_i07_d160 1.0",
-  "bbob-biobj-mixint_f042_i08_d005 1.0",
-  "bbob-biobj-mixint_f042_i08_d010 1.0",
-  "bbob-biobj-mixint_f042_i08_d020 1.0",
-  "bbob-biobj-mixint_f042_i08_d040 1.0",
-  "bbob-biobj-mixint_f042_i08_d080 1.0",
-  "bbob-biobj-mixint_f042_i08_d160 1.0",
-  "bbob-biobj-mixint_f042_i09_d005 1.0",
-  "bbob-biobj-mixint_f042_i09_d010 1.0",
-  "bbob-biobj-mixint_f042_i09_d020 1.0",
-  "bbob-biobj-mixint_f042_i09_d040 1.0",
-  "bbob-biobj-mixint_f042_i09_d080 1.0",
-  "bbob-biobj-mixint_f042_i09_d160 1.0",
-  "bbob-biobj-mixint_f042_i10_d005 1.0",
-  "bbob-biobj-mixint_f042_i10_d010 1.0",
-  "bbob-biobj-mixint_f042_i10_d020 1.0",
-  "bbob-biobj-mixint_f042_i10_d040 1.0",
-  "bbob-biobj-mixint_f042_i10_d080 1.0",
-  "bbob-biobj-mixint_f042_i10_d160 1.0",
-  "bbob-biobj-mixint_f042_i11_d005 1.0",
-  "bbob-biobj-mixint_f042_i11_d010 1.0",
-  "bbob-biobj-mixint_f042_i11_d020 1.0",
-  "bbob-biobj-mixint_f042_i11_d040 1.0",
-  "bbob-biobj-mixint_f042_i11_d080 1.0",
-  "bbob-biobj-mixint_f042_i11_d160 1.0",
-  "bbob-biobj-mixint_f042_i12_d005 1.0",
-  "bbob-biobj-mixint_f042_i12_d010 1.0",
-  "bbob-biobj-mixint_f042_i12_d020 1.0",
-  "bbob-biobj-mixint_f042_i12_d040 1.0",
-  "bbob-biobj-mixint_f042_i12_d080 1.0",
-  "bbob-biobj-mixint_f042_i12_d160 1.0",
-  "bbob-biobj-mixint_f042_i13_d005 1.0",
-  "bbob-biobj-mixint_f042_i13_d010 1.0",
-  "bbob-biobj-mixint_f042_i13_d020 1.0",
-  "bbob-biobj-mixint_f042_i13_d040 1.0",
-  "bbob-biobj-mixint_f042_i13_d080 1.0",
-  "bbob-biobj-mixint_f042_i13_d160 1.0",
-  "bbob-biobj-mixint_f042_i14_d005 1.0",
-  "bbob-biobj-mixint_f042_i14_d010 1.0",
-  "bbob-biobj-mixint_f042_i14_d020 1.0",
-  "bbob-biobj-mixint_f042_i14_d040 1.0",
-  "bbob-biobj-mixint_f042_i14_d080 1.0",
-  "bbob-biobj-mixint_f042_i14_d160 1.0",
-  "bbob-biobj-mixint_f042_i15_d005 1.0",
-  "bbob-biobj-mixint_f042_i15_d010 1.0",
-  "bbob-biobj-mixint_f042_i15_d020 1.0",
-  "bbob-biobj-mixint_f042_i15_d040 1.0",
-  "bbob-biobj-mixint_f042_i15_d080 1.0",
-  "bbob-biobj-mixint_f042_i15_d160 1.0",
-  "bbob-biobj-mixint_f043_i01_d005 1.0",
-  "bbob-biobj-mixint_f043_i01_d010 1.0",
-  "bbob-biobj-mixint_f043_i01_d020 1.0",
-  "bbob-biobj-mixint_f043_i01_d040 1.0",
-  "bbob-biobj-mixint_f043_i01_d080 1.0",
-  "bbob-biobj-mixint_f043_i01_d160 1.0",
-  "bbob-biobj-mixint_f043_i02_d005 1.0",
-  "bbob-biobj-mixint_f043_i02_d010 1.0",
-  "bbob-biobj-mixint_f043_i02_d020 1.0",
-  "bbob-biobj-mixint_f043_i02_d040 1.0",
-  "bbob-biobj-mixint_f043_i02_d080 1.0",
-  "bbob-biobj-mixint_f043_i02_d160 1.0",
-  "bbob-biobj-mixint_f043_i03_d005 1.0",
-  "bbob-biobj-mixint_f043_i03_d010 1.0",
-  "bbob-biobj-mixint_f043_i03_d020 1.0",
-  "bbob-biobj-mixint_f043_i03_d040 1.0",
-  "bbob-biobj-mixint_f043_i03_d080 1.0",
-  "bbob-biobj-mixint_f043_i03_d160 1.0",
-  "bbob-biobj-mixint_f043_i04_d005 1.0",
-  "bbob-biobj-mixint_f043_i04_d010 1.0",
-  "bbob-biobj-mixint_f043_i04_d020 1.0",
-  "bbob-biobj-mixint_f043_i04_d040 1.0",
-  "bbob-biobj-mixint_f043_i04_d080 1.0",
-  "bbob-biobj-mixint_f043_i04_d160 1.0",
-  "bbob-biobj-mixint_f043_i05_d005 1.0",
-  "bbob-biobj-mixint_f043_i05_d010 1.0",
-  "bbob-biobj-mixint_f043_i05_d020 1.0",
-  "bbob-biobj-mixint_f043_i05_d040 1.0",
-  "bbob-biobj-mixint_f043_i05_d080 1.0",
-  "bbob-biobj-mixint_f043_i05_d160 1.0",
-  "bbob-biobj-mixint_f043_i06_d005 1.0",
-  "bbob-biobj-mixint_f043_i06_d010 1.0",
-  "bbob-biobj-mixint_f043_i06_d020 1.0",
-  "bbob-biobj-mixint_f043_i06_d040 1.0",
-  "bbob-biobj-mixint_f043_i06_d080 1.0",
-  "bbob-biobj-mixint_f043_i06_d160 1.0",
-  "bbob-biobj-mixint_f043_i07_d005 1.0",
-  "bbob-biobj-mixint_f043_i07_d010 1.0",
-  "bbob-biobj-mixint_f043_i07_d020 1.0",
-  "bbob-biobj-mixint_f043_i07_d040 1.0",
-  "bbob-biobj-mixint_f043_i07_d080 1.0",
-  "bbob-biobj-mixint_f043_i07_d160 1.0",
-  "bbob-biobj-mixint_f043_i08_d005 1.0",
-  "bbob-biobj-mixint_f043_i08_d010 1.0",
-  "bbob-biobj-mixint_f043_i08_d020 1.0",
-  "bbob-biobj-mixint_f043_i08_d040 1.0",
-  "bbob-biobj-mixint_f043_i08_d080 1.0",
-  "bbob-biobj-mixint_f043_i08_d160 1.0",
-  "bbob-biobj-mixint_f043_i09_d005 1.0",
-  "bbob-biobj-mixint_f043_i09_d010 1.0",
-  "bbob-biobj-mixint_f043_i09_d020 1.0",
-  "bbob-biobj-mixint_f043_i09_d040 1.0",
-  "bbob-biobj-mixint_f043_i09_d080 1.0",
-  "bbob-biobj-mixint_f043_i09_d160 1.0",
-  "bbob-biobj-mixint_f043_i10_d005 1.0",
-  "bbob-biobj-mixint_f043_i10_d010 1.0",
-  "bbob-biobj-mixint_f043_i10_d020 1.0",
-  "bbob-biobj-mixint_f043_i10_d040 1.0",
-  "bbob-biobj-mixint_f043_i10_d080 1.0",
-  "bbob-biobj-mixint_f043_i10_d160 1.0",
-  "bbob-biobj-mixint_f043_i11_d005 1.0",
-  "bbob-biobj-mixint_f043_i11_d010 1.0",
-  "bbob-biobj-mixint_f043_i11_d020 1.0",
-  "bbob-biobj-mixint_f043_i11_d040 1.0",
-  "bbob-biobj-mixint_f043_i11_d080 1.0",
-  "bbob-biobj-mixint_f043_i11_d160 1.0",
-  "bbob-biobj-mixint_f043_i12_d005 1.0",
-  "bbob-biobj-mixint_f043_i12_d010 1.0",
-  "bbob-biobj-mixint_f043_i12_d020 1.0",
-  "bbob-biobj-mixint_f043_i12_d040 1.0",
-  "bbob-biobj-mixint_f043_i12_d080 1.0",
-  "bbob-biobj-mixint_f043_i12_d160 1.0",
-  "bbob-biobj-mixint_f043_i13_d005 1.0",
-  "bbob-biobj-mixint_f043_i13_d010 1.0",
-  "bbob-biobj-mixint_f043_i13_d020 1.0",
-  "bbob-biobj-mixint_f043_i13_d040 1.0",
-  "bbob-biobj-mixint_f043_i13_d080 1.0",
-  "bbob-biobj-mixint_f043_i13_d160 1.0",
-  "bbob-biobj-mixint_f043_i14_d005 1.0",
-  "bbob-biobj-mixint_f043_i14_d010 1.0",
-  "bbob-biobj-mixint_f043_i14_d020 1.0",
-  "bbob-biobj-mixint_f043_i14_d040 1.0",
-  "bbob-biobj-mixint_f043_i14_d080 1.0",
-  "bbob-biobj-mixint_f043_i14_d160 1.0",
-  "bbob-biobj-mixint_f043_i15_d005 1.0",
-  "bbob-biobj-mixint_f043_i15_d010 1.0",
-  "bbob-biobj-mixint_f043_i15_d020 1.0",
-  "bbob-biobj-mixint_f043_i15_d040 1.0",
-  "bbob-biobj-mixint_f043_i15_d080 1.0",
-  "bbob-biobj-mixint_f043_i15_d160 1.0",
-  "bbob-biobj-mixint_f044_i01_d005 1.0",
-  "bbob-biobj-mixint_f044_i01_d010 1.0",
-  "bbob-biobj-mixint_f044_i01_d020 1.0",
-  "bbob-biobj-mixint_f044_i01_d040 1.0",
-  "bbob-biobj-mixint_f044_i01_d080 1.0",
-  "bbob-biobj-mixint_f044_i01_d160 1.0",
-  "bbob-biobj-mixint_f044_i02_d005 1.0",
-  "bbob-biobj-mixint_f044_i02_d010 1.0",
-  "bbob-biobj-mixint_f044_i02_d020 1.0",
-  "bbob-biobj-mixint_f044_i02_d040 1.0",
-  "bbob-biobj-mixint_f044_i02_d080 1.0",
-  "bbob-biobj-mixint_f044_i02_d160 1.0",
-  "bbob-biobj-mixint_f044_i03_d005 1.0",
-  "bbob-biobj-mixint_f044_i03_d010 1.0",
-  "bbob-biobj-mixint_f044_i03_d020 1.0",
-  "bbob-biobj-mixint_f044_i03_d040 1.0",
-  "bbob-biobj-mixint_f044_i03_d080 1.0",
-  "bbob-biobj-mixint_f044_i03_d160 1.0",
-  "bbob-biobj-mixint_f044_i04_d005 1.0",
-  "bbob-biobj-mixint_f044_i04_d010 1.0",
-  "bbob-biobj-mixint_f044_i04_d020 1.0",
-  "bbob-biobj-mixint_f044_i04_d040 1.0",
-  "bbob-biobj-mixint_f044_i04_d080 1.0",
-  "bbob-biobj-mixint_f044_i04_d160 1.0",
-  "bbob-biobj-mixint_f044_i05_d005 1.0",
-  "bbob-biobj-mixint_f044_i05_d010 1.0",
-  "bbob-biobj-mixint_f044_i05_d020 1.0",
-  "bbob-biobj-mixint_f044_i05_d040 1.0",
-  "bbob-biobj-mixint_f044_i05_d080 1.0",
-  "bbob-biobj-mixint_f044_i05_d160 1.0",
-  "bbob-biobj-mixint_f044_i06_d005 1.0",
-  "bbob-biobj-mixint_f044_i06_d010 1.0",
-  "bbob-biobj-mixint_f044_i06_d020 1.0",
-  "bbob-biobj-mixint_f044_i06_d040 1.0",
-  "bbob-biobj-mixint_f044_i06_d080 1.0",
-  "bbob-biobj-mixint_f044_i06_d160 1.0",
-  "bbob-biobj-mixint_f044_i07_d005 1.0",
-  "bbob-biobj-mixint_f044_i07_d010 1.0",
-  "bbob-biobj-mixint_f044_i07_d020 1.0",
-  "bbob-biobj-mixint_f044_i07_d040 1.0",
-  "bbob-biobj-mixint_f044_i07_d080 1.0",
-  "bbob-biobj-mixint_f044_i07_d160 1.0",
-  "bbob-biobj-mixint_f044_i08_d005 1.0",
-  "bbob-biobj-mixint_f044_i08_d010 1.0",
-  "bbob-biobj-mixint_f044_i08_d020 1.0",
-  "bbob-biobj-mixint_f044_i08_d040 1.0",
-  "bbob-biobj-mixint_f044_i08_d080 1.0",
-  "bbob-biobj-mixint_f044_i08_d160 1.0",
-  "bbob-biobj-mixint_f044_i09_d005 1.0",
-  "bbob-biobj-mixint_f044_i09_d010 1.0",
-  "bbob-biobj-mixint_f044_i09_d020 1.0",
-  "bbob-biobj-mixint_f044_i09_d040 1.0",
-  "bbob-biobj-mixint_f044_i09_d080 1.0",
-  "bbob-biobj-mixint_f044_i09_d160 1.0",
-  "bbob-biobj-mixint_f044_i10_d005 1.0",
-  "bbob-biobj-mixint_f044_i10_d010 1.0",
-  "bbob-biobj-mixint_f044_i10_d020 1.0",
-  "bbob-biobj-mixint_f044_i10_d040 1.0",
-  "bbob-biobj-mixint_f044_i10_d080 1.0",
-  "bbob-biobj-mixint_f044_i10_d160 1.0",
-  "bbob-biobj-mixint_f044_i11_d005 1.0",
-  "bbob-biobj-mixint_f044_i11_d010 1.0",
-  "bbob-biobj-mixint_f044_i11_d020 1.0",
-  "bbob-biobj-mixint_f044_i11_d040 1.0",
-  "bbob-biobj-mixint_f044_i11_d080 1.0",
-  "bbob-biobj-mixint_f044_i11_d160 1.0",
-  "bbob-biobj-mixint_f044_i12_d005 1.0",
-  "bbob-biobj-mixint_f044_i12_d010 1.0",
-  "bbob-biobj-mixint_f044_i12_d020 1.0",
-  "bbob-biobj-mixint_f044_i12_d040 1.0",
-  "bbob-biobj-mixint_f044_i12_d080 1.0",
-  "bbob-biobj-mixint_f044_i12_d160 1.0",
-  "bbob-biobj-mixint_f044_i13_d005 1.0",
-  "bbob-biobj-mixint_f044_i13_d010 1.0",
-  "bbob-biobj-mixint_f044_i13_d020 1.0",
-  "bbob-biobj-mixint_f044_i13_d040 1.0",
-  "bbob-biobj-mixint_f044_i13_d080 1.0",
-  "bbob-biobj-mixint_f044_i13_d160 1.0",
-  "bbob-biobj-mixint_f044_i14_d005 1.0",
-  "bbob-biobj-mixint_f044_i14_d010 1.0",
-  "bbob-biobj-mixint_f044_i14_d020 1.0",
-  "bbob-biobj-mixint_f044_i14_d040 1.0",
-  "bbob-biobj-mixint_f044_i14_d080 1.0",
-  "bbob-biobj-mixint_f044_i14_d160 1.0",
-  "bbob-biobj-mixint_f044_i15_d005 1.0",
-  "bbob-biobj-mixint_f044_i15_d010 1.0",
-  "bbob-biobj-mixint_f044_i15_d020 1.0",
-  "bbob-biobj-mixint_f044_i15_d040 1.0",
-  "bbob-biobj-mixint_f044_i15_d080 1.0",
-  "bbob-biobj-mixint_f044_i15_d160 1.0",
-  "bbob-biobj-mixint_f045_i01_d005 1.0",
-  "bbob-biobj-mixint_f045_i01_d010 1.0",
-  "bbob-biobj-mixint_f045_i01_d020 1.0",
-  "bbob-biobj-mixint_f045_i01_d040 1.0",
-  "bbob-biobj-mixint_f045_i01_d080 1.0",
-  "bbob-biobj-mixint_f045_i01_d160 1.0",
-  "bbob-biobj-mixint_f045_i02_d005 1.0",
-  "bbob-biobj-mixint_f045_i02_d010 1.0",
-  "bbob-biobj-mixint_f045_i02_d020 1.0",
-  "bbob-biobj-mixint_f045_i02_d040 1.0",
-  "bbob-biobj-mixint_f045_i02_d080 1.0",
-  "bbob-biobj-mixint_f045_i02_d160 1.0",
-  "bbob-biobj-mixint_f045_i03_d005 1.0",
-  "bbob-biobj-mixint_f045_i03_d010 1.0",
-  "bbob-biobj-mixint_f045_i03_d020 1.0",
-  "bbob-biobj-mixint_f045_i03_d040 1.0",
-  "bbob-biobj-mixint_f045_i03_d080 1.0",
-  "bbob-biobj-mixint_f045_i03_d160 1.0",
-  "bbob-biobj-mixint_f045_i04_d005 1.0",
-  "bbob-biobj-mixint_f045_i04_d010 1.0",
-  "bbob-biobj-mixint_f045_i04_d020 1.0",
-  "bbob-biobj-mixint_f045_i04_d040 1.0",
-  "bbob-biobj-mixint_f045_i04_d080 1.0",
-  "bbob-biobj-mixint_f045_i04_d160 1.0",
-  "bbob-biobj-mixint_f045_i05_d005 1.0",
-  "bbob-biobj-mixint_f045_i05_d010 1.0",
-  "bbob-biobj-mixint_f045_i05_d020 1.0",
-  "bbob-biobj-mixint_f045_i05_d040 1.0",
-  "bbob-biobj-mixint_f045_i05_d080 1.0",
-  "bbob-biobj-mixint_f045_i05_d160 1.0",
-  "bbob-biobj-mixint_f045_i06_d005 1.0",
-  "bbob-biobj-mixint_f045_i06_d010 1.0",
-  "bbob-biobj-mixint_f045_i06_d020 1.0",
-  "bbob-biobj-mixint_f045_i06_d040 1.0",
-  "bbob-biobj-mixint_f045_i06_d080 1.0",
-  "bbob-biobj-mixint_f045_i06_d160 1.0",
-  "bbob-biobj-mixint_f045_i07_d005 1.0",
-  "bbob-biobj-mixint_f045_i07_d010 1.0",
-  "bbob-biobj-mixint_f045_i07_d020 1.0",
-  "bbob-biobj-mixint_f045_i07_d040 1.0",
-  "bbob-biobj-mixint_f045_i07_d080 1.0",
-  "bbob-biobj-mixint_f045_i07_d160 1.0",
-  "bbob-biobj-mixint_f045_i08_d005 1.0",
-  "bbob-biobj-mixint_f045_i08_d010 1.0",
-  "bbob-biobj-mixint_f045_i08_d020 1.0",
-  "bbob-biobj-mixint_f045_i08_d040 1.0",
-  "bbob-biobj-mixint_f045_i08_d080 1.0",
-  "bbob-biobj-mixint_f045_i08_d160 1.0",
-  "bbob-biobj-mixint_f045_i09_d005 1.0",
-  "bbob-biobj-mixint_f045_i09_d010 1.0",
-  "bbob-biobj-mixint_f045_i09_d020 1.0",
-  "bbob-biobj-mixint_f045_i09_d040 1.0",
-  "bbob-biobj-mixint_f045_i09_d080 1.0",
-  "bbob-biobj-mixint_f045_i09_d160 1.0",
-  "bbob-biobj-mixint_f045_i10_d005 1.0",
-  "bbob-biobj-mixint_f045_i10_d010 1.0",
-  "bbob-biobj-mixint_f045_i10_d020 1.0",
-  "bbob-biobj-mixint_f045_i10_d040 1.0",
-  "bbob-biobj-mixint_f045_i10_d080 1.0",
-  "bbob-biobj-mixint_f045_i10_d160 1.0",
-  "bbob-biobj-mixint_f045_i11_d005 1.0",
-  "bbob-biobj-mixint_f045_i11_d010 1.0",
-  "bbob-biobj-mixint_f045_i11_d020 1.0",
-  "bbob-biobj-mixint_f045_i11_d040 1.0",
-  "bbob-biobj-mixint_f045_i11_d080 1.0",
-  "bbob-biobj-mixint_f045_i11_d160 1.0",
-  "bbob-biobj-mixint_f045_i12_d005 1.0",
-  "bbob-biobj-mixint_f045_i12_d010 1.0",
-  "bbob-biobj-mixint_f045_i12_d020 1.0",
-  "bbob-biobj-mixint_f045_i12_d040 1.0",
-  "bbob-biobj-mixint_f045_i12_d080 1.0",
-  "bbob-biobj-mixint_f045_i12_d160 1.0",
-  "bbob-biobj-mixint_f045_i13_d005 1.0",
-  "bbob-biobj-mixint_f045_i13_d010 1.0",
-  "bbob-biobj-mixint_f045_i13_d020 1.0",
-  "bbob-biobj-mixint_f045_i13_d040 1.0",
-  "bbob-biobj-mixint_f045_i13_d080 1.0",
-  "bbob-biobj-mixint_f045_i13_d160 1.0",
-  "bbob-biobj-mixint_f045_i14_d005 1.0",
-  "bbob-biobj-mixint_f045_i14_d010 1.0",
-  "bbob-biobj-mixint_f045_i14_d020 1.0",
-  "bbob-biobj-mixint_f045_i14_d040 1.0",
-  "bbob-biobj-mixint_f045_i14_d080 1.0",
-  "bbob-biobj-mixint_f045_i14_d160 1.0",
-  "bbob-biobj-mixint_f045_i15_d005 1.0",
-  "bbob-biobj-mixint_f045_i15_d010 1.0",
-  "bbob-biobj-mixint_f045_i15_d020 1.0",
-  "bbob-biobj-mixint_f045_i15_d040 1.0",
-  "bbob-biobj-mixint_f045_i15_d080 1.0",
-  "bbob-biobj-mixint_f045_i15_d160 1.0",
-  "bbob-biobj-mixint_f046_i01_d005 1.0",
-  "bbob-biobj-mixint_f046_i01_d010 1.0",
-  "bbob-biobj-mixint_f046_i01_d020 1.0",
-  "bbob-biobj-mixint_f046_i01_d040 1.0",
-  "bbob-biobj-mixint_f046_i01_d080 1.0",
-  "bbob-biobj-mixint_f046_i01_d160 1.0",
-  "bbob-biobj-mixint_f046_i02_d005 1.0",
-  "bbob-biobj-mixint_f046_i02_d010 1.0",
-  "bbob-biobj-mixint_f046_i02_d020 1.0",
-  "bbob-biobj-mixint_f046_i02_d040 1.0",
-  "bbob-biobj-mixint_f046_i02_d080 1.0",
-  "bbob-biobj-mixint_f046_i02_d160 1.0",
-  "bbob-biobj-mixint_f046_i03_d005 1.0",
-  "bbob-biobj-mixint_f046_i03_d010 1.0",
-  "bbob-biobj-mixint_f046_i03_d020 1.0",
-  "bbob-biobj-mixint_f046_i03_d040 1.0",
-  "bbob-biobj-mixint_f046_i03_d080 1.0",
-  "bbob-biobj-mixint_f046_i03_d160 1.0",
-  "bbob-biobj-mixint_f046_i04_d005 1.0",
-  "bbob-biobj-mixint_f046_i04_d010 1.0",
-  "bbob-biobj-mixint_f046_i04_d020 1.0",
-  "bbob-biobj-mixint_f046_i04_d040 1.0",
-  "bbob-biobj-mixint_f046_i04_d080 1.0",
-  "bbob-biobj-mixint_f046_i04_d160 1.0",
-  "bbob-biobj-mixint_f046_i05_d005 1.0",
-  "bbob-biobj-mixint_f046_i05_d010 1.0",
-  "bbob-biobj-mixint_f046_i05_d020 1.0",
-  "bbob-biobj-mixint_f046_i05_d040 1.0",
-  "bbob-biobj-mixint_f046_i05_d080 1.0",
-  "bbob-biobj-mixint_f046_i05_d160 1.0",
-  "bbob-biobj-mixint_f046_i06_d005 1.0",
-  "bbob-biobj-mixint_f046_i06_d010 1.0",
-  "bbob-biobj-mixint_f046_i06_d020 1.0",
-  "bbob-biobj-mixint_f046_i06_d040 1.0",
-  "bbob-biobj-mixint_f046_i06_d080 1.0",
-  "bbob-biobj-mixint_f046_i06_d160 1.0",
-  "bbob-biobj-mixint_f046_i07_d005 1.0",
-  "bbob-biobj-mixint_f046_i07_d010 1.0",
-  "bbob-biobj-mixint_f046_i07_d020 1.0",
-  "bbob-biobj-mixint_f046_i07_d040 1.0",
-  "bbob-biobj-mixint_f046_i07_d080 1.0",
-  "bbob-biobj-mixint_f046_i07_d160 1.0",
-  "bbob-biobj-mixint_f046_i08_d005 1.0",
-  "bbob-biobj-mixint_f046_i08_d010 1.0",
-  "bbob-biobj-mixint_f046_i08_d020 1.0",
-  "bbob-biobj-mixint_f046_i08_d040 1.0",
-  "bbob-biobj-mixint_f046_i08_d080 1.0",
-  "bbob-biobj-mixint_f046_i08_d160 1.0",
-  "bbob-biobj-mixint_f046_i09_d005 1.0",
-  "bbob-biobj-mixint_f046_i09_d010 1.0",
-  "bbob-biobj-mixint_f046_i09_d020 1.0",
-  "bbob-biobj-mixint_f046_i09_d040 1.0",
-  "bbob-biobj-mixint_f046_i09_d080 1.0",
-  "bbob-biobj-mixint_f046_i09_d160 1.0",
-  "bbob-biobj-mixint_f046_i10_d005 1.0",
-  "bbob-biobj-mixint_f046_i10_d010 1.0",
-  "bbob-biobj-mixint_f046_i10_d020 1.0",
-  "bbob-biobj-mixint_f046_i10_d040 1.0",
-  "bbob-biobj-mixint_f046_i10_d080 1.0",
-  "bbob-biobj-mixint_f046_i10_d160 1.0",
-  "bbob-biobj-mixint_f046_i11_d005 1.0",
-  "bbob-biobj-mixint_f046_i11_d010 1.0",
-  "bbob-biobj-mixint_f046_i11_d020 1.0",
-  "bbob-biobj-mixint_f046_i11_d040 1.0",
-  "bbob-biobj-mixint_f046_i11_d080 1.0",
-  "bbob-biobj-mixint_f046_i11_d160 1.0",
-  "bbob-biobj-mixint_f046_i12_d005 1.0",
-  "bbob-biobj-mixint_f046_i12_d010 1.0",
-  "bbob-biobj-mixint_f046_i12_d020 1.0",
-  "bbob-biobj-mixint_f046_i12_d040 1.0",
-  "bbob-biobj-mixint_f046_i12_d080 1.0",
-  "bbob-biobj-mixint_f046_i12_d160 1.0",
-  "bbob-biobj-mixint_f046_i13_d005 1.0",
-  "bbob-biobj-mixint_f046_i13_d010 1.0",
-  "bbob-biobj-mixint_f046_i13_d020 1.0",
-  "bbob-biobj-mixint_f046_i13_d040 1.0",
-  "bbob-biobj-mixint_f046_i13_d080 1.0",
-  "bbob-biobj-mixint_f046_i13_d160 1.0",
-  "bbob-biobj-mixint_f046_i14_d005 1.0",
-  "bbob-biobj-mixint_f046_i14_d010 1.0",
-  "bbob-biobj-mixint_f046_i14_d020 1.0",
-  "bbob-biobj-mixint_f046_i14_d040 1.0",
-  "bbob-biobj-mixint_f046_i14_d080 1.0",
-  "bbob-biobj-mixint_f046_i14_d160 1.0",
-  "bbob-biobj-mixint_f046_i15_d005 1.0",
-  "bbob-biobj-mixint_f046_i15_d010 1.0",
-  "bbob-biobj-mixint_f046_i15_d020 1.0",
-  "bbob-biobj-mixint_f046_i15_d040 1.0",
-  "bbob-biobj-mixint_f046_i15_d080 1.0",
-  "bbob-biobj-mixint_f046_i15_d160 1.0",
-  "bbob-biobj-mixint_f047_i01_d005 1.0",
-  "bbob-biobj-mixint_f047_i01_d010 1.0",
-  "bbob-biobj-mixint_f047_i01_d020 1.0",
-  "bbob-biobj-mixint_f047_i01_d040 1.0",
-  "bbob-biobj-mixint_f047_i01_d080 1.0",
-  "bbob-biobj-mixint_f047_i01_d160 1.0",
-  "bbob-biobj-mixint_f047_i02_d005 1.0",
-  "bbob-biobj-mixint_f047_i02_d010 1.0",
-  "bbob-biobj-mixint_f047_i02_d020 1.0",
-  "bbob-biobj-mixint_f047_i02_d040 1.0",
-  "bbob-biobj-mixint_f047_i02_d080 1.0",
-  "bbob-biobj-mixint_f047_i02_d160 1.0",
-  "bbob-biobj-mixint_f047_i03_d005 1.0",
-  "bbob-biobj-mixint_f047_i03_d010 1.0",
-  "bbob-biobj-mixint_f047_i03_d020 1.0",
-  "bbob-biobj-mixint_f047_i03_d040 1.0",
-  "bbob-biobj-mixint_f047_i03_d080 1.0",
-  "bbob-biobj-mixint_f047_i03_d160 1.0",
-  "bbob-biobj-mixint_f047_i04_d005 1.0",
-  "bbob-biobj-mixint_f047_i04_d010 1.0",
-  "bbob-biobj-mixint_f047_i04_d020 1.0",
-  "bbob-biobj-mixint_f047_i04_d040 1.0",
-  "bbob-biobj-mixint_f047_i04_d080 1.0",
-  "bbob-biobj-mixint_f047_i04_d160 1.0",
-  "bbob-biobj-mixint_f047_i05_d005 1.0",
-  "bbob-biobj-mixint_f047_i05_d010 1.0",
-  "bbob-biobj-mixint_f047_i05_d020 1.0",
-  "bbob-biobj-mixint_f047_i05_d040 1.0",
-  "bbob-biobj-mixint_f047_i05_d080 1.0",
-  "bbob-biobj-mixint_f047_i05_d160 1.0",
-  "bbob-biobj-mixint_f047_i06_d005 1.0",
-  "bbob-biobj-mixint_f047_i06_d010 1.0",
-  "bbob-biobj-mixint_f047_i06_d020 1.0",
-  "bbob-biobj-mixint_f047_i06_d040 1.0",
-  "bbob-biobj-mixint_f047_i06_d080 1.0",
-  "bbob-biobj-mixint_f047_i06_d160 1.0",
-  "bbob-biobj-mixint_f047_i07_d005 1.0",
-  "bbob-biobj-mixint_f047_i07_d010 1.0",
-  "bbob-biobj-mixint_f047_i07_d020 1.0",
-  "bbob-biobj-mixint_f047_i07_d040 1.0",
-  "bbob-biobj-mixint_f047_i07_d080 1.0",
-  "bbob-biobj-mixint_f047_i07_d160 1.0",
-  "bbob-biobj-mixint_f047_i08_d005 1.0",
-  "bbob-biobj-mixint_f047_i08_d010 1.0",
-  "bbob-biobj-mixint_f047_i08_d020 1.0",
-  "bbob-biobj-mixint_f047_i08_d040 1.0",
-  "bbob-biobj-mixint_f047_i08_d080 1.0",
-  "bbob-biobj-mixint_f047_i08_d160 1.0",
-  "bbob-biobj-mixint_f047_i09_d005 1.0",
-  "bbob-biobj-mixint_f047_i09_d010 1.0",
-  "bbob-biobj-mixint_f047_i09_d020 1.0",
-  "bbob-biobj-mixint_f047_i09_d040 1.0",
-  "bbob-biobj-mixint_f047_i09_d080 1.0",
-  "bbob-biobj-mixint_f047_i09_d160 1.0",
-  "bbob-biobj-mixint_f047_i10_d005 1.0",
-  "bbob-biobj-mixint_f047_i10_d010 1.0",
-  "bbob-biobj-mixint_f047_i10_d020 1.0",
-  "bbob-biobj-mixint_f047_i10_d040 1.0",
-  "bbob-biobj-mixint_f047_i10_d080 1.0",
-  "bbob-biobj-mixint_f047_i10_d160 1.0",
-  "bbob-biobj-mixint_f047_i11_d005 1.0",
-  "bbob-biobj-mixint_f047_i11_d010 1.0",
-  "bbob-biobj-mixint_f047_i11_d020 1.0",
-  "bbob-biobj-mixint_f047_i11_d040 1.0",
-  "bbob-biobj-mixint_f047_i11_d080 1.0",
-  "bbob-biobj-mixint_f047_i11_d160 1.0",
-  "bbob-biobj-mixint_f047_i12_d005 1.0",
-  "bbob-biobj-mixint_f047_i12_d010 1.0",
-  "bbob-biobj-mixint_f047_i12_d020 1.0",
-  "bbob-biobj-mixint_f047_i12_d040 1.0",
-  "bbob-biobj-mixint_f047_i12_d080 1.0",
-  "bbob-biobj-mixint_f047_i12_d160 1.0",
-  "bbob-biobj-mixint_f047_i13_d005 1.0",
-  "bbob-biobj-mixint_f047_i13_d010 1.0",
-  "bbob-biobj-mixint_f047_i13_d020 1.0",
-  "bbob-biobj-mixint_f047_i13_d040 1.0",
-  "bbob-biobj-mixint_f047_i13_d080 1.0",
-  "bbob-biobj-mixint_f047_i13_d160 1.0",
-  "bbob-biobj-mixint_f047_i14_d005 1.0",
-  "bbob-biobj-mixint_f047_i14_d010 1.0",
-  "bbob-biobj-mixint_f047_i14_d020 1.0",
-  "bbob-biobj-mixint_f047_i14_d040 1.0",
-  "bbob-biobj-mixint_f047_i14_d080 1.0",
-  "bbob-biobj-mixint_f047_i14_d160 1.0",
-  "bbob-biobj-mixint_f047_i15_d005 1.0",
-  "bbob-biobj-mixint_f047_i15_d010 1.0",
-  "bbob-biobj-mixint_f047_i15_d020 1.0",
-  "bbob-biobj-mixint_f047_i15_d040 1.0",
-  "bbob-biobj-mixint_f047_i15_d080 1.0",
-  "bbob-biobj-mixint_f047_i15_d160 1.0",
-  "bbob-biobj-mixint_f048_i01_d005 1.0",
-  "bbob-biobj-mixint_f048_i01_d010 1.0",
-  "bbob-biobj-mixint_f048_i01_d020 1.0",
-  "bbob-biobj-mixint_f048_i01_d040 1.0",
-  "bbob-biobj-mixint_f048_i01_d080 1.0",
-  "bbob-biobj-mixint_f048_i01_d160 1.0",
-  "bbob-biobj-mixint_f048_i02_d005 1.0",
-  "bbob-biobj-mixint_f048_i02_d010 1.0",
-  "bbob-biobj-mixint_f048_i02_d020 1.0",
-  "bbob-biobj-mixint_f048_i02_d040 1.0",
-  "bbob-biobj-mixint_f048_i02_d080 1.0",
-  "bbob-biobj-mixint_f048_i02_d160 1.0",
-  "bbob-biobj-mixint_f048_i03_d005 1.0",
-  "bbob-biobj-mixint_f048_i03_d010 1.0",
-  "bbob-biobj-mixint_f048_i03_d020 1.0",
-  "bbob-biobj-mixint_f048_i03_d040 1.0",
-  "bbob-biobj-mixint_f048_i03_d080 1.0",
-  "bbob-biobj-mixint_f048_i03_d160 1.0",
-  "bbob-biobj-mixint_f048_i04_d005 1.0",
-  "bbob-biobj-mixint_f048_i04_d010 1.0",
-  "bbob-biobj-mixint_f048_i04_d020 1.0",
-  "bbob-biobj-mixint_f048_i04_d040 1.0",
-  "bbob-biobj-mixint_f048_i04_d080 1.0",
-  "bbob-biobj-mixint_f048_i04_d160 1.0",
-  "bbob-biobj-mixint_f048_i05_d005 1.0",
-  "bbob-biobj-mixint_f048_i05_d010 1.0",
-  "bbob-biobj-mixint_f048_i05_d020 1.0",
-  "bbob-biobj-mixint_f048_i05_d040 1.0",
-  "bbob-biobj-mixint_f048_i05_d080 1.0",
-  "bbob-biobj-mixint_f048_i05_d160 1.0",
-  "bbob-biobj-mixint_f048_i06_d005 1.0",
-  "bbob-biobj-mixint_f048_i06_d010 1.0",
-  "bbob-biobj-mixint_f048_i06_d020 1.0",
-  "bbob-biobj-mixint_f048_i06_d040 1.0",
-  "bbob-biobj-mixint_f048_i06_d080 1.0",
-  "bbob-biobj-mixint_f048_i06_d160 1.0",
-  "bbob-biobj-mixint_f048_i07_d005 1.0",
-  "bbob-biobj-mixint_f048_i07_d010 1.0",
-  "bbob-biobj-mixint_f048_i07_d020 1.0",
-  "bbob-biobj-mixint_f048_i07_d040 1.0",
-  "bbob-biobj-mixint_f048_i07_d080 1.0",
-  "bbob-biobj-mixint_f048_i07_d160 1.0",
-  "bbob-biobj-mixint_f048_i08_d005 1.0",
-  "bbob-biobj-mixint_f048_i08_d010 1.0",
-  "bbob-biobj-mixint_f048_i08_d020 1.0",
-  "bbob-biobj-mixint_f048_i08_d040 1.0",
-  "bbob-biobj-mixint_f048_i08_d080 1.0",
-  "bbob-biobj-mixint_f048_i08_d160 1.0",
-  "bbob-biobj-mixint_f048_i09_d005 1.0",
-  "bbob-biobj-mixint_f048_i09_d010 1.0",
-  "bbob-biobj-mixint_f048_i09_d020 1.0",
-  "bbob-biobj-mixint_f048_i09_d040 1.0",
-  "bbob-biobj-mixint_f048_i09_d080 1.0",
-  "bbob-biobj-mixint_f048_i09_d160 1.0",
-  "bbob-biobj-mixint_f048_i10_d005 1.0",
-  "bbob-biobj-mixint_f048_i10_d010 1.0",
-  "bbob-biobj-mixint_f048_i10_d020 1.0",
-  "bbob-biobj-mixint_f048_i10_d040 1.0",
-  "bbob-biobj-mixint_f048_i10_d080 1.0",
-  "bbob-biobj-mixint_f048_i10_d160 1.0",
-  "bbob-biobj-mixint_f048_i11_d005 1.0",
-  "bbob-biobj-mixint_f048_i11_d010 1.0",
-  "bbob-biobj-mixint_f048_i11_d020 1.0",
-  "bbob-biobj-mixint_f048_i11_d040 1.0",
-  "bbob-biobj-mixint_f048_i11_d080 1.0",
-  "bbob-biobj-mixint_f048_i11_d160 1.0",
-  "bbob-biobj-mixint_f048_i12_d005 1.0",
-  "bbob-biobj-mixint_f048_i12_d010 1.0",
-  "bbob-biobj-mixint_f048_i12_d020 1.0",
-  "bbob-biobj-mixint_f048_i12_d040 1.0",
-  "bbob-biobj-mixint_f048_i12_d080 1.0",
-  "bbob-biobj-mixint_f048_i12_d160 1.0",
-  "bbob-biobj-mixint_f048_i13_d005 1.0",
-  "bbob-biobj-mixint_f048_i13_d010 1.0",
-  "bbob-biobj-mixint_f048_i13_d020 1.0",
-  "bbob-biobj-mixint_f048_i13_d040 1.0",
-  "bbob-biobj-mixint_f048_i13_d080 1.0",
-  "bbob-biobj-mixint_f048_i13_d160 1.0",
-  "bbob-biobj-mixint_f048_i14_d005 1.0",
-  "bbob-biobj-mixint_f048_i14_d010 1.0",
-  "bbob-biobj-mixint_f048_i14_d020 1.0",
-  "bbob-biobj-mixint_f048_i14_d040 1.0",
-  "bbob-biobj-mixint_f048_i14_d080 1.0",
-  "bbob-biobj-mixint_f048_i14_d160 1.0",
-  "bbob-biobj-mixint_f048_i15_d005 1.0",
-  "bbob-biobj-mixint_f048_i15_d010 1.0",
-  "bbob-biobj-mixint_f048_i15_d020 1.0",
-  "bbob-biobj-mixint_f048_i15_d040 1.0",
-  "bbob-biobj-mixint_f048_i15_d080 1.0",
-  "bbob-biobj-mixint_f048_i15_d160 1.0",
-  "bbob-biobj-mixint_f049_i01_d005 1.0",
-  "bbob-biobj-mixint_f049_i01_d010 1.0",
-  "bbob-biobj-mixint_f049_i01_d020 1.0",
-  "bbob-biobj-mixint_f049_i01_d040 1.0",
-  "bbob-biobj-mixint_f049_i01_d080 1.0",
-  "bbob-biobj-mixint_f049_i01_d160 1.0",
-  "bbob-biobj-mixint_f049_i02_d005 1.0",
-  "bbob-biobj-mixint_f049_i02_d010 1.0",
-  "bbob-biobj-mixint_f049_i02_d020 1.0",
-  "bbob-biobj-mixint_f049_i02_d040 1.0",
-  "bbob-biobj-mixint_f049_i02_d080 1.0",
-  "bbob-biobj-mixint_f049_i02_d160 1.0",
-  "bbob-biobj-mixint_f049_i03_d005 1.0",
-  "bbob-biobj-mixint_f049_i03_d010 1.0",
-  "bbob-biobj-mixint_f049_i03_d020 1.0",
-  "bbob-biobj-mixint_f049_i03_d040 1.0",
-  "bbob-biobj-mixint_f049_i03_d080 1.0",
-  "bbob-biobj-mixint_f049_i03_d160 1.0",
-  "bbob-biobj-mixint_f049_i04_d005 1.0",
-  "bbob-biobj-mixint_f049_i04_d010 1.0",
-  "bbob-biobj-mixint_f049_i04_d020 1.0",
-  "bbob-biobj-mixint_f049_i04_d040 1.0",
-  "bbob-biobj-mixint_f049_i04_d080 1.0",
-  "bbob-biobj-mixint_f049_i04_d160 1.0",
-  "bbob-biobj-mixint_f049_i05_d005 1.0",
-  "bbob-biobj-mixint_f049_i05_d010 1.0",
-  "bbob-biobj-mixint_f049_i05_d020 1.0",
-  "bbob-biobj-mixint_f049_i05_d040 1.0",
-  "bbob-biobj-mixint_f049_i05_d080 1.0",
-  "bbob-biobj-mixint_f049_i05_d160 1.0",
-  "bbob-biobj-mixint_f049_i06_d005 1.0",
-  "bbob-biobj-mixint_f049_i06_d010 1.0",
-  "bbob-biobj-mixint_f049_i06_d020 1.0",
-  "bbob-biobj-mixint_f049_i06_d040 1.0",
-  "bbob-biobj-mixint_f049_i06_d080 1.0",
-  "bbob-biobj-mixint_f049_i06_d160 1.0",
-  "bbob-biobj-mixint_f049_i07_d005 1.0",
-  "bbob-biobj-mixint_f049_i07_d010 1.0",
-  "bbob-biobj-mixint_f049_i07_d020 1.0",
-  "bbob-biobj-mixint_f049_i07_d040 1.0",
-  "bbob-biobj-mixint_f049_i07_d080 1.0",
-  "bbob-biobj-mixint_f049_i07_d160 1.0",
-  "bbob-biobj-mixint_f049_i08_d005 1.0",
-  "bbob-biobj-mixint_f049_i08_d010 1.0",
-  "bbob-biobj-mixint_f049_i08_d020 1.0",
-  "bbob-biobj-mixint_f049_i08_d040 1.0",
-  "bbob-biobj-mixint_f049_i08_d080 1.0",
-  "bbob-biobj-mixint_f049_i08_d160 1.0",
-  "bbob-biobj-mixint_f049_i09_d005 1.0",
-  "bbob-biobj-mixint_f049_i09_d010 1.0",
-  "bbob-biobj-mixint_f049_i09_d020 1.0",
-  "bbob-biobj-mixint_f049_i09_d040 1.0",
-  "bbob-biobj-mixint_f049_i09_d080 1.0",
-  "bbob-biobj-mixint_f049_i09_d160 1.0",
-  "bbob-biobj-mixint_f049_i10_d005 1.0",
-  "bbob-biobj-mixint_f049_i10_d010 1.0",
-  "bbob-biobj-mixint_f049_i10_d020 1.0",
-  "bbob-biobj-mixint_f049_i10_d040 1.0",
-  "bbob-biobj-mixint_f049_i10_d080 1.0",
-  "bbob-biobj-mixint_f049_i10_d160 1.0",
-  "bbob-biobj-mixint_f049_i11_d005 1.0",
-  "bbob-biobj-mixint_f049_i11_d010 1.0",
-  "bbob-biobj-mixint_f049_i11_d020 1.0",
-  "bbob-biobj-mixint_f049_i11_d040 1.0",
-  "bbob-biobj-mixint_f049_i11_d080 1.0",
-  "bbob-biobj-mixint_f049_i11_d160 1.0",
-  "bbob-biobj-mixint_f049_i12_d005 1.0",
-  "bbob-biobj-mixint_f049_i12_d010 1.0",
-  "bbob-biobj-mixint_f049_i12_d020 1.0",
-  "bbob-biobj-mixint_f049_i12_d040 1.0",
-  "bbob-biobj-mixint_f049_i12_d080 1.0",
-  "bbob-biobj-mixint_f049_i12_d160 1.0",
-  "bbob-biobj-mixint_f049_i13_d005 1.0",
-  "bbob-biobj-mixint_f049_i13_d010 1.0",
-  "bbob-biobj-mixint_f049_i13_d020 1.0",
-  "bbob-biobj-mixint_f049_i13_d040 1.0",
-  "bbob-biobj-mixint_f049_i13_d080 1.0",
-  "bbob-biobj-mixint_f049_i13_d160 1.0",
-  "bbob-biobj-mixint_f049_i14_d005 1.0",
-  "bbob-biobj-mixint_f049_i14_d010 1.0",
-  "bbob-biobj-mixint_f049_i14_d020 1.0",
-  "bbob-biobj-mixint_f049_i14_d040 1.0",
-  "bbob-biobj-mixint_f049_i14_d080 1.0",
-  "bbob-biobj-mixint_f049_i14_d160 1.0",
-  "bbob-biobj-mixint_f049_i15_d005 1.0",
-  "bbob-biobj-mixint_f049_i15_d010 1.0",
-  "bbob-biobj-mixint_f049_i15_d020 1.0",
-  "bbob-biobj-mixint_f049_i15_d040 1.0",
-  "bbob-biobj-mixint_f049_i15_d080 1.0",
-  "bbob-biobj-mixint_f049_i15_d160 1.0",
-  "bbob-biobj-mixint_f050_i01_d005 1.0",
-  "bbob-biobj-mixint_f050_i01_d010 1.0",
-  "bbob-biobj-mixint_f050_i01_d020 1.0",
-  "bbob-biobj-mixint_f050_i01_d040 1.0",
-  "bbob-biobj-mixint_f050_i01_d080 1.0",
-  "bbob-biobj-mixint_f050_i01_d160 1.0",
-  "bbob-biobj-mixint_f050_i02_d005 1.0",
-  "bbob-biobj-mixint_f050_i02_d010 1.0",
-  "bbob-biobj-mixint_f050_i02_d020 1.0",
-  "bbob-biobj-mixint_f050_i02_d040 1.0",
-  "bbob-biobj-mixint_f050_i02_d080 1.0",
-  "bbob-biobj-mixint_f050_i02_d160 1.0",
-  "bbob-biobj-mixint_f050_i03_d005 1.0",
-  "bbob-biobj-mixint_f050_i03_d010 1.0",
-  "bbob-biobj-mixint_f050_i03_d020 1.0",
-  "bbob-biobj-mixint_f050_i03_d040 1.0",
-  "bbob-biobj-mixint_f050_i03_d080 1.0",
-  "bbob-biobj-mixint_f050_i03_d160 1.0",
-  "bbob-biobj-mixint_f050_i04_d005 1.0",
-  "bbob-biobj-mixint_f050_i04_d010 1.0",
-  "bbob-biobj-mixint_f050_i04_d020 1.0",
-  "bbob-biobj-mixint_f050_i04_d040 1.0",
-  "bbob-biobj-mixint_f050_i04_d080 1.0",
-  "bbob-biobj-mixint_f050_i04_d160 1.0",
-  "bbob-biobj-mixint_f050_i05_d005 1.0",
-  "bbob-biobj-mixint_f050_i05_d010 1.0",
-  "bbob-biobj-mixint_f050_i05_d020 1.0",
-  "bbob-biobj-mixint_f050_i05_d040 1.0",
-  "bbob-biobj-mixint_f050_i05_d080 1.0",
-  "bbob-biobj-mixint_f050_i05_d160 1.0",
-  "bbob-biobj-mixint_f050_i06_d005 1.0",
-  "bbob-biobj-mixint_f050_i06_d010 1.0",
-  "bbob-biobj-mixint_f050_i06_d020 1.0",
-  "bbob-biobj-mixint_f050_i06_d040 1.0",
-  "bbob-biobj-mixint_f050_i06_d080 1.0",
-  "bbob-biobj-mixint_f050_i06_d160 1.0",
-  "bbob-biobj-mixint_f050_i07_d005 1.0",
-  "bbob-biobj-mixint_f050_i07_d010 1.0",
-  "bbob-biobj-mixint_f050_i07_d020 1.0",
-  "bbob-biobj-mixint_f050_i07_d040 1.0",
-  "bbob-biobj-mixint_f050_i07_d080 1.0",
-  "bbob-biobj-mixint_f050_i07_d160 1.0",
-  "bbob-biobj-mixint_f050_i08_d005 1.0",
-  "bbob-biobj-mixint_f050_i08_d010 1.0",
-  "bbob-biobj-mixint_f050_i08_d020 1.0",
-  "bbob-biobj-mixint_f050_i08_d040 1.0",
-  "bbob-biobj-mixint_f050_i08_d080 1.0",
-  "bbob-biobj-mixint_f050_i08_d160 1.0",
-  "bbob-biobj-mixint_f050_i09_d005 1.0",
-  "bbob-biobj-mixint_f050_i09_d010 1.0",
-  "bbob-biobj-mixint_f050_i09_d020 1.0",
-  "bbob-biobj-mixint_f050_i09_d040 1.0",
-  "bbob-biobj-mixint_f050_i09_d080 1.0",
-  "bbob-biobj-mixint_f050_i09_d160 1.0",
-  "bbob-biobj-mixint_f050_i10_d005 1.0",
-  "bbob-biobj-mixint_f050_i10_d010 1.0",
-  "bbob-biobj-mixint_f050_i10_d020 1.0",
-  "bbob-biobj-mixint_f050_i10_d040 1.0",
-  "bbob-biobj-mixint_f050_i10_d080 1.0",
-  "bbob-biobj-mixint_f050_i10_d160 1.0",
-  "bbob-biobj-mixint_f050_i11_d005 1.0",
-  "bbob-biobj-mixint_f050_i11_d010 1.0",
-  "bbob-biobj-mixint_f050_i11_d020 1.0",
-  "bbob-biobj-mixint_f050_i11_d040 1.0",
-  "bbob-biobj-mixint_f050_i11_d080 1.0",
-  "bbob-biobj-mixint_f050_i11_d160 1.0",
-  "bbob-biobj-mixint_f050_i12_d005 1.0",
-  "bbob-biobj-mixint_f050_i12_d010 1.0",
-  "bbob-biobj-mixint_f050_i12_d020 1.0",
-  "bbob-biobj-mixint_f050_i12_d040 1.0",
-  "bbob-biobj-mixint_f050_i12_d080 1.0",
-  "bbob-biobj-mixint_f050_i12_d160 1.0",
-  "bbob-biobj-mixint_f050_i13_d005 1.0",
-  "bbob-biobj-mixint_f050_i13_d010 1.0",
-  "bbob-biobj-mixint_f050_i13_d020 1.0",
-  "bbob-biobj-mixint_f050_i13_d040 1.0",
-  "bbob-biobj-mixint_f050_i13_d080 1.0",
-  "bbob-biobj-mixint_f050_i13_d160 1.0",
-  "bbob-biobj-mixint_f050_i14_d005 1.0",
-  "bbob-biobj-mixint_f050_i14_d010 1.0",
-  "bbob-biobj-mixint_f050_i14_d020 1.0",
-  "bbob-biobj-mixint_f050_i14_d040 1.0",
-  "bbob-biobj-mixint_f050_i14_d080 1.0",
-  "bbob-biobj-mixint_f050_i14_d160 1.0",
-  "bbob-biobj-mixint_f050_i15_d005 1.0",
-  "bbob-biobj-mixint_f050_i15_d010 1.0",
-  "bbob-biobj-mixint_f050_i15_d020 1.0",
-  "bbob-biobj-mixint_f050_i15_d040 1.0",
-  "bbob-biobj-mixint_f050_i15_d080 1.0",
-  "bbob-biobj-mixint_f050_i15_d160 1.0",
-  "bbob-biobj-mixint_f051_i01_d005 1.0",
-  "bbob-biobj-mixint_f051_i01_d010 1.0",
-  "bbob-biobj-mixint_f051_i01_d020 1.0",
-  "bbob-biobj-mixint_f051_i01_d040 1.0",
-  "bbob-biobj-mixint_f051_i01_d080 1.0",
-  "bbob-biobj-mixint_f051_i01_d160 1.0",
-  "bbob-biobj-mixint_f051_i02_d005 1.0",
-  "bbob-biobj-mixint_f051_i02_d010 1.0",
-  "bbob-biobj-mixint_f051_i02_d020 1.0",
-  "bbob-biobj-mixint_f051_i02_d040 1.0",
-  "bbob-biobj-mixint_f051_i02_d080 1.0",
-  "bbob-biobj-mixint_f051_i02_d160 1.0",
-  "bbob-biobj-mixint_f051_i03_d005 1.0",
-  "bbob-biobj-mixint_f051_i03_d010 1.0",
-  "bbob-biobj-mixint_f051_i03_d020 1.0",
-  "bbob-biobj-mixint_f051_i03_d040 1.0",
-  "bbob-biobj-mixint_f051_i03_d080 1.0",
-  "bbob-biobj-mixint_f051_i03_d160 1.0",
-  "bbob-biobj-mixint_f051_i04_d005 1.0",
-  "bbob-biobj-mixint_f051_i04_d010 1.0",
-  "bbob-biobj-mixint_f051_i04_d020 1.0",
-  "bbob-biobj-mixint_f051_i04_d040 1.0",
-  "bbob-biobj-mixint_f051_i04_d080 1.0",
-  "bbob-biobj-mixint_f051_i04_d160 1.0",
-  "bbob-biobj-mixint_f051_i05_d005 1.0",
-  "bbob-biobj-mixint_f051_i05_d010 1.0",
-  "bbob-biobj-mixint_f051_i05_d020 1.0",
-  "bbob-biobj-mixint_f051_i05_d040 1.0",
-  "bbob-biobj-mixint_f051_i05_d080 1.0",
-  "bbob-biobj-mixint_f051_i05_d160 1.0",
-  "bbob-biobj-mixint_f051_i06_d005 1.0",
-  "bbob-biobj-mixint_f051_i06_d010 1.0",
-  "bbob-biobj-mixint_f051_i06_d020 1.0",
-  "bbob-biobj-mixint_f051_i06_d040 1.0",
-  "bbob-biobj-mixint_f051_i06_d080 1.0",
-  "bbob-biobj-mixint_f051_i06_d160 1.0",
-  "bbob-biobj-mixint_f051_i07_d005 1.0",
-  "bbob-biobj-mixint_f051_i07_d010 1.0",
-  "bbob-biobj-mixint_f051_i07_d020 1.0",
-  "bbob-biobj-mixint_f051_i07_d040 1.0",
-  "bbob-biobj-mixint_f051_i07_d080 1.0",
-  "bbob-biobj-mixint_f051_i07_d160 1.0",
-  "bbob-biobj-mixint_f051_i08_d005 1.0",
-  "bbob-biobj-mixint_f051_i08_d010 1.0",
-  "bbob-biobj-mixint_f051_i08_d020 1.0",
-  "bbob-biobj-mixint_f051_i08_d040 1.0",
-  "bbob-biobj-mixint_f051_i08_d080 1.0",
-  "bbob-biobj-mixint_f051_i08_d160 1.0",
-  "bbob-biobj-mixint_f051_i09_d005 1.0",
-  "bbob-biobj-mixint_f051_i09_d010 1.0",
-  "bbob-biobj-mixint_f051_i09_d020 1.0",
-  "bbob-biobj-mixint_f051_i09_d040 1.0",
-  "bbob-biobj-mixint_f051_i09_d080 1.0",
-  "bbob-biobj-mixint_f051_i09_d160 1.0",
-  "bbob-biobj-mixint_f051_i10_d005 1.0",
-  "bbob-biobj-mixint_f051_i10_d010 1.0",
-  "bbob-biobj-mixint_f051_i10_d020 1.0",
-  "bbob-biobj-mixint_f051_i10_d040 1.0",
-  "bbob-biobj-mixint_f051_i10_d080 1.0",
-  "bbob-biobj-mixint_f051_i10_d160 1.0",
-  "bbob-biobj-mixint_f051_i11_d005 1.0",
-  "bbob-biobj-mixint_f051_i11_d010 1.0",
-  "bbob-biobj-mixint_f051_i11_d020 1.0",
-  "bbob-biobj-mixint_f051_i11_d040 1.0",
-  "bbob-biobj-mixint_f051_i11_d080 1.0",
-  "bbob-biobj-mixint_f051_i11_d160 1.0",
-  "bbob-biobj-mixint_f051_i12_d005 1.0",
-  "bbob-biobj-mixint_f051_i12_d010 1.0",
-  "bbob-biobj-mixint_f051_i12_d020 1.0",
-  "bbob-biobj-mixint_f051_i12_d040 1.0",
-  "bbob-biobj-mixint_f051_i12_d080 1.0",
-  "bbob-biobj-mixint_f051_i12_d160 1.0",
-  "bbob-biobj-mixint_f051_i13_d005 1.0",
-  "bbob-biobj-mixint_f051_i13_d010 1.0",
-  "bbob-biobj-mixint_f051_i13_d020 1.0",
-  "bbob-biobj-mixint_f051_i13_d040 1.0",
-  "bbob-biobj-mixint_f051_i13_d080 1.0",
-  "bbob-biobj-mixint_f051_i13_d160 1.0",
-  "bbob-biobj-mixint_f051_i14_d005 1.0",
-  "bbob-biobj-mixint_f051_i14_d010 1.0",
-  "bbob-biobj-mixint_f051_i14_d020 1.0",
-  "bbob-biobj-mixint_f051_i14_d040 1.0",
-  "bbob-biobj-mixint_f051_i14_d080 1.0",
-  "bbob-biobj-mixint_f051_i14_d160 1.0",
-  "bbob-biobj-mixint_f051_i15_d005 1.0",
-  "bbob-biobj-mixint_f051_i15_d010 1.0",
-  "bbob-biobj-mixint_f051_i15_d020 1.0",
-  "bbob-biobj-mixint_f051_i15_d040 1.0",
-  "bbob-biobj-mixint_f051_i15_d080 1.0",
-  "bbob-biobj-mixint_f051_i15_d160 1.0",
-  "bbob-biobj-mixint_f052_i01_d005 1.0",
-  "bbob-biobj-mixint_f052_i01_d010 1.0",
-  "bbob-biobj-mixint_f052_i01_d020 1.0",
-  "bbob-biobj-mixint_f052_i01_d040 1.0",
-  "bbob-biobj-mixint_f052_i01_d080 1.0",
-  "bbob-biobj-mixint_f052_i01_d160 1.0",
-  "bbob-biobj-mixint_f052_i02_d005 1.0",
-  "bbob-biobj-mixint_f052_i02_d010 1.0",
-  "bbob-biobj-mixint_f052_i02_d020 1.0",
-  "bbob-biobj-mixint_f052_i02_d040 1.0",
-  "bbob-biobj-mixint_f052_i02_d080 1.0",
-  "bbob-biobj-mixint_f052_i02_d160 1.0",
-  "bbob-biobj-mixint_f052_i03_d005 1.0",
-  "bbob-biobj-mixint_f052_i03_d010 1.0",
-  "bbob-biobj-mixint_f052_i03_d020 1.0",
-  "bbob-biobj-mixint_f052_i03_d040 1.0",
-  "bbob-biobj-mixint_f052_i03_d080 1.0",
-  "bbob-biobj-mixint_f052_i03_d160 1.0",
-  "bbob-biobj-mixint_f052_i04_d005 1.0",
-  "bbob-biobj-mixint_f052_i04_d010 1.0",
-  "bbob-biobj-mixint_f052_i04_d020 1.0",
-  "bbob-biobj-mixint_f052_i04_d040 1.0",
-  "bbob-biobj-mixint_f052_i04_d080 1.0",
-  "bbob-biobj-mixint_f052_i04_d160 1.0",
-  "bbob-biobj-mixint_f052_i05_d005 1.0",
-  "bbob-biobj-mixint_f052_i05_d010 1.0",
-  "bbob-biobj-mixint_f052_i05_d020 1.0",
-  "bbob-biobj-mixint_f052_i05_d040 1.0",
-  "bbob-biobj-mixint_f052_i05_d080 1.0",
-  "bbob-biobj-mixint_f052_i05_d160 1.0",
-  "bbob-biobj-mixint_f052_i06_d005 1.0",
-  "bbob-biobj-mixint_f052_i06_d010 1.0",
-  "bbob-biobj-mixint_f052_i06_d020 1.0",
-  "bbob-biobj-mixint_f052_i06_d040 1.0",
-  "bbob-biobj-mixint_f052_i06_d080 1.0",
-  "bbob-biobj-mixint_f052_i06_d160 1.0",
-  "bbob-biobj-mixint_f052_i07_d005 1.0",
-  "bbob-biobj-mixint_f052_i07_d010 1.0",
-  "bbob-biobj-mixint_f052_i07_d020 1.0",
-  "bbob-biobj-mixint_f052_i07_d040 1.0",
-  "bbob-biobj-mixint_f052_i07_d080 1.0",
-  "bbob-biobj-mixint_f052_i07_d160 1.0",
-  "bbob-biobj-mixint_f052_i08_d005 1.0",
-  "bbob-biobj-mixint_f052_i08_d010 1.0",
-  "bbob-biobj-mixint_f052_i08_d020 1.0",
-  "bbob-biobj-mixint_f052_i08_d040 1.0",
-  "bbob-biobj-mixint_f052_i08_d080 1.0",
-  "bbob-biobj-mixint_f052_i08_d160 1.0",
-  "bbob-biobj-mixint_f052_i09_d005 1.0",
-  "bbob-biobj-mixint_f052_i09_d010 1.0",
-  "bbob-biobj-mixint_f052_i09_d020 1.0",
-  "bbob-biobj-mixint_f052_i09_d040 1.0",
-  "bbob-biobj-mixint_f052_i09_d080 1.0",
-  "bbob-biobj-mixint_f052_i09_d160 1.0",
-  "bbob-biobj-mixint_f052_i10_d005 1.0",
-  "bbob-biobj-mixint_f052_i10_d010 1.0",
-  "bbob-biobj-mixint_f052_i10_d020 1.0",
-  "bbob-biobj-mixint_f052_i10_d040 1.0",
-  "bbob-biobj-mixint_f052_i10_d080 1.0",
-  "bbob-biobj-mixint_f052_i10_d160 1.0",
-  "bbob-biobj-mixint_f052_i11_d005 1.0",
-  "bbob-biobj-mixint_f052_i11_d010 1.0",
-  "bbob-biobj-mixint_f052_i11_d020 1.0",
-  "bbob-biobj-mixint_f052_i11_d040 1.0",
-  "bbob-biobj-mixint_f052_i11_d080 1.0",
-  "bbob-biobj-mixint_f052_i11_d160 1.0",
-  "bbob-biobj-mixint_f052_i12_d005 1.0",
-  "bbob-biobj-mixint_f052_i12_d010 1.0",
-  "bbob-biobj-mixint_f052_i12_d020 1.0",
-  "bbob-biobj-mixint_f052_i12_d040 1.0",
-  "bbob-biobj-mixint_f052_i12_d080 1.0",
-  "bbob-biobj-mixint_f052_i12_d160 1.0",
-  "bbob-biobj-mixint_f052_i13_d005 1.0",
-  "bbob-biobj-mixint_f052_i13_d010 1.0",
-  "bbob-biobj-mixint_f052_i13_d020 1.0",
-  "bbob-biobj-mixint_f052_i13_d040 1.0",
-  "bbob-biobj-mixint_f052_i13_d080 1.0",
-  "bbob-biobj-mixint_f052_i13_d160 1.0",
-  "bbob-biobj-mixint_f052_i14_d005 1.0",
-  "bbob-biobj-mixint_f052_i14_d010 1.0",
-  "bbob-biobj-mixint_f052_i14_d020 1.0",
-  "bbob-biobj-mixint_f052_i14_d040 1.0",
-  "bbob-biobj-mixint_f052_i14_d080 1.0",
-  "bbob-biobj-mixint_f052_i14_d160 1.0",
-  "bbob-biobj-mixint_f052_i15_d005 1.0",
-  "bbob-biobj-mixint_f052_i15_d010 1.0",
-  "bbob-biobj-mixint_f052_i15_d020 1.0",
-  "bbob-biobj-mixint_f052_i15_d040 1.0",
-  "bbob-biobj-mixint_f052_i15_d080 1.0",
-  "bbob-biobj-mixint_f052_i15_d160 1.0",
-  "bbob-biobj-mixint_f053_i01_d005 1.0",
-  "bbob-biobj-mixint_f053_i01_d010 1.0",
-  "bbob-biobj-mixint_f053_i01_d020 1.0",
-  "bbob-biobj-mixint_f053_i01_d040 1.0",
-  "bbob-biobj-mixint_f053_i01_d080 1.0",
-  "bbob-biobj-mixint_f053_i01_d160 1.0",
-  "bbob-biobj-mixint_f053_i02_d005 1.0",
-  "bbob-biobj-mixint_f053_i02_d010 1.0",
-  "bbob-biobj-mixint_f053_i02_d020 1.0",
-  "bbob-biobj-mixint_f053_i02_d040 1.0",
-  "bbob-biobj-mixint_f053_i02_d080 1.0",
-  "bbob-biobj-mixint_f053_i02_d160 1.0",
-  "bbob-biobj-mixint_f053_i03_d005 1.0",
-  "bbob-biobj-mixint_f053_i03_d010 1.0",
-  "bbob-biobj-mixint_f053_i03_d020 1.0",
-  "bbob-biobj-mixint_f053_i03_d040 1.0",
-  "bbob-biobj-mixint_f053_i03_d080 1.0",
-  "bbob-biobj-mixint_f053_i03_d160 1.0",
-  "bbob-biobj-mixint_f053_i04_d005 1.0",
-  "bbob-biobj-mixint_f053_i04_d010 1.0",
-  "bbob-biobj-mixint_f053_i04_d020 1.0",
-  "bbob-biobj-mixint_f053_i04_d040 1.0",
-  "bbob-biobj-mixint_f053_i04_d080 1.0",
-  "bbob-biobj-mixint_f053_i04_d160 1.0",
-  "bbob-biobj-mixint_f053_i05_d005 1.0",
-  "bbob-biobj-mixint_f053_i05_d010 1.0",
-  "bbob-biobj-mixint_f053_i05_d020 1.0",
-  "bbob-biobj-mixint_f053_i05_d040 1.0",
-  "bbob-biobj-mixint_f053_i05_d080 1.0",
-  "bbob-biobj-mixint_f053_i05_d160 1.0",
-  "bbob-biobj-mixint_f053_i06_d005 1.0",
-  "bbob-biobj-mixint_f053_i06_d010 1.0",
-  "bbob-biobj-mixint_f053_i06_d020 1.0",
-  "bbob-biobj-mixint_f053_i06_d040 1.0",
-  "bbob-biobj-mixint_f053_i06_d080 1.0",
-  "bbob-biobj-mixint_f053_i06_d160 1.0",
-  "bbob-biobj-mixint_f053_i07_d005 1.0",
-  "bbob-biobj-mixint_f053_i07_d010 1.0",
-  "bbob-biobj-mixint_f053_i07_d020 1.0",
-  "bbob-biobj-mixint_f053_i07_d040 1.0",
-  "bbob-biobj-mixint_f053_i07_d080 1.0",
-  "bbob-biobj-mixint_f053_i07_d160 1.0",
-  "bbob-biobj-mixint_f053_i08_d005 1.0",
-  "bbob-biobj-mixint_f053_i08_d010 1.0",
-  "bbob-biobj-mixint_f053_i08_d020 1.0",
-  "bbob-biobj-mixint_f053_i08_d040 1.0",
-  "bbob-biobj-mixint_f053_i08_d080 1.0",
-  "bbob-biobj-mixint_f053_i08_d160 1.0",
-  "bbob-biobj-mixint_f053_i09_d005 1.0",
-  "bbob-biobj-mixint_f053_i09_d010 1.0",
-  "bbob-biobj-mixint_f053_i09_d020 1.0",
-  "bbob-biobj-mixint_f053_i09_d040 1.0",
-  "bbob-biobj-mixint_f053_i09_d080 1.0",
-  "bbob-biobj-mixint_f053_i09_d160 1.0",
-  "bbob-biobj-mixint_f053_i10_d005 1.0",
-  "bbob-biobj-mixint_f053_i10_d010 1.0",
-  "bbob-biobj-mixint_f053_i10_d020 1.0",
-  "bbob-biobj-mixint_f053_i10_d040 1.0",
-  "bbob-biobj-mixint_f053_i10_d080 1.0",
-  "bbob-biobj-mixint_f053_i10_d160 1.0",
-  "bbob-biobj-mixint_f053_i11_d005 1.0",
-  "bbob-biobj-mixint_f053_i11_d010 1.0",
-  "bbob-biobj-mixint_f053_i11_d020 1.0",
-  "bbob-biobj-mixint_f053_i11_d040 1.0",
-  "bbob-biobj-mixint_f053_i11_d080 1.0",
-  "bbob-biobj-mixint_f053_i11_d160 1.0",
-  "bbob-biobj-mixint_f053_i12_d005 1.0",
-  "bbob-biobj-mixint_f053_i12_d010 1.0",
-  "bbob-biobj-mixint_f053_i12_d020 1.0",
-  "bbob-biobj-mixint_f053_i12_d040 1.0",
-  "bbob-biobj-mixint_f053_i12_d080 1.0",
-  "bbob-biobj-mixint_f053_i12_d160 1.0",
-  "bbob-biobj-mixint_f053_i13_d005 1.0",
-  "bbob-biobj-mixint_f053_i13_d010 1.0",
-  "bbob-biobj-mixint_f053_i13_d020 1.0",
-  "bbob-biobj-mixint_f053_i13_d040 1.0",
-  "bbob-biobj-mixint_f053_i13_d080 1.0",
-  "bbob-biobj-mixint_f053_i13_d160 1.0",
-  "bbob-biobj-mixint_f053_i14_d005 1.0",
-  "bbob-biobj-mixint_f053_i14_d010 1.0",
-  "bbob-biobj-mixint_f053_i14_d020 1.0",
-  "bbob-biobj-mixint_f053_i14_d040 1.0",
-  "bbob-biobj-mixint_f053_i14_d080 1.0",
-  "bbob-biobj-mixint_f053_i14_d160 1.0",
-  "bbob-biobj-mixint_f053_i15_d005 1.0",
-  "bbob-biobj-mixint_f053_i15_d010 1.0",
-  "bbob-biobj-mixint_f053_i15_d020 1.0",
-  "bbob-biobj-mixint_f053_i15_d040 1.0",
-  "bbob-biobj-mixint_f053_i15_d080 1.0",
-  "bbob-biobj-mixint_f053_i15_d160 1.0",
-  "bbob-biobj-mixint_f054_i01_d005 1.0",
-  "bbob-biobj-mixint_f054_i01_d010 1.0",
-  "bbob-biobj-mixint_f054_i01_d020 1.0",
-  "bbob-biobj-mixint_f054_i01_d040 1.0",
-  "bbob-biobj-mixint_f054_i01_d080 1.0",
-  "bbob-biobj-mixint_f054_i01_d160 1.0",
-  "bbob-biobj-mixint_f054_i02_d005 1.0",
-  "bbob-biobj-mixint_f054_i02_d010 1.0",
-  "bbob-biobj-mixint_f054_i02_d020 1.0",
-  "bbob-biobj-mixint_f054_i02_d040 1.0",
-  "bbob-biobj-mixint_f054_i02_d080 1.0",
-  "bbob-biobj-mixint_f054_i02_d160 1.0",
-  "bbob-biobj-mixint_f054_i03_d005 1.0",
-  "bbob-biobj-mixint_f054_i03_d010 1.0",
-  "bbob-biobj-mixint_f054_i03_d020 1.0",
-  "bbob-biobj-mixint_f054_i03_d040 1.0",
-  "bbob-biobj-mixint_f054_i03_d080 1.0",
-  "bbob-biobj-mixint_f054_i03_d160 1.0",
-  "bbob-biobj-mixint_f054_i04_d005 1.0",
-  "bbob-biobj-mixint_f054_i04_d010 1.0",
-  "bbob-biobj-mixint_f054_i04_d020 1.0",
-  "bbob-biobj-mixint_f054_i04_d040 1.0",
-  "bbob-biobj-mixint_f054_i04_d080 1.0",
-  "bbob-biobj-mixint_f054_i04_d160 1.0",
-  "bbob-biobj-mixint_f054_i05_d005 1.0",
-  "bbob-biobj-mixint_f054_i05_d010 1.0",
-  "bbob-biobj-mixint_f054_i05_d020 1.0",
-  "bbob-biobj-mixint_f054_i05_d040 1.0",
-  "bbob-biobj-mixint_f054_i05_d080 1.0",
-  "bbob-biobj-mixint_f054_i05_d160 1.0",
-  "bbob-biobj-mixint_f054_i06_d005 1.0",
-  "bbob-biobj-mixint_f054_i06_d010 1.0",
-  "bbob-biobj-mixint_f054_i06_d020 1.0",
-  "bbob-biobj-mixint_f054_i06_d040 1.0",
-  "bbob-biobj-mixint_f054_i06_d080 1.0",
-  "bbob-biobj-mixint_f054_i06_d160 1.0",
-  "bbob-biobj-mixint_f054_i07_d005 1.0",
-  "bbob-biobj-mixint_f054_i07_d010 1.0",
-  "bbob-biobj-mixint_f054_i07_d020 1.0",
-  "bbob-biobj-mixint_f054_i07_d040 1.0",
-  "bbob-biobj-mixint_f054_i07_d080 1.0",
-  "bbob-biobj-mixint_f054_i07_d160 1.0",
-  "bbob-biobj-mixint_f054_i08_d005 1.0",
-  "bbob-biobj-mixint_f054_i08_d010 1.0",
-  "bbob-biobj-mixint_f054_i08_d020 1.0",
-  "bbob-biobj-mixint_f054_i08_d040 1.0",
-  "bbob-biobj-mixint_f054_i08_d080 1.0",
-  "bbob-biobj-mixint_f054_i08_d160 1.0",
-  "bbob-biobj-mixint_f054_i09_d005 1.0",
-  "bbob-biobj-mixint_f054_i09_d010 1.0",
-  "bbob-biobj-mixint_f054_i09_d020 1.0",
-  "bbob-biobj-mixint_f054_i09_d040 1.0",
-  "bbob-biobj-mixint_f054_i09_d080 1.0",
-  "bbob-biobj-mixint_f054_i09_d160 1.0",
-  "bbob-biobj-mixint_f054_i10_d005 1.0",
-  "bbob-biobj-mixint_f054_i10_d010 1.0",
-  "bbob-biobj-mixint_f054_i10_d020 1.0",
-  "bbob-biobj-mixint_f054_i10_d040 1.0",
-  "bbob-biobj-mixint_f054_i10_d080 1.0",
-  "bbob-biobj-mixint_f054_i10_d160 1.0",
-  "bbob-biobj-mixint_f054_i11_d005 1.0",
-  "bbob-biobj-mixint_f054_i11_d010 1.0",
-  "bbob-biobj-mixint_f054_i11_d020 1.0",
-  "bbob-biobj-mixint_f054_i11_d040 1.0",
-  "bbob-biobj-mixint_f054_i11_d080 1.0",
-  "bbob-biobj-mixint_f054_i11_d160 1.0",
-  "bbob-biobj-mixint_f054_i12_d005 1.0",
-  "bbob-biobj-mixint_f054_i12_d010 1.0",
-  "bbob-biobj-mixint_f054_i12_d020 1.0",
-  "bbob-biobj-mixint_f054_i12_d040 1.0",
-  "bbob-biobj-mixint_f054_i12_d080 1.0",
-  "bbob-biobj-mixint_f054_i12_d160 1.0",
-  "bbob-biobj-mixint_f054_i13_d005 1.0",
-  "bbob-biobj-mixint_f054_i13_d010 1.0",
-  "bbob-biobj-mixint_f054_i13_d020 1.0",
-  "bbob-biobj-mixint_f054_i13_d040 1.0",
-  "bbob-biobj-mixint_f054_i13_d080 1.0",
-  "bbob-biobj-mixint_f054_i13_d160 1.0",
-  "bbob-biobj-mixint_f054_i14_d005 1.0",
-  "bbob-biobj-mixint_f054_i14_d010 1.0",
-  "bbob-biobj-mixint_f054_i14_d020 1.0",
-  "bbob-biobj-mixint_f054_i14_d040 1.0",
-  "bbob-biobj-mixint_f054_i14_d080 1.0",
-  "bbob-biobj-mixint_f054_i14_d160 1.0",
-  "bbob-biobj-mixint_f054_i15_d005 1.0",
-  "bbob-biobj-mixint_f054_i15_d010 1.0",
-  "bbob-biobj-mixint_f054_i15_d020 1.0",
-  "bbob-biobj-mixint_f054_i15_d040 1.0",
-  "bbob-biobj-mixint_f054_i15_d080 1.0",
-  "bbob-biobj-mixint_f054_i15_d160 1.0",
-  "bbob-biobj-mixint_f055_i01_d005 1.0",
-  "bbob-biobj-mixint_f055_i01_d010 1.0",
-  "bbob-biobj-mixint_f055_i01_d020 1.0",
-  "bbob-biobj-mixint_f055_i01_d040 1.0",
-  "bbob-biobj-mixint_f055_i01_d080 1.0",
-  "bbob-biobj-mixint_f055_i01_d160 1.0",
-  "bbob-biobj-mixint_f055_i02_d005 1.0",
-  "bbob-biobj-mixint_f055_i02_d010 1.0",
-  "bbob-biobj-mixint_f055_i02_d020 1.0",
-  "bbob-biobj-mixint_f055_i02_d040 1.0",
-  "bbob-biobj-mixint_f055_i02_d080 1.0",
-  "bbob-biobj-mixint_f055_i02_d160 1.0",
-  "bbob-biobj-mixint_f055_i03_d005 1.0",
-  "bbob-biobj-mixint_f055_i03_d010 1.0",
-  "bbob-biobj-mixint_f055_i03_d020 1.0",
-  "bbob-biobj-mixint_f055_i03_d040 1.0",
-  "bbob-biobj-mixint_f055_i03_d080 1.0",
-  "bbob-biobj-mixint_f055_i03_d160 1.0",
-  "bbob-biobj-mixint_f055_i04_d005 1.0",
-  "bbob-biobj-mixint_f055_i04_d010 1.0",
-  "bbob-biobj-mixint_f055_i04_d020 1.0",
-  "bbob-biobj-mixint_f055_i04_d040 1.0",
-  "bbob-biobj-mixint_f055_i04_d080 1.0",
-  "bbob-biobj-mixint_f055_i04_d160 1.0",
-  "bbob-biobj-mixint_f055_i05_d005 1.0",
-  "bbob-biobj-mixint_f055_i05_d010 1.0",
-  "bbob-biobj-mixint_f055_i05_d020 1.0",
-  "bbob-biobj-mixint_f055_i05_d040 1.0",
-  "bbob-biobj-mixint_f055_i05_d080 1.0",
-  "bbob-biobj-mixint_f055_i05_d160 1.0",
-  "bbob-biobj-mixint_f055_i06_d005 1.0",
-  "bbob-biobj-mixint_f055_i06_d010 1.0",
-  "bbob-biobj-mixint_f055_i06_d020 1.0",
-  "bbob-biobj-mixint_f055_i06_d040 1.0",
-  "bbob-biobj-mixint_f055_i06_d080 1.0",
-  "bbob-biobj-mixint_f055_i06_d160 1.0",
-  "bbob-biobj-mixint_f055_i07_d005 1.0",
-  "bbob-biobj-mixint_f055_i07_d010 1.0",
-  "bbob-biobj-mixint_f055_i07_d020 1.0",
-  "bbob-biobj-mixint_f055_i07_d040 1.0",
-  "bbob-biobj-mixint_f055_i07_d080 1.0",
-  "bbob-biobj-mixint_f055_i07_d160 1.0",
-  "bbob-biobj-mixint_f055_i08_d005 1.0",
-  "bbob-biobj-mixint_f055_i08_d010 1.0",
-  "bbob-biobj-mixint_f055_i08_d020 1.0",
-  "bbob-biobj-mixint_f055_i08_d040 1.0",
-  "bbob-biobj-mixint_f055_i08_d080 1.0",
-  "bbob-biobj-mixint_f055_i08_d160 1.0",
-  "bbob-biobj-mixint_f055_i09_d005 1.0",
-  "bbob-biobj-mixint_f055_i09_d010 1.0",
-  "bbob-biobj-mixint_f055_i09_d020 1.0",
-  "bbob-biobj-mixint_f055_i09_d040 1.0",
-  "bbob-biobj-mixint_f055_i09_d080 1.0",
-  "bbob-biobj-mixint_f055_i09_d160 1.0",
-  "bbob-biobj-mixint_f055_i10_d005 1.0",
-  "bbob-biobj-mixint_f055_i10_d010 1.0",
-  "bbob-biobj-mixint_f055_i10_d020 1.0",
-  "bbob-biobj-mixint_f055_i10_d040 1.0",
-  "bbob-biobj-mixint_f055_i10_d080 1.0",
-  "bbob-biobj-mixint_f055_i10_d160 1.0",
-  "bbob-biobj-mixint_f055_i11_d005 1.0",
-  "bbob-biobj-mixint_f055_i11_d010 1.0",
-  "bbob-biobj-mixint_f055_i11_d020 1.0",
-  "bbob-biobj-mixint_f055_i11_d040 1.0",
-  "bbob-biobj-mixint_f055_i11_d080 1.0",
-  "bbob-biobj-mixint_f055_i11_d160 1.0",
-  "bbob-biobj-mixint_f055_i12_d005 1.0",
-  "bbob-biobj-mixint_f055_i12_d010 1.0",
-  "bbob-biobj-mixint_f055_i12_d020 1.0",
-  "bbob-biobj-mixint_f055_i12_d040 1.0",
-  "bbob-biobj-mixint_f055_i12_d080 1.0",
-  "bbob-biobj-mixint_f055_i12_d160 1.0",
-  "bbob-biobj-mixint_f055_i13_d005 1.0",
-  "bbob-biobj-mixint_f055_i13_d010 1.0",
-  "bbob-biobj-mixint_f055_i13_d020 1.0",
-  "bbob-biobj-mixint_f055_i13_d040 1.0",
-  "bbob-biobj-mixint_f055_i13_d080 1.0",
-  "bbob-biobj-mixint_f055_i13_d160 1.0",
-  "bbob-biobj-mixint_f055_i14_d005 1.0",
-  "bbob-biobj-mixint_f055_i14_d010 1.0",
-  "bbob-biobj-mixint_f055_i14_d020 1.0",
-  "bbob-biobj-mixint_f055_i14_d040 1.0",
-  "bbob-biobj-mixint_f055_i14_d080 1.0",
-  "bbob-biobj-mixint_f055_i14_d160 1.0",
-  "bbob-biobj-mixint_f055_i15_d005 1.0",
-  "bbob-biobj-mixint_f055_i15_d010 1.0",
-  "bbob-biobj-mixint_f055_i15_d020 1.0",
-  "bbob-biobj-mixint_f055_i15_d040 1.0",
-  "bbob-biobj-mixint_f055_i15_d080 1.0",
-  "bbob-biobj-mixint_f055_i15_d160 1.0",
-  "bbob-biobj-mixint_f056_i01_d005 1.0",
-  "bbob-biobj-mixint_f056_i01_d010 1.0",
-  "bbob-biobj-mixint_f056_i01_d020 1.0",
-  "bbob-biobj-mixint_f056_i01_d040 1.0",
-  "bbob-biobj-mixint_f056_i01_d080 1.0",
-  "bbob-biobj-mixint_f056_i01_d160 1.0",
-  "bbob-biobj-mixint_f056_i02_d005 1.0",
-  "bbob-biobj-mixint_f056_i02_d010 1.0",
-  "bbob-biobj-mixint_f056_i02_d020 1.0",
-  "bbob-biobj-mixint_f056_i02_d040 1.0",
-  "bbob-biobj-mixint_f056_i02_d080 1.0",
-  "bbob-biobj-mixint_f056_i02_d160 1.0",
-  "bbob-biobj-mixint_f056_i03_d005 1.0",
-  "bbob-biobj-mixint_f056_i03_d010 1.0",
-  "bbob-biobj-mixint_f056_i03_d020 1.0",
-  "bbob-biobj-mixint_f056_i03_d040 1.0",
-  "bbob-biobj-mixint_f056_i03_d080 1.0",
-  "bbob-biobj-mixint_f056_i03_d160 1.0",
-  "bbob-biobj-mixint_f056_i04_d005 1.0",
-  "bbob-biobj-mixint_f056_i04_d010 1.0",
-  "bbob-biobj-mixint_f056_i04_d020 1.0",
-  "bbob-biobj-mixint_f056_i04_d040 1.0",
-  "bbob-biobj-mixint_f056_i04_d080 1.0",
-  "bbob-biobj-mixint_f056_i04_d160 1.0",
-  "bbob-biobj-mixint_f056_i05_d005 1.0",
-  "bbob-biobj-mixint_f056_i05_d010 1.0",
-  "bbob-biobj-mixint_f056_i05_d020 1.0",
-  "bbob-biobj-mixint_f056_i05_d040 1.0",
-  "bbob-biobj-mixint_f056_i05_d080 1.0",
-  "bbob-biobj-mixint_f056_i05_d160 1.0",
-  "bbob-biobj-mixint_f056_i06_d005 1.0",
-  "bbob-biobj-mixint_f056_i06_d010 1.0",
-  "bbob-biobj-mixint_f056_i06_d020 1.0",
-  "bbob-biobj-mixint_f056_i06_d040 1.0",
-  "bbob-biobj-mixint_f056_i06_d080 1.0",
-  "bbob-biobj-mixint_f056_i06_d160 1.0",
-  "bbob-biobj-mixint_f056_i07_d005 1.0",
-  "bbob-biobj-mixint_f056_i07_d010 1.0",
-  "bbob-biobj-mixint_f056_i07_d020 1.0",
-  "bbob-biobj-mixint_f056_i07_d040 1.0",
-  "bbob-biobj-mixint_f056_i07_d080 1.0",
-  "bbob-biobj-mixint_f056_i07_d160 1.0",
-  "bbob-biobj-mixint_f056_i08_d005 1.0",
-  "bbob-biobj-mixint_f056_i08_d010 1.0",
-  "bbob-biobj-mixint_f056_i08_d020 1.0",
-  "bbob-biobj-mixint_f056_i08_d040 1.0",
-  "bbob-biobj-mixint_f056_i08_d080 1.0",
-  "bbob-biobj-mixint_f056_i08_d160 1.0",
-  "bbob-biobj-mixint_f056_i09_d005 1.0",
-  "bbob-biobj-mixint_f056_i09_d010 1.0",
-  "bbob-biobj-mixint_f056_i09_d020 1.0",
-  "bbob-biobj-mixint_f056_i09_d040 1.0",
-  "bbob-biobj-mixint_f056_i09_d080 1.0",
-  "bbob-biobj-mixint_f056_i09_d160 1.0",
-  "bbob-biobj-mixint_f056_i10_d005 1.0",
-  "bbob-biobj-mixint_f056_i10_d010 1.0",
-  "bbob-biobj-mixint_f056_i10_d020 1.0",
-  "bbob-biobj-mixint_f056_i10_d040 1.0",
-  "bbob-biobj-mixint_f056_i10_d080 1.0",
-  "bbob-biobj-mixint_f056_i10_d160 1.0",
-  "bbob-biobj-mixint_f056_i11_d005 1.0",
-  "bbob-biobj-mixint_f056_i11_d010 1.0",
-  "bbob-biobj-mixint_f056_i11_d020 1.0",
-  "bbob-biobj-mixint_f056_i11_d040 1.0",
-  "bbob-biobj-mixint_f056_i11_d080 1.0",
-  "bbob-biobj-mixint_f056_i11_d160 1.0",
-  "bbob-biobj-mixint_f056_i12_d005 1.0",
-  "bbob-biobj-mixint_f056_i12_d010 1.0",
-  "bbob-biobj-mixint_f056_i12_d020 1.0",
-  "bbob-biobj-mixint_f056_i12_d040 1.0",
-  "bbob-biobj-mixint_f056_i12_d080 1.0",
-  "bbob-biobj-mixint_f056_i12_d160 1.0",
-  "bbob-biobj-mixint_f056_i13_d005 1.0",
-  "bbob-biobj-mixint_f056_i13_d010 1.0",
-  "bbob-biobj-mixint_f056_i13_d020 1.0",
-  "bbob-biobj-mixint_f056_i13_d040 1.0",
-  "bbob-biobj-mixint_f056_i13_d080 1.0",
-  "bbob-biobj-mixint_f056_i13_d160 1.0",
-  "bbob-biobj-mixint_f056_i14_d005 1.0",
-  "bbob-biobj-mixint_f056_i14_d010 1.0",
-  "bbob-biobj-mixint_f056_i14_d020 1.0",
-  "bbob-biobj-mixint_f056_i14_d040 1.0",
-  "bbob-biobj-mixint_f056_i14_d080 1.0",
-  "bbob-biobj-mixint_f056_i14_d160 1.0",
-  "bbob-biobj-mixint_f056_i15_d005 1.0",
-  "bbob-biobj-mixint_f056_i15_d010 1.0",
-  "bbob-biobj-mixint_f056_i15_d020 1.0",
-  "bbob-biobj-mixint_f056_i15_d040 1.0",
-  "bbob-biobj-mixint_f056_i15_d080 1.0",
-  "bbob-biobj-mixint_f056_i15_d160 1.0",
-  "bbob-biobj-mixint_f057_i01_d005 1.0",
-  "bbob-biobj-mixint_f057_i01_d010 1.0",
-  "bbob-biobj-mixint_f057_i01_d020 1.0",
-  "bbob-biobj-mixint_f057_i01_d040 1.0",
-  "bbob-biobj-mixint_f057_i01_d080 1.0",
-  "bbob-biobj-mixint_f057_i01_d160 1.0",
-  "bbob-biobj-mixint_f057_i02_d005 1.0",
-  "bbob-biobj-mixint_f057_i02_d010 1.0",
-  "bbob-biobj-mixint_f057_i02_d020 1.0",
-  "bbob-biobj-mixint_f057_i02_d040 1.0",
-  "bbob-biobj-mixint_f057_i02_d080 1.0",
-  "bbob-biobj-mixint_f057_i02_d160 1.0",
-  "bbob-biobj-mixint_f057_i03_d005 1.0",
-  "bbob-biobj-mixint_f057_i03_d010 1.0",
-  "bbob-biobj-mixint_f057_i03_d020 1.0",
-  "bbob-biobj-mixint_f057_i03_d040 1.0",
-  "bbob-biobj-mixint_f057_i03_d080 1.0",
-  "bbob-biobj-mixint_f057_i03_d160 1.0",
-  "bbob-biobj-mixint_f057_i04_d005 1.0",
-  "bbob-biobj-mixint_f057_i04_d010 1.0",
-  "bbob-biobj-mixint_f057_i04_d020 1.0",
-  "bbob-biobj-mixint_f057_i04_d040 1.0",
-  "bbob-biobj-mixint_f057_i04_d080 1.0",
-  "bbob-biobj-mixint_f057_i04_d160 1.0",
-  "bbob-biobj-mixint_f057_i05_d005 1.0",
-  "bbob-biobj-mixint_f057_i05_d010 1.0",
-  "bbob-biobj-mixint_f057_i05_d020 1.0",
-  "bbob-biobj-mixint_f057_i05_d040 1.0",
-  "bbob-biobj-mixint_f057_i05_d080 1.0",
-  "bbob-biobj-mixint_f057_i05_d160 1.0",
-  "bbob-biobj-mixint_f057_i06_d005 1.0",
-  "bbob-biobj-mixint_f057_i06_d010 1.0",
-  "bbob-biobj-mixint_f057_i06_d020 1.0",
-  "bbob-biobj-mixint_f057_i06_d040 1.0",
-  "bbob-biobj-mixint_f057_i06_d080 1.0",
-  "bbob-biobj-mixint_f057_i06_d160 1.0",
-  "bbob-biobj-mixint_f057_i07_d005 1.0",
-  "bbob-biobj-mixint_f057_i07_d010 1.0",
-  "bbob-biobj-mixint_f057_i07_d020 1.0",
-  "bbob-biobj-mixint_f057_i07_d040 1.0",
-  "bbob-biobj-mixint_f057_i07_d080 1.0",
-  "bbob-biobj-mixint_f057_i07_d160 1.0",
-  "bbob-biobj-mixint_f057_i08_d005 1.0",
-  "bbob-biobj-mixint_f057_i08_d010 1.0",
-  "bbob-biobj-mixint_f057_i08_d020 1.0",
-  "bbob-biobj-mixint_f057_i08_d040 1.0",
-  "bbob-biobj-mixint_f057_i08_d080 1.0",
-  "bbob-biobj-mixint_f057_i08_d160 1.0",
-  "bbob-biobj-mixint_f057_i09_d005 1.0",
-  "bbob-biobj-mixint_f057_i09_d010 1.0",
-  "bbob-biobj-mixint_f057_i09_d020 1.0",
-  "bbob-biobj-mixint_f057_i09_d040 1.0",
-  "bbob-biobj-mixint_f057_i09_d080 1.0",
-  "bbob-biobj-mixint_f057_i09_d160 1.0",
-  "bbob-biobj-mixint_f057_i10_d005 1.0",
-  "bbob-biobj-mixint_f057_i10_d010 1.0",
-  "bbob-biobj-mixint_f057_i10_d020 1.0",
-  "bbob-biobj-mixint_f057_i10_d040 1.0",
-  "bbob-biobj-mixint_f057_i10_d080 1.0",
-  "bbob-biobj-mixint_f057_i10_d160 1.0",
-  "bbob-biobj-mixint_f057_i11_d005 1.0",
-  "bbob-biobj-mixint_f057_i11_d010 1.0",
-  "bbob-biobj-mixint_f057_i11_d020 1.0",
-  "bbob-biobj-mixint_f057_i11_d040 1.0",
-  "bbob-biobj-mixint_f057_i11_d080 1.0",
-  "bbob-biobj-mixint_f057_i11_d160 1.0",
-  "bbob-biobj-mixint_f057_i12_d005 1.0",
-  "bbob-biobj-mixint_f057_i12_d010 1.0",
-  "bbob-biobj-mixint_f057_i12_d020 1.0",
-  "bbob-biobj-mixint_f057_i12_d040 1.0",
-  "bbob-biobj-mixint_f057_i12_d080 1.0",
-  "bbob-biobj-mixint_f057_i12_d160 1.0",
-  "bbob-biobj-mixint_f057_i13_d005 1.0",
-  "bbob-biobj-mixint_f057_i13_d010 1.0",
-  "bbob-biobj-mixint_f057_i13_d020 1.0",
-  "bbob-biobj-mixint_f057_i13_d040 1.0",
-  "bbob-biobj-mixint_f057_i13_d080 1.0",
-  "bbob-biobj-mixint_f057_i13_d160 1.0",
-  "bbob-biobj-mixint_f057_i14_d005 1.0",
-  "bbob-biobj-mixint_f057_i14_d010 1.0",
-  "bbob-biobj-mixint_f057_i14_d020 1.0",
-  "bbob-biobj-mixint_f057_i14_d040 1.0",
-  "bbob-biobj-mixint_f057_i14_d080 1.0",
-  "bbob-biobj-mixint_f057_i14_d160 1.0",
-  "bbob-biobj-mixint_f057_i15_d005 1.0",
-  "bbob-biobj-mixint_f057_i15_d010 1.0",
-  "bbob-biobj-mixint_f057_i15_d020 1.0",
-  "bbob-biobj-mixint_f057_i15_d040 1.0",
-  "bbob-biobj-mixint_f057_i15_d080 1.0",
-  "bbob-biobj-mixint_f057_i15_d160 1.0",
-  "bbob-biobj-mixint_f058_i01_d005 1.0",
-  "bbob-biobj-mixint_f058_i01_d010 1.0",
-  "bbob-biobj-mixint_f058_i01_d020 1.0",
-  "bbob-biobj-mixint_f058_i01_d040 1.0",
-  "bbob-biobj-mixint_f058_i01_d080 1.0",
-  "bbob-biobj-mixint_f058_i01_d160 1.0",
-  "bbob-biobj-mixint_f058_i02_d005 1.0",
-  "bbob-biobj-mixint_f058_i02_d010 1.0",
-  "bbob-biobj-mixint_f058_i02_d020 1.0",
-  "bbob-biobj-mixint_f058_i02_d040 1.0",
-  "bbob-biobj-mixint_f058_i02_d080 1.0",
-  "bbob-biobj-mixint_f058_i02_d160 1.0",
-  "bbob-biobj-mixint_f058_i03_d005 1.0",
-  "bbob-biobj-mixint_f058_i03_d010 1.0",
-  "bbob-biobj-mixint_f058_i03_d020 1.0",
-  "bbob-biobj-mixint_f058_i03_d040 1.0",
-  "bbob-biobj-mixint_f058_i03_d080 1.0",
-  "bbob-biobj-mixint_f058_i03_d160 1.0",
-  "bbob-biobj-mixint_f058_i04_d005 1.0",
-  "bbob-biobj-mixint_f058_i04_d010 1.0",
-  "bbob-biobj-mixint_f058_i04_d020 1.0",
-  "bbob-biobj-mixint_f058_i04_d040 1.0",
-  "bbob-biobj-mixint_f058_i04_d080 1.0",
-  "bbob-biobj-mixint_f058_i04_d160 1.0",
-  "bbob-biobj-mixint_f058_i05_d005 1.0",
-  "bbob-biobj-mixint_f058_i05_d010 1.0",
-  "bbob-biobj-mixint_f058_i05_d020 1.0",
-  "bbob-biobj-mixint_f058_i05_d040 1.0",
-  "bbob-biobj-mixint_f058_i05_d080 1.0",
-  "bbob-biobj-mixint_f058_i05_d160 1.0",
-  "bbob-biobj-mixint_f058_i06_d005 1.0",
-  "bbob-biobj-mixint_f058_i06_d010 1.0",
-  "bbob-biobj-mixint_f058_i06_d020 1.0",
-  "bbob-biobj-mixint_f058_i06_d040 1.0",
-  "bbob-biobj-mixint_f058_i06_d080 1.0",
-  "bbob-biobj-mixint_f058_i06_d160 1.0",
-  "bbob-biobj-mixint_f058_i07_d005 1.0",
-  "bbob-biobj-mixint_f058_i07_d010 1.0",
-  "bbob-biobj-mixint_f058_i07_d020 1.0",
-  "bbob-biobj-mixint_f058_i07_d040 1.0",
-  "bbob-biobj-mixint_f058_i07_d080 1.0",
-  "bbob-biobj-mixint_f058_i07_d160 1.0",
-  "bbob-biobj-mixint_f058_i08_d005 1.0",
-  "bbob-biobj-mixint_f058_i08_d010 1.0",
-  "bbob-biobj-mixint_f058_i08_d020 1.0",
-  "bbob-biobj-mixint_f058_i08_d040 1.0",
-  "bbob-biobj-mixint_f058_i08_d080 1.0",
-  "bbob-biobj-mixint_f058_i08_d160 1.0",
-  "bbob-biobj-mixint_f058_i09_d005 1.0",
-  "bbob-biobj-mixint_f058_i09_d010 1.0",
-  "bbob-biobj-mixint_f058_i09_d020 1.0",
-  "bbob-biobj-mixint_f058_i09_d040 1.0",
-  "bbob-biobj-mixint_f058_i09_d080 1.0",
-  "bbob-biobj-mixint_f058_i09_d160 1.0",
-  "bbob-biobj-mixint_f058_i10_d005 1.0",
-  "bbob-biobj-mixint_f058_i10_d010 1.0",
-  "bbob-biobj-mixint_f058_i10_d020 1.0",
-  "bbob-biobj-mixint_f058_i10_d040 1.0",
-  "bbob-biobj-mixint_f058_i10_d080 1.0",
-  "bbob-biobj-mixint_f058_i10_d160 1.0",
-  "bbob-biobj-mixint_f058_i11_d005 1.0",
-  "bbob-biobj-mixint_f058_i11_d010 1.0",
-  "bbob-biobj-mixint_f058_i11_d020 1.0",
-  "bbob-biobj-mixint_f058_i11_d040 1.0",
-  "bbob-biobj-mixint_f058_i11_d080 1.0",
-  "bbob-biobj-mixint_f058_i11_d160 1.0",
-  "bbob-biobj-mixint_f058_i12_d005 1.0",
-  "bbob-biobj-mixint_f058_i12_d010 1.0",
-  "bbob-biobj-mixint_f058_i12_d020 1.0",
-  "bbob-biobj-mixint_f058_i12_d040 1.0",
-  "bbob-biobj-mixint_f058_i12_d080 1.0",
-  "bbob-biobj-mixint_f058_i12_d160 1.0",
-  "bbob-biobj-mixint_f058_i13_d005 1.0",
-  "bbob-biobj-mixint_f058_i13_d010 1.0",
-  "bbob-biobj-mixint_f058_i13_d020 1.0",
-  "bbob-biobj-mixint_f058_i13_d040 1.0",
-  "bbob-biobj-mixint_f058_i13_d080 1.0",
-  "bbob-biobj-mixint_f058_i13_d160 1.0",
-  "bbob-biobj-mixint_f058_i14_d005 1.0",
-  "bbob-biobj-mixint_f058_i14_d010 1.0",
-  "bbob-biobj-mixint_f058_i14_d020 1.0",
-  "bbob-biobj-mixint_f058_i14_d040 1.0",
-  "bbob-biobj-mixint_f058_i14_d080 1.0",
-  "bbob-biobj-mixint_f058_i14_d160 1.0",
-  "bbob-biobj-mixint_f058_i15_d005 1.0",
-  "bbob-biobj-mixint_f058_i15_d010 1.0",
-  "bbob-biobj-mixint_f058_i15_d020 1.0",
-  "bbob-biobj-mixint_f058_i15_d040 1.0",
-  "bbob-biobj-mixint_f058_i15_d080 1.0",
-  "bbob-biobj-mixint_f058_i15_d160 1.0",
-  "bbob-biobj-mixint_f059_i01_d005 1.0",
-  "bbob-biobj-mixint_f059_i01_d010 1.0",
-  "bbob-biobj-mixint_f059_i01_d020 1.0",
-  "bbob-biobj-mixint_f059_i01_d040 1.0",
-  "bbob-biobj-mixint_f059_i01_d080 1.0",
-  "bbob-biobj-mixint_f059_i01_d160 1.0",
-  "bbob-biobj-mixint_f059_i02_d005 1.0",
-  "bbob-biobj-mixint_f059_i02_d010 1.0",
-  "bbob-biobj-mixint_f059_i02_d020 1.0",
-  "bbob-biobj-mixint_f059_i02_d040 1.0",
-  "bbob-biobj-mixint_f059_i02_d080 1.0",
-  "bbob-biobj-mixint_f059_i02_d160 1.0",
-  "bbob-biobj-mixint_f059_i03_d005 1.0",
-  "bbob-biobj-mixint_f059_i03_d010 1.0",
-  "bbob-biobj-mixint_f059_i03_d020 1.0",
-  "bbob-biobj-mixint_f059_i03_d040 1.0",
-  "bbob-biobj-mixint_f059_i03_d080 1.0",
-  "bbob-biobj-mixint_f059_i03_d160 1.0",
-  "bbob-biobj-mixint_f059_i04_d005 1.0",
-  "bbob-biobj-mixint_f059_i04_d010 1.0",
-  "bbob-biobj-mixint_f059_i04_d020 1.0",
-  "bbob-biobj-mixint_f059_i04_d040 1.0",
-  "bbob-biobj-mixint_f059_i04_d080 1.0",
-  "bbob-biobj-mixint_f059_i04_d160 1.0",
-  "bbob-biobj-mixint_f059_i05_d005 1.0",
-  "bbob-biobj-mixint_f059_i05_d010 1.0",
-  "bbob-biobj-mixint_f059_i05_d020 1.0",
-  "bbob-biobj-mixint_f059_i05_d040 1.0",
-  "bbob-biobj-mixint_f059_i05_d080 1.0",
-  "bbob-biobj-mixint_f059_i05_d160 1.0",
-  "bbob-biobj-mixint_f059_i06_d005 1.0",
-  "bbob-biobj-mixint_f059_i06_d010 1.0",
-  "bbob-biobj-mixint_f059_i06_d020 1.0",
-  "bbob-biobj-mixint_f059_i06_d040 1.0",
-  "bbob-biobj-mixint_f059_i06_d080 1.0",
-  "bbob-biobj-mixint_f059_i06_d160 1.0",
-  "bbob-biobj-mixint_f059_i07_d005 1.0",
-  "bbob-biobj-mixint_f059_i07_d010 1.0",
-  "bbob-biobj-mixint_f059_i07_d020 1.0",
-  "bbob-biobj-mixint_f059_i07_d040 1.0",
-  "bbob-biobj-mixint_f059_i07_d080 1.0",
-  "bbob-biobj-mixint_f059_i07_d160 1.0",
-  "bbob-biobj-mixint_f059_i08_d005 1.0",
-  "bbob-biobj-mixint_f059_i08_d010 1.0",
-  "bbob-biobj-mixint_f059_i08_d020 1.0",
-  "bbob-biobj-mixint_f059_i08_d040 1.0",
-  "bbob-biobj-mixint_f059_i08_d080 1.0",
-  "bbob-biobj-mixint_f059_i08_d160 1.0",
-  "bbob-biobj-mixint_f059_i09_d005 1.0",
-  "bbob-biobj-mixint_f059_i09_d010 1.0",
-  "bbob-biobj-mixint_f059_i09_d020 1.0",
-  "bbob-biobj-mixint_f059_i09_d040 1.0",
-  "bbob-biobj-mixint_f059_i09_d080 1.0",
-  "bbob-biobj-mixint_f059_i09_d160 1.0",
-  "bbob-biobj-mixint_f059_i10_d005 1.0",
-  "bbob-biobj-mixint_f059_i10_d010 1.0",
-  "bbob-biobj-mixint_f059_i10_d020 1.0",
-  "bbob-biobj-mixint_f059_i10_d040 1.0",
-  "bbob-biobj-mixint_f059_i10_d080 1.0",
-  "bbob-biobj-mixint_f059_i10_d160 1.0",
-  "bbob-biobj-mixint_f059_i11_d005 1.0",
-  "bbob-biobj-mixint_f059_i11_d010 1.0",
-  "bbob-biobj-mixint_f059_i11_d020 1.0",
-  "bbob-biobj-mixint_f059_i11_d040 1.0",
-  "bbob-biobj-mixint_f059_i11_d080 1.0",
-  "bbob-biobj-mixint_f059_i11_d160 1.0",
-  "bbob-biobj-mixint_f059_i12_d005 1.0",
-  "bbob-biobj-mixint_f059_i12_d010 1.0",
-  "bbob-biobj-mixint_f059_i12_d020 1.0",
-  "bbob-biobj-mixint_f059_i12_d040 1.0",
-  "bbob-biobj-mixint_f059_i12_d080 1.0",
-  "bbob-biobj-mixint_f059_i12_d160 1.0",
-  "bbob-biobj-mixint_f059_i13_d005 1.0",
-  "bbob-biobj-mixint_f059_i13_d010 1.0",
-  "bbob-biobj-mixint_f059_i13_d020 1.0",
-  "bbob-biobj-mixint_f059_i13_d040 1.0",
-  "bbob-biobj-mixint_f059_i13_d080 1.0",
-  "bbob-biobj-mixint_f059_i13_d160 1.0",
-  "bbob-biobj-mixint_f059_i14_d005 1.0",
-  "bbob-biobj-mixint_f059_i14_d010 1.0",
-  "bbob-biobj-mixint_f059_i14_d020 1.0",
-  "bbob-biobj-mixint_f059_i14_d040 1.0",
-  "bbob-biobj-mixint_f059_i14_d080 1.0",
-  "bbob-biobj-mixint_f059_i14_d160 1.0",
-  "bbob-biobj-mixint_f059_i15_d005 1.0",
-  "bbob-biobj-mixint_f059_i15_d010 1.0",
-  "bbob-biobj-mixint_f059_i15_d020 1.0",
-  "bbob-biobj-mixint_f059_i15_d040 1.0",
-  "bbob-biobj-mixint_f059_i15_d080 1.0",
-  "bbob-biobj-mixint_f059_i15_d160 1.0",
-  "bbob-biobj-mixint_f060_i01_d005 1.0",
-  "bbob-biobj-mixint_f060_i01_d010 1.0",
-  "bbob-biobj-mixint_f060_i01_d020 1.0",
-  "bbob-biobj-mixint_f060_i01_d040 1.0",
-  "bbob-biobj-mixint_f060_i01_d080 1.0",
-  "bbob-biobj-mixint_f060_i01_d160 1.0",
-  "bbob-biobj-mixint_f060_i02_d005 1.0",
-  "bbob-biobj-mixint_f060_i02_d010 1.0",
-  "bbob-biobj-mixint_f060_i02_d020 1.0",
-  "bbob-biobj-mixint_f060_i02_d040 1.0",
-  "bbob-biobj-mixint_f060_i02_d080 1.0",
-  "bbob-biobj-mixint_f060_i02_d160 1.0",
-  "bbob-biobj-mixint_f060_i03_d005 1.0",
-  "bbob-biobj-mixint_f060_i03_d010 1.0",
-  "bbob-biobj-mixint_f060_i03_d020 1.0",
-  "bbob-biobj-mixint_f060_i03_d040 1.0",
-  "bbob-biobj-mixint_f060_i03_d080 1.0",
-  "bbob-biobj-mixint_f060_i03_d160 1.0",
-  "bbob-biobj-mixint_f060_i04_d005 1.0",
-  "bbob-biobj-mixint_f060_i04_d010 1.0",
-  "bbob-biobj-mixint_f060_i04_d020 1.0",
-  "bbob-biobj-mixint_f060_i04_d040 1.0",
-  "bbob-biobj-mixint_f060_i04_d080 1.0",
-  "bbob-biobj-mixint_f060_i04_d160 1.0",
-  "bbob-biobj-mixint_f060_i05_d005 1.0",
-  "bbob-biobj-mixint_f060_i05_d010 1.0",
-  "bbob-biobj-mixint_f060_i05_d020 1.0",
-  "bbob-biobj-mixint_f060_i05_d040 1.0",
-  "bbob-biobj-mixint_f060_i05_d080 1.0",
-  "bbob-biobj-mixint_f060_i05_d160 1.0",
-  "bbob-biobj-mixint_f060_i06_d005 1.0",
-  "bbob-biobj-mixint_f060_i06_d010 1.0",
-  "bbob-biobj-mixint_f060_i06_d020 1.0",
-  "bbob-biobj-mixint_f060_i06_d040 1.0",
-  "bbob-biobj-mixint_f060_i06_d080 1.0",
-  "bbob-biobj-mixint_f060_i06_d160 1.0",
-  "bbob-biobj-mixint_f060_i07_d005 1.0",
-  "bbob-biobj-mixint_f060_i07_d010 1.0",
-  "bbob-biobj-mixint_f060_i07_d020 1.0",
-  "bbob-biobj-mixint_f060_i07_d040 1.0",
-  "bbob-biobj-mixint_f060_i07_d080 1.0",
-  "bbob-biobj-mixint_f060_i07_d160 1.0",
-  "bbob-biobj-mixint_f060_i08_d005 1.0",
-  "bbob-biobj-mixint_f060_i08_d010 1.0",
-  "bbob-biobj-mixint_f060_i08_d020 1.0",
-  "bbob-biobj-mixint_f060_i08_d040 1.0",
-  "bbob-biobj-mixint_f060_i08_d080 1.0",
-  "bbob-biobj-mixint_f060_i08_d160 1.0",
-  "bbob-biobj-mixint_f060_i09_d005 1.0",
-  "bbob-biobj-mixint_f060_i09_d010 1.0",
-  "bbob-biobj-mixint_f060_i09_d020 1.0",
-  "bbob-biobj-mixint_f060_i09_d040 1.0",
-  "bbob-biobj-mixint_f060_i09_d080 1.0",
-  "bbob-biobj-mixint_f060_i09_d160 1.0",
-  "bbob-biobj-mixint_f060_i10_d005 1.0",
-  "bbob-biobj-mixint_f060_i10_d010 1.0",
-  "bbob-biobj-mixint_f060_i10_d020 1.0",
-  "bbob-biobj-mixint_f060_i10_d040 1.0",
-  "bbob-biobj-mixint_f060_i10_d080 1.0",
-  "bbob-biobj-mixint_f060_i10_d160 1.0",
-  "bbob-biobj-mixint_f060_i11_d005 1.0",
-  "bbob-biobj-mixint_f060_i11_d010 1.0",
-  "bbob-biobj-mixint_f060_i11_d020 1.0",
-  "bbob-biobj-mixint_f060_i11_d040 1.0",
-  "bbob-biobj-mixint_f060_i11_d080 1.0",
-  "bbob-biobj-mixint_f060_i11_d160 1.0",
-  "bbob-biobj-mixint_f060_i12_d005 1.0",
-  "bbob-biobj-mixint_f060_i12_d010 1.0",
-  "bbob-biobj-mixint_f060_i12_d020 1.0",
-  "bbob-biobj-mixint_f060_i12_d040 1.0",
-  "bbob-biobj-mixint_f060_i12_d080 1.0",
-  "bbob-biobj-mixint_f060_i12_d160 1.0",
-  "bbob-biobj-mixint_f060_i13_d005 1.0",
-  "bbob-biobj-mixint_f060_i13_d010 1.0",
-  "bbob-biobj-mixint_f060_i13_d020 1.0",
-  "bbob-biobj-mixint_f060_i13_d040 1.0",
-  "bbob-biobj-mixint_f060_i13_d080 1.0",
-  "bbob-biobj-mixint_f060_i13_d160 1.0",
-  "bbob-biobj-mixint_f060_i14_d005 1.0",
-  "bbob-biobj-mixint_f060_i14_d010 1.0",
-  "bbob-biobj-mixint_f060_i14_d020 1.0",
-  "bbob-biobj-mixint_f060_i14_d040 1.0",
-  "bbob-biobj-mixint_f060_i14_d080 1.0",
-  "bbob-biobj-mixint_f060_i14_d160 1.0",
-  "bbob-biobj-mixint_f060_i15_d005 1.0",
-  "bbob-biobj-mixint_f060_i15_d010 1.0",
-  "bbob-biobj-mixint_f060_i15_d020 1.0",
-  "bbob-biobj-mixint_f060_i15_d040 1.0",
-  "bbob-biobj-mixint_f060_i15_d080 1.0",
-  "bbob-biobj-mixint_f060_i15_d160 1.0",
-  "bbob-biobj-mixint_f061_i01_d005 1.0",
-  "bbob-biobj-mixint_f061_i01_d010 1.0",
-  "bbob-biobj-mixint_f061_i01_d020 1.0",
-  "bbob-biobj-mixint_f061_i01_d040 1.0",
-  "bbob-biobj-mixint_f061_i01_d080 1.0",
-  "bbob-biobj-mixint_f061_i01_d160 1.0",
-  "bbob-biobj-mixint_f061_i02_d005 1.0",
-  "bbob-biobj-mixint_f061_i02_d010 1.0",
-  "bbob-biobj-mixint_f061_i02_d020 1.0",
-  "bbob-biobj-mixint_f061_i02_d040 1.0",
-  "bbob-biobj-mixint_f061_i02_d080 1.0",
-  "bbob-biobj-mixint_f061_i02_d160 1.0",
-  "bbob-biobj-mixint_f061_i03_d005 1.0",
-  "bbob-biobj-mixint_f061_i03_d010 1.0",
-  "bbob-biobj-mixint_f061_i03_d020 1.0",
-  "bbob-biobj-mixint_f061_i03_d040 1.0",
-  "bbob-biobj-mixint_f061_i03_d080 1.0",
-  "bbob-biobj-mixint_f061_i03_d160 1.0",
-  "bbob-biobj-mixint_f061_i04_d005 1.0",
-  "bbob-biobj-mixint_f061_i04_d010 1.0",
-  "bbob-biobj-mixint_f061_i04_d020 1.0",
-  "bbob-biobj-mixint_f061_i04_d040 1.0",
-  "bbob-biobj-mixint_f061_i04_d080 1.0",
-  "bbob-biobj-mixint_f061_i04_d160 1.0",
-  "bbob-biobj-mixint_f061_i05_d005 1.0",
-  "bbob-biobj-mixint_f061_i05_d010 1.0",
-  "bbob-biobj-mixint_f061_i05_d020 1.0",
-  "bbob-biobj-mixint_f061_i05_d040 1.0",
-  "bbob-biobj-mixint_f061_i05_d080 1.0",
-  "bbob-biobj-mixint_f061_i05_d160 1.0",
-  "bbob-biobj-mixint_f061_i06_d005 1.0",
-  "bbob-biobj-mixint_f061_i06_d010 1.0",
-  "bbob-biobj-mixint_f061_i06_d020 1.0",
-  "bbob-biobj-mixint_f061_i06_d040 1.0",
-  "bbob-biobj-mixint_f061_i06_d080 1.0",
-  "bbob-biobj-mixint_f061_i06_d160 1.0",
-  "bbob-biobj-mixint_f061_i07_d005 1.0",
-  "bbob-biobj-mixint_f061_i07_d010 1.0",
-  "bbob-biobj-mixint_f061_i07_d020 1.0",
-  "bbob-biobj-mixint_f061_i07_d040 1.0",
-  "bbob-biobj-mixint_f061_i07_d080 1.0",
-  "bbob-biobj-mixint_f061_i07_d160 1.0",
-  "bbob-biobj-mixint_f061_i08_d005 1.0",
-  "bbob-biobj-mixint_f061_i08_d010 1.0",
-  "bbob-biobj-mixint_f061_i08_d020 1.0",
-  "bbob-biobj-mixint_f061_i08_d040 1.0",
-  "bbob-biobj-mixint_f061_i08_d080 1.0",
-  "bbob-biobj-mixint_f061_i08_d160 1.0",
-  "bbob-biobj-mixint_f061_i09_d005 1.0",
-  "bbob-biobj-mixint_f061_i09_d010 1.0",
-  "bbob-biobj-mixint_f061_i09_d020 1.0",
-  "bbob-biobj-mixint_f061_i09_d040 1.0",
-  "bbob-biobj-mixint_f061_i09_d080 1.0",
-  "bbob-biobj-mixint_f061_i09_d160 1.0",
-  "bbob-biobj-mixint_f061_i10_d005 1.0",
-  "bbob-biobj-mixint_f061_i10_d010 1.0",
-  "bbob-biobj-mixint_f061_i10_d020 1.0",
-  "bbob-biobj-mixint_f061_i10_d040 1.0",
-  "bbob-biobj-mixint_f061_i10_d080 1.0",
-  "bbob-biobj-mixint_f061_i10_d160 1.0",
-  "bbob-biobj-mixint_f061_i11_d005 1.0",
-  "bbob-biobj-mixint_f061_i11_d010 1.0",
-  "bbob-biobj-mixint_f061_i11_d020 1.0",
-  "bbob-biobj-mixint_f061_i11_d040 1.0",
-  "bbob-biobj-mixint_f061_i11_d080 1.0",
-  "bbob-biobj-mixint_f061_i11_d160 1.0",
-  "bbob-biobj-mixint_f061_i12_d005 1.0",
-  "bbob-biobj-mixint_f061_i12_d010 1.0",
-  "bbob-biobj-mixint_f061_i12_d020 1.0",
-  "bbob-biobj-mixint_f061_i12_d040 1.0",
-  "bbob-biobj-mixint_f061_i12_d080 1.0",
-  "bbob-biobj-mixint_f061_i12_d160 1.0",
-  "bbob-biobj-mixint_f061_i13_d005 1.0",
-  "bbob-biobj-mixint_f061_i13_d010 1.0",
-  "bbob-biobj-mixint_f061_i13_d020 1.0",
-  "bbob-biobj-mixint_f061_i13_d040 1.0",
-  "bbob-biobj-mixint_f061_i13_d080 1.0",
-  "bbob-biobj-mixint_f061_i13_d160 1.0",
-  "bbob-biobj-mixint_f061_i14_d005 1.0",
-  "bbob-biobj-mixint_f061_i14_d010 1.0",
-  "bbob-biobj-mixint_f061_i14_d020 1.0",
-  "bbob-biobj-mixint_f061_i14_d040 1.0",
-  "bbob-biobj-mixint_f061_i14_d080 1.0",
-  "bbob-biobj-mixint_f061_i14_d160 1.0",
-  "bbob-biobj-mixint_f061_i15_d005 1.0",
-  "bbob-biobj-mixint_f061_i15_d010 1.0",
-  "bbob-biobj-mixint_f061_i15_d020 1.0",
-  "bbob-biobj-mixint_f061_i15_d040 1.0",
-  "bbob-biobj-mixint_f061_i15_d080 1.0",
-  "bbob-biobj-mixint_f061_i15_d160 1.0",
-  "bbob-biobj-mixint_f062_i01_d005 1.0",
-  "bbob-biobj-mixint_f062_i01_d010 1.0",
-  "bbob-biobj-mixint_f062_i01_d020 1.0",
-  "bbob-biobj-mixint_f062_i01_d040 1.0",
-  "bbob-biobj-mixint_f062_i01_d080 1.0",
-  "bbob-biobj-mixint_f062_i01_d160 1.0",
-  "bbob-biobj-mixint_f062_i02_d005 1.0",
-  "bbob-biobj-mixint_f062_i02_d010 1.0",
-  "bbob-biobj-mixint_f062_i02_d020 1.0",
-  "bbob-biobj-mixint_f062_i02_d040 1.0",
-  "bbob-biobj-mixint_f062_i02_d080 1.0",
-  "bbob-biobj-mixint_f062_i02_d160 1.0",
-  "bbob-biobj-mixint_f062_i03_d005 1.0",
-  "bbob-biobj-mixint_f062_i03_d010 1.0",
-  "bbob-biobj-mixint_f062_i03_d020 1.0",
-  "bbob-biobj-mixint_f062_i03_d040 1.0",
-  "bbob-biobj-mixint_f062_i03_d080 1.0",
-  "bbob-biobj-mixint_f062_i03_d160 1.0",
-  "bbob-biobj-mixint_f062_i04_d005 1.0",
-  "bbob-biobj-mixint_f062_i04_d010 1.0",
-  "bbob-biobj-mixint_f062_i04_d020 1.0",
-  "bbob-biobj-mixint_f062_i04_d040 1.0",
-  "bbob-biobj-mixint_f062_i04_d080 1.0",
-  "bbob-biobj-mixint_f062_i04_d160 1.0",
-  "bbob-biobj-mixint_f062_i05_d005 1.0",
-  "bbob-biobj-mixint_f062_i05_d010 1.0",
-  "bbob-biobj-mixint_f062_i05_d020 1.0",
-  "bbob-biobj-mixint_f062_i05_d040 1.0",
-  "bbob-biobj-mixint_f062_i05_d080 1.0",
-  "bbob-biobj-mixint_f062_i05_d160 1.0",
-  "bbob-biobj-mixint_f062_i06_d005 1.0",
-  "bbob-biobj-mixint_f062_i06_d010 1.0",
-  "bbob-biobj-mixint_f062_i06_d020 1.0",
-  "bbob-biobj-mixint_f062_i06_d040 1.0",
-  "bbob-biobj-mixint_f062_i06_d080 1.0",
-  "bbob-biobj-mixint_f062_i06_d160 1.0",
-  "bbob-biobj-mixint_f062_i07_d005 1.0",
-  "bbob-biobj-mixint_f062_i07_d010 1.0",
-  "bbob-biobj-mixint_f062_i07_d020 1.0",
-  "bbob-biobj-mixint_f062_i07_d040 1.0",
-  "bbob-biobj-mixint_f062_i07_d080 1.0",
-  "bbob-biobj-mixint_f062_i07_d160 1.0",
-  "bbob-biobj-mixint_f062_i08_d005 1.0",
-  "bbob-biobj-mixint_f062_i08_d010 1.0",
-  "bbob-biobj-mixint_f062_i08_d020 1.0",
-  "bbob-biobj-mixint_f062_i08_d040 1.0",
-  "bbob-biobj-mixint_f062_i08_d080 1.0",
-  "bbob-biobj-mixint_f062_i08_d160 1.0",
-  "bbob-biobj-mixint_f062_i09_d005 1.0",
-  "bbob-biobj-mixint_f062_i09_d010 1.0",
-  "bbob-biobj-mixint_f062_i09_d020 1.0",
-  "bbob-biobj-mixint_f062_i09_d040 1.0",
-  "bbob-biobj-mixint_f062_i09_d080 1.0",
-  "bbob-biobj-mixint_f062_i09_d160 1.0",
-  "bbob-biobj-mixint_f062_i10_d005 1.0",
-  "bbob-biobj-mixint_f062_i10_d010 1.0",
-  "bbob-biobj-mixint_f062_i10_d020 1.0",
-  "bbob-biobj-mixint_f062_i10_d040 1.0",
-  "bbob-biobj-mixint_f062_i10_d080 1.0",
-  "bbob-biobj-mixint_f062_i10_d160 1.0",
-  "bbob-biobj-mixint_f062_i11_d005 1.0",
-  "bbob-biobj-mixint_f062_i11_d010 1.0",
-  "bbob-biobj-mixint_f062_i11_d020 1.0",
-  "bbob-biobj-mixint_f062_i11_d040 1.0",
-  "bbob-biobj-mixint_f062_i11_d080 1.0",
-  "bbob-biobj-mixint_f062_i11_d160 1.0",
-  "bbob-biobj-mixint_f062_i12_d005 1.0",
-  "bbob-biobj-mixint_f062_i12_d010 1.0",
-  "bbob-biobj-mixint_f062_i12_d020 1.0",
-  "bbob-biobj-mixint_f062_i12_d040 1.0",
-  "bbob-biobj-mixint_f062_i12_d080 1.0",
-  "bbob-biobj-mixint_f062_i12_d160 1.0",
-  "bbob-biobj-mixint_f062_i13_d005 1.0",
-  "bbob-biobj-mixint_f062_i13_d010 1.0",
-  "bbob-biobj-mixint_f062_i13_d020 1.0",
-  "bbob-biobj-mixint_f062_i13_d040 1.0",
-  "bbob-biobj-mixint_f062_i13_d080 1.0",
-  "bbob-biobj-mixint_f062_i13_d160 1.0",
-  "bbob-biobj-mixint_f062_i14_d005 1.0",
-  "bbob-biobj-mixint_f062_i14_d010 1.0",
-  "bbob-biobj-mixint_f062_i14_d020 1.0",
-  "bbob-biobj-mixint_f062_i14_d040 1.0",
-  "bbob-biobj-mixint_f062_i14_d080 1.0",
-  "bbob-biobj-mixint_f062_i14_d160 1.0",
-  "bbob-biobj-mixint_f062_i15_d005 1.0",
-  "bbob-biobj-mixint_f062_i15_d010 1.0",
-  "bbob-biobj-mixint_f062_i15_d020 1.0",
-  "bbob-biobj-mixint_f062_i15_d040 1.0",
-  "bbob-biobj-mixint_f062_i15_d080 1.0",
-  "bbob-biobj-mixint_f062_i15_d160 1.0",
-  "bbob-biobj-mixint_f063_i01_d005 1.0",
-  "bbob-biobj-mixint_f063_i01_d010 1.0",
-  "bbob-biobj-mixint_f063_i01_d020 1.0",
-  "bbob-biobj-mixint_f063_i01_d040 1.0",
-  "bbob-biobj-mixint_f063_i01_d080 1.0",
-  "bbob-biobj-mixint_f063_i01_d160 1.0",
-  "bbob-biobj-mixint_f063_i02_d005 1.0",
-  "bbob-biobj-mixint_f063_i02_d010 1.0",
-  "bbob-biobj-mixint_f063_i02_d020 1.0",
-  "bbob-biobj-mixint_f063_i02_d040 1.0",
-  "bbob-biobj-mixint_f063_i02_d080 1.0",
-  "bbob-biobj-mixint_f063_i02_d160 1.0",
-  "bbob-biobj-mixint_f063_i03_d005 1.0",
-  "bbob-biobj-mixint_f063_i03_d010 1.0",
-  "bbob-biobj-mixint_f063_i03_d020 1.0",
-  "bbob-biobj-mixint_f063_i03_d040 1.0",
-  "bbob-biobj-mixint_f063_i03_d080 1.0",
-  "bbob-biobj-mixint_f063_i03_d160 1.0",
-  "bbob-biobj-mixint_f063_i04_d005 1.0",
-  "bbob-biobj-mixint_f063_i04_d010 1.0",
-  "bbob-biobj-mixint_f063_i04_d020 1.0",
-  "bbob-biobj-mixint_f063_i04_d040 1.0",
-  "bbob-biobj-mixint_f063_i04_d080 1.0",
-  "bbob-biobj-mixint_f063_i04_d160 1.0",
-  "bbob-biobj-mixint_f063_i05_d005 1.0",
-  "bbob-biobj-mixint_f063_i05_d010 1.0",
-  "bbob-biobj-mixint_f063_i05_d020 1.0",
-  "bbob-biobj-mixint_f063_i05_d040 1.0",
-  "bbob-biobj-mixint_f063_i05_d080 1.0",
-  "bbob-biobj-mixint_f063_i05_d160 1.0",
-  "bbob-biobj-mixint_f063_i06_d005 1.0",
-  "bbob-biobj-mixint_f063_i06_d010 1.0",
-  "bbob-biobj-mixint_f063_i06_d020 1.0",
-  "bbob-biobj-mixint_f063_i06_d040 1.0",
-  "bbob-biobj-mixint_f063_i06_d080 1.0",
-  "bbob-biobj-mixint_f063_i06_d160 1.0",
-  "bbob-biobj-mixint_f063_i07_d005 1.0",
-  "bbob-biobj-mixint_f063_i07_d010 1.0",
-  "bbob-biobj-mixint_f063_i07_d020 1.0",
-  "bbob-biobj-mixint_f063_i07_d040 1.0",
-  "bbob-biobj-mixint_f063_i07_d080 1.0",
-  "bbob-biobj-mixint_f063_i07_d160 1.0",
-  "bbob-biobj-mixint_f063_i08_d005 1.0",
-  "bbob-biobj-mixint_f063_i08_d010 1.0",
-  "bbob-biobj-mixint_f063_i08_d020 1.0",
-  "bbob-biobj-mixint_f063_i08_d040 1.0",
-  "bbob-biobj-mixint_f063_i08_d080 1.0",
-  "bbob-biobj-mixint_f063_i08_d160 1.0",
-  "bbob-biobj-mixint_f063_i09_d005 1.0",
-  "bbob-biobj-mixint_f063_i09_d010 1.0",
-  "bbob-biobj-mixint_f063_i09_d020 1.0",
-  "bbob-biobj-mixint_f063_i09_d040 1.0",
-  "bbob-biobj-mixint_f063_i09_d080 1.0",
-  "bbob-biobj-mixint_f063_i09_d160 1.0",
-  "bbob-biobj-mixint_f063_i10_d005 1.0",
-  "bbob-biobj-mixint_f063_i10_d010 1.0",
-  "bbob-biobj-mixint_f063_i10_d020 1.0",
-  "bbob-biobj-mixint_f063_i10_d040 1.0",
-  "bbob-biobj-mixint_f063_i10_d080 1.0",
-  "bbob-biobj-mixint_f063_i10_d160 1.0",
-  "bbob-biobj-mixint_f063_i11_d005 1.0",
-  "bbob-biobj-mixint_f063_i11_d010 1.0",
-  "bbob-biobj-mixint_f063_i11_d020 1.0",
-  "bbob-biobj-mixint_f063_i11_d040 1.0",
-  "bbob-biobj-mixint_f063_i11_d080 1.0",
-  "bbob-biobj-mixint_f063_i11_d160 1.0",
-  "bbob-biobj-mixint_f063_i12_d005 1.0",
-  "bbob-biobj-mixint_f063_i12_d010 1.0",
-  "bbob-biobj-mixint_f063_i12_d020 1.0",
-  "bbob-biobj-mixint_f063_i12_d040 1.0",
-  "bbob-biobj-mixint_f063_i12_d080 1.0",
-  "bbob-biobj-mixint_f063_i12_d160 1.0",
-  "bbob-biobj-mixint_f063_i13_d005 1.0",
-  "bbob-biobj-mixint_f063_i13_d010 1.0",
-  "bbob-biobj-mixint_f063_i13_d020 1.0",
-  "bbob-biobj-mixint_f063_i13_d040 1.0",
-  "bbob-biobj-mixint_f063_i13_d080 1.0",
-  "bbob-biobj-mixint_f063_i13_d160 1.0",
-  "bbob-biobj-mixint_f063_i14_d005 1.0",
-  "bbob-biobj-mixint_f063_i14_d010 1.0",
-  "bbob-biobj-mixint_f063_i14_d020 1.0",
-  "bbob-biobj-mixint_f063_i14_d040 1.0",
-  "bbob-biobj-mixint_f063_i14_d080 1.0",
-  "bbob-biobj-mixint_f063_i14_d160 1.0",
-  "bbob-biobj-mixint_f063_i15_d005 1.0",
-  "bbob-biobj-mixint_f063_i15_d010 1.0",
-  "bbob-biobj-mixint_f063_i15_d020 1.0",
-  "bbob-biobj-mixint_f063_i15_d040 1.0",
-  "bbob-biobj-mixint_f063_i15_d080 1.0",
-  "bbob-biobj-mixint_f063_i15_d160 1.0",
-  "bbob-biobj-mixint_f064_i01_d005 1.0",
-  "bbob-biobj-mixint_f064_i01_d010 1.0",
-  "bbob-biobj-mixint_f064_i01_d020 1.0",
-  "bbob-biobj-mixint_f064_i01_d040 1.0",
-  "bbob-biobj-mixint_f064_i01_d080 1.0",
-  "bbob-biobj-mixint_f064_i01_d160 1.0",
-  "bbob-biobj-mixint_f064_i02_d005 1.0",
-  "bbob-biobj-mixint_f064_i02_d010 1.0",
-  "bbob-biobj-mixint_f064_i02_d020 1.0",
-  "bbob-biobj-mixint_f064_i02_d040 1.0",
-  "bbob-biobj-mixint_f064_i02_d080 1.0",
-  "bbob-biobj-mixint_f064_i02_d160 1.0",
-  "bbob-biobj-mixint_f064_i03_d005 1.0",
-  "bbob-biobj-mixint_f064_i03_d010 1.0",
-  "bbob-biobj-mixint_f064_i03_d020 1.0",
-  "bbob-biobj-mixint_f064_i03_d040 1.0",
-  "bbob-biobj-mixint_f064_i03_d080 1.0",
-  "bbob-biobj-mixint_f064_i03_d160 1.0",
-  "bbob-biobj-mixint_f064_i04_d005 1.0",
-  "bbob-biobj-mixint_f064_i04_d010 1.0",
-  "bbob-biobj-mixint_f064_i04_d020 1.0",
-  "bbob-biobj-mixint_f064_i04_d040 1.0",
-  "bbob-biobj-mixint_f064_i04_d080 1.0",
-  "bbob-biobj-mixint_f064_i04_d160 1.0",
-  "bbob-biobj-mixint_f064_i05_d005 1.0",
-  "bbob-biobj-mixint_f064_i05_d010 1.0",
-  "bbob-biobj-mixint_f064_i05_d020 1.0",
-  "bbob-biobj-mixint_f064_i05_d040 1.0",
-  "bbob-biobj-mixint_f064_i05_d080 1.0",
-  "bbob-biobj-mixint_f064_i05_d160 1.0",
-  "bbob-biobj-mixint_f064_i06_d005 1.0",
-  "bbob-biobj-mixint_f064_i06_d010 1.0",
-  "bbob-biobj-mixint_f064_i06_d020 1.0",
-  "bbob-biobj-mixint_f064_i06_d040 1.0",
-  "bbob-biobj-mixint_f064_i06_d080 1.0",
-  "bbob-biobj-mixint_f064_i06_d160 1.0",
-  "bbob-biobj-mixint_f064_i07_d005 1.0",
-  "bbob-biobj-mixint_f064_i07_d010 1.0",
-  "bbob-biobj-mixint_f064_i07_d020 1.0",
-  "bbob-biobj-mixint_f064_i07_d040 1.0",
-  "bbob-biobj-mixint_f064_i07_d080 1.0",
-  "bbob-biobj-mixint_f064_i07_d160 1.0",
-  "bbob-biobj-mixint_f064_i08_d005 1.0",
-  "bbob-biobj-mixint_f064_i08_d010 1.0",
-  "bbob-biobj-mixint_f064_i08_d020 1.0",
-  "bbob-biobj-mixint_f064_i08_d040 1.0",
-  "bbob-biobj-mixint_f064_i08_d080 1.0",
-  "bbob-biobj-mixint_f064_i08_d160 1.0",
-  "bbob-biobj-mixint_f064_i09_d005 1.0",
-  "bbob-biobj-mixint_f064_i09_d010 1.0",
-  "bbob-biobj-mixint_f064_i09_d020 1.0",
-  "bbob-biobj-mixint_f064_i09_d040 1.0",
-  "bbob-biobj-mixint_f064_i09_d080 1.0",
-  "bbob-biobj-mixint_f064_i09_d160 1.0",
-  "bbob-biobj-mixint_f064_i10_d005 1.0",
-  "bbob-biobj-mixint_f064_i10_d010 1.0",
-  "bbob-biobj-mixint_f064_i10_d020 1.0",
-  "bbob-biobj-mixint_f064_i10_d040 1.0",
-  "bbob-biobj-mixint_f064_i10_d080 1.0",
-  "bbob-biobj-mixint_f064_i10_d160 1.0",
-  "bbob-biobj-mixint_f064_i11_d005 1.0",
-  "bbob-biobj-mixint_f064_i11_d010 1.0",
-  "bbob-biobj-mixint_f064_i11_d020 1.0",
-  "bbob-biobj-mixint_f064_i11_d040 1.0",
-  "bbob-biobj-mixint_f064_i11_d080 1.0",
-  "bbob-biobj-mixint_f064_i11_d160 1.0",
-  "bbob-biobj-mixint_f064_i12_d005 1.0",
-  "bbob-biobj-mixint_f064_i12_d010 1.0",
-  "bbob-biobj-mixint_f064_i12_d020 1.0",
-  "bbob-biobj-mixint_f064_i12_d040 1.0",
-  "bbob-biobj-mixint_f064_i12_d080 1.0",
-  "bbob-biobj-mixint_f064_i12_d160 1.0",
-  "bbob-biobj-mixint_f064_i13_d005 1.0",
-  "bbob-biobj-mixint_f064_i13_d010 1.0",
-  "bbob-biobj-mixint_f064_i13_d020 1.0",
-  "bbob-biobj-mixint_f064_i13_d040 1.0",
-  "bbob-biobj-mixint_f064_i13_d080 1.0",
-  "bbob-biobj-mixint_f064_i13_d160 1.0",
-  "bbob-biobj-mixint_f064_i14_d005 1.0",
-  "bbob-biobj-mixint_f064_i14_d010 1.0",
-  "bbob-biobj-mixint_f064_i14_d020 1.0",
-  "bbob-biobj-mixint_f064_i14_d040 1.0",
-  "bbob-biobj-mixint_f064_i14_d080 1.0",
-  "bbob-biobj-mixint_f064_i14_d160 1.0",
-  "bbob-biobj-mixint_f064_i15_d005 1.0",
-  "bbob-biobj-mixint_f064_i15_d010 1.0",
-  "bbob-biobj-mixint_f064_i15_d020 1.0",
-  "bbob-biobj-mixint_f064_i15_d040 1.0",
-  "bbob-biobj-mixint_f064_i15_d080 1.0",
-  "bbob-biobj-mixint_f064_i15_d160 1.0",
-  "bbob-biobj-mixint_f065_i01_d005 1.0",
-  "bbob-biobj-mixint_f065_i01_d010 1.0",
-  "bbob-biobj-mixint_f065_i01_d020 1.0",
-  "bbob-biobj-mixint_f065_i01_d040 1.0",
-  "bbob-biobj-mixint_f065_i01_d080 1.0",
-  "bbob-biobj-mixint_f065_i01_d160 1.0",
-  "bbob-biobj-mixint_f065_i02_d005 1.0",
-  "bbob-biobj-mixint_f065_i02_d010 1.0",
-  "bbob-biobj-mixint_f065_i02_d020 1.0",
-  "bbob-biobj-mixint_f065_i02_d040 1.0",
-  "bbob-biobj-mixint_f065_i02_d080 1.0",
-  "bbob-biobj-mixint_f065_i02_d160 1.0",
-  "bbob-biobj-mixint_f065_i03_d005 1.0",
-  "bbob-biobj-mixint_f065_i03_d010 1.0",
-  "bbob-biobj-mixint_f065_i03_d020 1.0",
-  "bbob-biobj-mixint_f065_i03_d040 1.0",
-  "bbob-biobj-mixint_f065_i03_d080 1.0",
-  "bbob-biobj-mixint_f065_i03_d160 1.0",
-  "bbob-biobj-mixint_f065_i04_d005 1.0",
-  "bbob-biobj-mixint_f065_i04_d010 1.0",
-  "bbob-biobj-mixint_f065_i04_d020 1.0",
-  "bbob-biobj-mixint_f065_i04_d040 1.0",
-  "bbob-biobj-mixint_f065_i04_d080 1.0",
-  "bbob-biobj-mixint_f065_i04_d160 1.0",
-  "bbob-biobj-mixint_f065_i05_d005 1.0",
-  "bbob-biobj-mixint_f065_i05_d010 1.0",
-  "bbob-biobj-mixint_f065_i05_d020 1.0",
-  "bbob-biobj-mixint_f065_i05_d040 1.0",
-  "bbob-biobj-mixint_f065_i05_d080 1.0",
-  "bbob-biobj-mixint_f065_i05_d160 1.0",
-  "bbob-biobj-mixint_f065_i06_d005 1.0",
-  "bbob-biobj-mixint_f065_i06_d010 1.0",
-  "bbob-biobj-mixint_f065_i06_d020 1.0",
-  "bbob-biobj-mixint_f065_i06_d040 1.0",
-  "bbob-biobj-mixint_f065_i06_d080 1.0",
-  "bbob-biobj-mixint_f065_i06_d160 1.0",
-  "bbob-biobj-mixint_f065_i07_d005 1.0",
-  "bbob-biobj-mixint_f065_i07_d010 1.0",
-  "bbob-biobj-mixint_f065_i07_d020 1.0",
-  "bbob-biobj-mixint_f065_i07_d040 1.0",
-  "bbob-biobj-mixint_f065_i07_d080 1.0",
-  "bbob-biobj-mixint_f065_i07_d160 1.0",
-  "bbob-biobj-mixint_f065_i08_d005 1.0",
-  "bbob-biobj-mixint_f065_i08_d010 1.0",
-  "bbob-biobj-mixint_f065_i08_d020 1.0",
-  "bbob-biobj-mixint_f065_i08_d040 1.0",
-  "bbob-biobj-mixint_f065_i08_d080 1.0",
-  "bbob-biobj-mixint_f065_i08_d160 1.0",
-  "bbob-biobj-mixint_f065_i09_d005 1.0",
-  "bbob-biobj-mixint_f065_i09_d010 1.0",
-  "bbob-biobj-mixint_f065_i09_d020 1.0",
-  "bbob-biobj-mixint_f065_i09_d040 1.0",
-  "bbob-biobj-mixint_f065_i09_d080 1.0",
-  "bbob-biobj-mixint_f065_i09_d160 1.0",
-  "bbob-biobj-mixint_f065_i10_d005 1.0",
-  "bbob-biobj-mixint_f065_i10_d010 1.0",
-  "bbob-biobj-mixint_f065_i10_d020 1.0",
-  "bbob-biobj-mixint_f065_i10_d040 1.0",
-  "bbob-biobj-mixint_f065_i10_d080 1.0",
-  "bbob-biobj-mixint_f065_i10_d160 1.0",
-  "bbob-biobj-mixint_f065_i11_d005 1.0",
-  "bbob-biobj-mixint_f065_i11_d010 1.0",
-  "bbob-biobj-mixint_f065_i11_d020 1.0",
-  "bbob-biobj-mixint_f065_i11_d040 1.0",
-  "bbob-biobj-mixint_f065_i11_d080 1.0",
-  "bbob-biobj-mixint_f065_i11_d160 1.0",
-  "bbob-biobj-mixint_f065_i12_d005 1.0",
-  "bbob-biobj-mixint_f065_i12_d010 1.0",
-  "bbob-biobj-mixint_f065_i12_d020 1.0",
-  "bbob-biobj-mixint_f065_i12_d040 1.0",
-  "bbob-biobj-mixint_f065_i12_d080 1.0",
-  "bbob-biobj-mixint_f065_i12_d160 1.0",
-  "bbob-biobj-mixint_f065_i13_d005 1.0",
-  "bbob-biobj-mixint_f065_i13_d010 1.0",
-  "bbob-biobj-mixint_f065_i13_d020 1.0",
-  "bbob-biobj-mixint_f065_i13_d040 1.0",
-  "bbob-biobj-mixint_f065_i13_d080 1.0",
-  "bbob-biobj-mixint_f065_i13_d160 1.0",
-  "bbob-biobj-mixint_f065_i14_d005 1.0",
-  "bbob-biobj-mixint_f065_i14_d010 1.0",
-  "bbob-biobj-mixint_f065_i14_d020 1.0",
-  "bbob-biobj-mixint_f065_i14_d040 1.0",
-  "bbob-biobj-mixint_f065_i14_d080 1.0",
-  "bbob-biobj-mixint_f065_i14_d160 1.0",
-  "bbob-biobj-mixint_f065_i15_d005 1.0",
-  "bbob-biobj-mixint_f065_i15_d010 1.0",
-  "bbob-biobj-mixint_f065_i15_d020 1.0",
-  "bbob-biobj-mixint_f065_i15_d040 1.0",
-  "bbob-biobj-mixint_f065_i15_d080 1.0",
-  "bbob-biobj-mixint_f065_i15_d160 1.0",
-  "bbob-biobj-mixint_f066_i01_d005 1.0",
-  "bbob-biobj-mixint_f066_i01_d010 1.0",
-  "bbob-biobj-mixint_f066_i01_d020 1.0",
-  "bbob-biobj-mixint_f066_i01_d040 1.0",
-  "bbob-biobj-mixint_f066_i01_d080 1.0",
-  "bbob-biobj-mixint_f066_i01_d160 1.0",
-  "bbob-biobj-mixint_f066_i02_d005 1.0",
-  "bbob-biobj-mixint_f066_i02_d010 1.0",
-  "bbob-biobj-mixint_f066_i02_d020 1.0",
-  "bbob-biobj-mixint_f066_i02_d040 1.0",
-  "bbob-biobj-mixint_f066_i02_d080 1.0",
-  "bbob-biobj-mixint_f066_i02_d160 1.0",
-  "bbob-biobj-mixint_f066_i03_d005 1.0",
-  "bbob-biobj-mixint_f066_i03_d010 1.0",
-  "bbob-biobj-mixint_f066_i03_d020 1.0",
-  "bbob-biobj-mixint_f066_i03_d040 1.0",
-  "bbob-biobj-mixint_f066_i03_d080 1.0",
-  "bbob-biobj-mixint_f066_i03_d160 1.0",
-  "bbob-biobj-mixint_f066_i04_d005 1.0",
-  "bbob-biobj-mixint_f066_i04_d010 1.0",
-  "bbob-biobj-mixint_f066_i04_d020 1.0",
-  "bbob-biobj-mixint_f066_i04_d040 1.0",
-  "bbob-biobj-mixint_f066_i04_d080 1.0",
-  "bbob-biobj-mixint_f066_i04_d160 1.0",
-  "bbob-biobj-mixint_f066_i05_d005 1.0",
-  "bbob-biobj-mixint_f066_i05_d010 1.0",
-  "bbob-biobj-mixint_f066_i05_d020 1.0",
-  "bbob-biobj-mixint_f066_i05_d040 1.0",
-  "bbob-biobj-mixint_f066_i05_d080 1.0",
-  "bbob-biobj-mixint_f066_i05_d160 1.0",
-  "bbob-biobj-mixint_f066_i06_d005 1.0",
-  "bbob-biobj-mixint_f066_i06_d010 1.0",
-  "bbob-biobj-mixint_f066_i06_d020 1.0",
-  "bbob-biobj-mixint_f066_i06_d040 1.0",
-  "bbob-biobj-mixint_f066_i06_d080 1.0",
-  "bbob-biobj-mixint_f066_i06_d160 1.0",
-  "bbob-biobj-mixint_f066_i07_d005 1.0",
-  "bbob-biobj-mixint_f066_i07_d010 1.0",
-  "bbob-biobj-mixint_f066_i07_d020 1.0",
-  "bbob-biobj-mixint_f066_i07_d040 1.0",
-  "bbob-biobj-mixint_f066_i07_d080 1.0",
-  "bbob-biobj-mixint_f066_i07_d160 1.0",
-  "bbob-biobj-mixint_f066_i08_d005 1.0",
-  "bbob-biobj-mixint_f066_i08_d010 1.0",
-  "bbob-biobj-mixint_f066_i08_d020 1.0",
-  "bbob-biobj-mixint_f066_i08_d040 1.0",
-  "bbob-biobj-mixint_f066_i08_d080 1.0",
-  "bbob-biobj-mixint_f066_i08_d160 1.0",
-  "bbob-biobj-mixint_f066_i09_d005 1.0",
-  "bbob-biobj-mixint_f066_i09_d010 1.0",
-  "bbob-biobj-mixint_f066_i09_d020 1.0",
-  "bbob-biobj-mixint_f066_i09_d040 1.0",
-  "bbob-biobj-mixint_f066_i09_d080 1.0",
-  "bbob-biobj-mixint_f066_i09_d160 1.0",
-  "bbob-biobj-mixint_f066_i10_d005 1.0",
-  "bbob-biobj-mixint_f066_i10_d010 1.0",
-  "bbob-biobj-mixint_f066_i10_d020 1.0",
-  "bbob-biobj-mixint_f066_i10_d040 1.0",
-  "bbob-biobj-mixint_f066_i10_d080 1.0",
-  "bbob-biobj-mixint_f066_i10_d160 1.0",
-  "bbob-biobj-mixint_f066_i11_d005 1.0",
-  "bbob-biobj-mixint_f066_i11_d010 1.0",
-  "bbob-biobj-mixint_f066_i11_d020 1.0",
-  "bbob-biobj-mixint_f066_i11_d040 1.0",
-  "bbob-biobj-mixint_f066_i11_d080 1.0",
-  "bbob-biobj-mixint_f066_i11_d160 1.0",
-  "bbob-biobj-mixint_f066_i12_d005 1.0",
-  "bbob-biobj-mixint_f066_i12_d010 1.0",
-  "bbob-biobj-mixint_f066_i12_d020 1.0",
-  "bbob-biobj-mixint_f066_i12_d040 1.0",
-  "bbob-biobj-mixint_f066_i12_d080 1.0",
-  "bbob-biobj-mixint_f066_i12_d160 1.0",
-  "bbob-biobj-mixint_f066_i13_d005 1.0",
-  "bbob-biobj-mixint_f066_i13_d010 1.0",
-  "bbob-biobj-mixint_f066_i13_d020 1.0",
-  "bbob-biobj-mixint_f066_i13_d040 1.0",
-  "bbob-biobj-mixint_f066_i13_d080 1.0",
-  "bbob-biobj-mixint_f066_i13_d160 1.0",
-  "bbob-biobj-mixint_f066_i14_d005 1.0",
-  "bbob-biobj-mixint_f066_i14_d010 1.0",
-  "bbob-biobj-mixint_f066_i14_d020 1.0",
-  "bbob-biobj-mixint_f066_i14_d040 1.0",
-  "bbob-biobj-mixint_f066_i14_d080 1.0",
-  "bbob-biobj-mixint_f066_i14_d160 1.0",
-  "bbob-biobj-mixint_f066_i15_d005 1.0",
-  "bbob-biobj-mixint_f066_i15_d010 1.0",
-  "bbob-biobj-mixint_f066_i15_d020 1.0",
-  "bbob-biobj-mixint_f066_i15_d040 1.0",
-  "bbob-biobj-mixint_f066_i15_d080 1.0",
-  "bbob-biobj-mixint_f066_i15_d160 1.0",
-  "bbob-biobj-mixint_f067_i01_d005 1.0",
-  "bbob-biobj-mixint_f067_i01_d010 1.0",
-  "bbob-biobj-mixint_f067_i01_d020 1.0",
-  "bbob-biobj-mixint_f067_i01_d040 1.0",
-  "bbob-biobj-mixint_f067_i01_d080 1.0",
-  "bbob-biobj-mixint_f067_i01_d160 1.0",
-  "bbob-biobj-mixint_f067_i02_d005 1.0",
-  "bbob-biobj-mixint_f067_i02_d010 1.0",
-  "bbob-biobj-mixint_f067_i02_d020 1.0",
-  "bbob-biobj-mixint_f067_i02_d040 1.0",
-  "bbob-biobj-mixint_f067_i02_d080 1.0",
-  "bbob-biobj-mixint_f067_i02_d160 1.0",
-  "bbob-biobj-mixint_f067_i03_d005 1.0",
-  "bbob-biobj-mixint_f067_i03_d010 1.0",
-  "bbob-biobj-mixint_f067_i03_d020 1.0",
-  "bbob-biobj-mixint_f067_i03_d040 1.0",
-  "bbob-biobj-mixint_f067_i03_d080 1.0",
-  "bbob-biobj-mixint_f067_i03_d160 1.0",
-  "bbob-biobj-mixint_f067_i04_d005 1.0",
-  "bbob-biobj-mixint_f067_i04_d010 1.0",
-  "bbob-biobj-mixint_f067_i04_d020 1.0",
-  "bbob-biobj-mixint_f067_i04_d040 1.0",
-  "bbob-biobj-mixint_f067_i04_d080 1.0",
-  "bbob-biobj-mixint_f067_i04_d160 1.0",
-  "bbob-biobj-mixint_f067_i05_d005 1.0",
-  "bbob-biobj-mixint_f067_i05_d010 1.0",
-  "bbob-biobj-mixint_f067_i05_d020 1.0",
-  "bbob-biobj-mixint_f067_i05_d040 1.0",
-  "bbob-biobj-mixint_f067_i05_d080 1.0",
-  "bbob-biobj-mixint_f067_i05_d160 1.0",
-  "bbob-biobj-mixint_f067_i06_d005 1.0",
-  "bbob-biobj-mixint_f067_i06_d010 1.0",
-  "bbob-biobj-mixint_f067_i06_d020 1.0",
-  "bbob-biobj-mixint_f067_i06_d040 1.0",
-  "bbob-biobj-mixint_f067_i06_d080 1.0",
-  "bbob-biobj-mixint_f067_i06_d160 1.0",
-  "bbob-biobj-mixint_f067_i07_d005 1.0",
-  "bbob-biobj-mixint_f067_i07_d010 1.0",
-  "bbob-biobj-mixint_f067_i07_d020 1.0",
-  "bbob-biobj-mixint_f067_i07_d040 1.0",
-  "bbob-biobj-mixint_f067_i07_d080 1.0",
-  "bbob-biobj-mixint_f067_i07_d160 1.0",
-  "bbob-biobj-mixint_f067_i08_d005 1.0",
-  "bbob-biobj-mixint_f067_i08_d010 1.0",
-  "bbob-biobj-mixint_f067_i08_d020 1.0",
-  "bbob-biobj-mixint_f067_i08_d040 1.0",
-  "bbob-biobj-mixint_f067_i08_d080 1.0",
-  "bbob-biobj-mixint_f067_i08_d160 1.0",
-  "bbob-biobj-mixint_f067_i09_d005 1.0",
-  "bbob-biobj-mixint_f067_i09_d010 1.0",
-  "bbob-biobj-mixint_f067_i09_d020 1.0",
-  "bbob-biobj-mixint_f067_i09_d040 1.0",
-  "bbob-biobj-mixint_f067_i09_d080 1.0",
-  "bbob-biobj-mixint_f067_i09_d160 1.0",
-  "bbob-biobj-mixint_f067_i10_d005 1.0",
-  "bbob-biobj-mixint_f067_i10_d010 1.0",
-  "bbob-biobj-mixint_f067_i10_d020 1.0",
-  "bbob-biobj-mixint_f067_i10_d040 1.0",
-  "bbob-biobj-mixint_f067_i10_d080 1.0",
-  "bbob-biobj-mixint_f067_i10_d160 1.0",
-  "bbob-biobj-mixint_f067_i11_d005 1.0",
-  "bbob-biobj-mixint_f067_i11_d010 1.0",
-  "bbob-biobj-mixint_f067_i11_d020 1.0",
-  "bbob-biobj-mixint_f067_i11_d040 1.0",
-  "bbob-biobj-mixint_f067_i11_d080 1.0",
-  "bbob-biobj-mixint_f067_i11_d160 1.0",
-  "bbob-biobj-mixint_f067_i12_d005 1.0",
-  "bbob-biobj-mixint_f067_i12_d010 1.0",
-  "bbob-biobj-mixint_f067_i12_d020 1.0",
-  "bbob-biobj-mixint_f067_i12_d040 1.0",
-  "bbob-biobj-mixint_f067_i12_d080 1.0",
-  "bbob-biobj-mixint_f067_i12_d160 1.0",
-  "bbob-biobj-mixint_f067_i13_d005 1.0",
-  "bbob-biobj-mixint_f067_i13_d010 1.0",
-  "bbob-biobj-mixint_f067_i13_d020 1.0",
-  "bbob-biobj-mixint_f067_i13_d040 1.0",
-  "bbob-biobj-mixint_f067_i13_d080 1.0",
-  "bbob-biobj-mixint_f067_i13_d160 1.0",
-  "bbob-biobj-mixint_f067_i14_d005 1.0",
-  "bbob-biobj-mixint_f067_i14_d010 1.0",
-  "bbob-biobj-mixint_f067_i14_d020 1.0",
-  "bbob-biobj-mixint_f067_i14_d040 1.0",
-  "bbob-biobj-mixint_f067_i14_d080 1.0",
-  "bbob-biobj-mixint_f067_i14_d160 1.0",
-  "bbob-biobj-mixint_f067_i15_d005 1.0",
-  "bbob-biobj-mixint_f067_i15_d010 1.0",
-  "bbob-biobj-mixint_f067_i15_d020 1.0",
-  "bbob-biobj-mixint_f067_i15_d040 1.0",
-  "bbob-biobj-mixint_f067_i15_d080 1.0",
-  "bbob-biobj-mixint_f067_i15_d160 1.0",
-  "bbob-biobj-mixint_f068_i01_d005 1.0",
-  "bbob-biobj-mixint_f068_i01_d010 1.0",
-  "bbob-biobj-mixint_f068_i01_d020 1.0",
-  "bbob-biobj-mixint_f068_i01_d040 1.0",
-  "bbob-biobj-mixint_f068_i01_d080 1.0",
-  "bbob-biobj-mixint_f068_i01_d160 1.0",
-  "bbob-biobj-mixint_f068_i02_d005 1.0",
-  "bbob-biobj-mixint_f068_i02_d010 1.0",
-  "bbob-biobj-mixint_f068_i02_d020 1.0",
-  "bbob-biobj-mixint_f068_i02_d040 1.0",
-  "bbob-biobj-mixint_f068_i02_d080 1.0",
-  "bbob-biobj-mixint_f068_i02_d160 1.0",
-  "bbob-biobj-mixint_f068_i03_d005 1.0",
-  "bbob-biobj-mixint_f068_i03_d010 1.0",
-  "bbob-biobj-mixint_f068_i03_d020 1.0",
-  "bbob-biobj-mixint_f068_i03_d040 1.0",
-  "bbob-biobj-mixint_f068_i03_d080 1.0",
-  "bbob-biobj-mixint_f068_i03_d160 1.0",
-  "bbob-biobj-mixint_f068_i04_d005 1.0",
-  "bbob-biobj-mixint_f068_i04_d010 1.0",
-  "bbob-biobj-mixint_f068_i04_d020 1.0",
-  "bbob-biobj-mixint_f068_i04_d040 1.0",
-  "bbob-biobj-mixint_f068_i04_d080 1.0",
-  "bbob-biobj-mixint_f068_i04_d160 1.0",
-  "bbob-biobj-mixint_f068_i05_d005 1.0",
-  "bbob-biobj-mixint_f068_i05_d010 1.0",
-  "bbob-biobj-mixint_f068_i05_d020 1.0",
-  "bbob-biobj-mixint_f068_i05_d040 1.0",
-  "bbob-biobj-mixint_f068_i05_d080 1.0",
-  "bbob-biobj-mixint_f068_i05_d160 1.0",
-  "bbob-biobj-mixint_f068_i06_d005 1.0",
-  "bbob-biobj-mixint_f068_i06_d010 1.0",
-  "bbob-biobj-mixint_f068_i06_d020 1.0",
-  "bbob-biobj-mixint_f068_i06_d040 1.0",
-  "bbob-biobj-mixint_f068_i06_d080 1.0",
-  "bbob-biobj-mixint_f068_i06_d160 1.0",
-  "bbob-biobj-mixint_f068_i07_d005 1.0",
-  "bbob-biobj-mixint_f068_i07_d010 1.0",
-  "bbob-biobj-mixint_f068_i07_d020 1.0",
-  "bbob-biobj-mixint_f068_i07_d040 1.0",
-  "bbob-biobj-mixint_f068_i07_d080 1.0",
-  "bbob-biobj-mixint_f068_i07_d160 1.0",
-  "bbob-biobj-mixint_f068_i08_d005 1.0",
-  "bbob-biobj-mixint_f068_i08_d010 1.0",
-  "bbob-biobj-mixint_f068_i08_d020 1.0",
-  "bbob-biobj-mixint_f068_i08_d040 1.0",
-  "bbob-biobj-mixint_f068_i08_d080 1.0",
-  "bbob-biobj-mixint_f068_i08_d160 1.0",
-  "bbob-biobj-mixint_f068_i09_d005 1.0",
-  "bbob-biobj-mixint_f068_i09_d010 1.0",
-  "bbob-biobj-mixint_f068_i09_d020 1.0",
-  "bbob-biobj-mixint_f068_i09_d040 1.0",
-  "bbob-biobj-mixint_f068_i09_d080 1.0",
-  "bbob-biobj-mixint_f068_i09_d160 1.0",
-  "bbob-biobj-mixint_f068_i10_d005 1.0",
-  "bbob-biobj-mixint_f068_i10_d010 1.0",
-  "bbob-biobj-mixint_f068_i10_d020 1.0",
-  "bbob-biobj-mixint_f068_i10_d040 1.0",
-  "bbob-biobj-mixint_f068_i10_d080 1.0",
-  "bbob-biobj-mixint_f068_i10_d160 1.0",
-  "bbob-biobj-mixint_f068_i11_d005 1.0",
-  "bbob-biobj-mixint_f068_i11_d010 1.0",
-  "bbob-biobj-mixint_f068_i11_d020 1.0",
-  "bbob-biobj-mixint_f068_i11_d040 1.0",
-  "bbob-biobj-mixint_f068_i11_d080 1.0",
-  "bbob-biobj-mixint_f068_i11_d160 1.0",
-  "bbob-biobj-mixint_f068_i12_d005 1.0",
-  "bbob-biobj-mixint_f068_i12_d010 1.0",
-  "bbob-biobj-mixint_f068_i12_d020 1.0",
-  "bbob-biobj-mixint_f068_i12_d040 1.0",
-  "bbob-biobj-mixint_f068_i12_d080 1.0",
-  "bbob-biobj-mixint_f068_i12_d160 1.0",
-  "bbob-biobj-mixint_f068_i13_d005 1.0",
-  "bbob-biobj-mixint_f068_i13_d010 1.0",
-  "bbob-biobj-mixint_f068_i13_d020 1.0",
-  "bbob-biobj-mixint_f068_i13_d040 1.0",
-  "bbob-biobj-mixint_f068_i13_d080 1.0",
-  "bbob-biobj-mixint_f068_i13_d160 1.0",
-  "bbob-biobj-mixint_f068_i14_d005 1.0",
-  "bbob-biobj-mixint_f068_i14_d010 1.0",
-  "bbob-biobj-mixint_f068_i14_d020 1.0",
-  "bbob-biobj-mixint_f068_i14_d040 1.0",
-  "bbob-biobj-mixint_f068_i14_d080 1.0",
-  "bbob-biobj-mixint_f068_i14_d160 1.0",
-  "bbob-biobj-mixint_f068_i15_d005 1.0",
-  "bbob-biobj-mixint_f068_i15_d010 1.0",
-  "bbob-biobj-mixint_f068_i15_d020 1.0",
-  "bbob-biobj-mixint_f068_i15_d040 1.0",
-  "bbob-biobj-mixint_f068_i15_d080 1.0",
-  "bbob-biobj-mixint_f068_i15_d160 1.0",
-  "bbob-biobj-mixint_f069_i01_d005 1.0",
-  "bbob-biobj-mixint_f069_i01_d010 1.0",
-  "bbob-biobj-mixint_f069_i01_d020 1.0",
-  "bbob-biobj-mixint_f069_i01_d040 1.0",
-  "bbob-biobj-mixint_f069_i01_d080 1.0",
-  "bbob-biobj-mixint_f069_i01_d160 1.0",
-  "bbob-biobj-mixint_f069_i02_d005 1.0",
-  "bbob-biobj-mixint_f069_i02_d010 1.0",
-  "bbob-biobj-mixint_f069_i02_d020 1.0",
-  "bbob-biobj-mixint_f069_i02_d040 1.0",
-  "bbob-biobj-mixint_f069_i02_d080 1.0",
-  "bbob-biobj-mixint_f069_i02_d160 1.0",
-  "bbob-biobj-mixint_f069_i03_d005 1.0",
-  "bbob-biobj-mixint_f069_i03_d010 1.0",
-  "bbob-biobj-mixint_f069_i03_d020 1.0",
-  "bbob-biobj-mixint_f069_i03_d040 1.0",
-  "bbob-biobj-mixint_f069_i03_d080 1.0",
-  "bbob-biobj-mixint_f069_i03_d160 1.0",
-  "bbob-biobj-mixint_f069_i04_d005 1.0",
-  "bbob-biobj-mixint_f069_i04_d010 1.0",
-  "bbob-biobj-mixint_f069_i04_d020 1.0",
-  "bbob-biobj-mixint_f069_i04_d040 1.0",
-  "bbob-biobj-mixint_f069_i04_d080 1.0",
-  "bbob-biobj-mixint_f069_i04_d160 1.0",
-  "bbob-biobj-mixint_f069_i05_d005 1.0",
-  "bbob-biobj-mixint_f069_i05_d010 1.0",
-  "bbob-biobj-mixint_f069_i05_d020 1.0",
-  "bbob-biobj-mixint_f069_i05_d040 1.0",
-  "bbob-biobj-mixint_f069_i05_d080 1.0",
-  "bbob-biobj-mixint_f069_i05_d160 1.0",
-  "bbob-biobj-mixint_f069_i06_d005 1.0",
-  "bbob-biobj-mixint_f069_i06_d010 1.0",
-  "bbob-biobj-mixint_f069_i06_d020 1.0",
-  "bbob-biobj-mixint_f069_i06_d040 1.0",
-  "bbob-biobj-mixint_f069_i06_d080 1.0",
-  "bbob-biobj-mixint_f069_i06_d160 1.0",
-  "bbob-biobj-mixint_f069_i07_d005 1.0",
-  "bbob-biobj-mixint_f069_i07_d010 1.0",
-  "bbob-biobj-mixint_f069_i07_d020 1.0",
-  "bbob-biobj-mixint_f069_i07_d040 1.0",
-  "bbob-biobj-mixint_f069_i07_d080 1.0",
-  "bbob-biobj-mixint_f069_i07_d160 1.0",
-  "bbob-biobj-mixint_f069_i08_d005 1.0",
-  "bbob-biobj-mixint_f069_i08_d010 1.0",
-  "bbob-biobj-mixint_f069_i08_d020 1.0",
-  "bbob-biobj-mixint_f069_i08_d040 1.0",
-  "bbob-biobj-mixint_f069_i08_d080 1.0",
-  "bbob-biobj-mixint_f069_i08_d160 1.0",
-  "bbob-biobj-mixint_f069_i09_d005 1.0",
-  "bbob-biobj-mixint_f069_i09_d010 1.0",
-  "bbob-biobj-mixint_f069_i09_d020 1.0",
-  "bbob-biobj-mixint_f069_i09_d040 1.0",
-  "bbob-biobj-mixint_f069_i09_d080 1.0",
-  "bbob-biobj-mixint_f069_i09_d160 1.0",
-  "bbob-biobj-mixint_f069_i10_d005 1.0",
-  "bbob-biobj-mixint_f069_i10_d010 1.0",
-  "bbob-biobj-mixint_f069_i10_d020 1.0",
-  "bbob-biobj-mixint_f069_i10_d040 1.0",
-  "bbob-biobj-mixint_f069_i10_d080 1.0",
-  "bbob-biobj-mixint_f069_i10_d160 1.0",
-  "bbob-biobj-mixint_f069_i11_d005 1.0",
-  "bbob-biobj-mixint_f069_i11_d010 1.0",
-  "bbob-biobj-mixint_f069_i11_d020 1.0",
-  "bbob-biobj-mixint_f069_i11_d040 1.0",
-  "bbob-biobj-mixint_f069_i11_d080 1.0",
-  "bbob-biobj-mixint_f069_i11_d160 1.0",
-  "bbob-biobj-mixint_f069_i12_d005 1.0",
-  "bbob-biobj-mixint_f069_i12_d010 1.0",
-  "bbob-biobj-mixint_f069_i12_d020 1.0",
-  "bbob-biobj-mixint_f069_i12_d040 1.0",
-  "bbob-biobj-mixint_f069_i12_d080 1.0",
-  "bbob-biobj-mixint_f069_i12_d160 1.0",
-  "bbob-biobj-mixint_f069_i13_d005 1.0",
-  "bbob-biobj-mixint_f069_i13_d010 1.0",
-  "bbob-biobj-mixint_f069_i13_d020 1.0",
-  "bbob-biobj-mixint_f069_i13_d040 1.0",
-  "bbob-biobj-mixint_f069_i13_d080 1.0",
-  "bbob-biobj-mixint_f069_i13_d160 1.0",
-  "bbob-biobj-mixint_f069_i14_d005 1.0",
-  "bbob-biobj-mixint_f069_i14_d010 1.0",
-  "bbob-biobj-mixint_f069_i14_d020 1.0",
-  "bbob-biobj-mixint_f069_i14_d040 1.0",
-  "bbob-biobj-mixint_f069_i14_d080 1.0",
-  "bbob-biobj-mixint_f069_i14_d160 1.0",
-  "bbob-biobj-mixint_f069_i15_d005 1.0",
-  "bbob-biobj-mixint_f069_i15_d010 1.0",
-  "bbob-biobj-mixint_f069_i15_d020 1.0",
-  "bbob-biobj-mixint_f069_i15_d040 1.0",
-  "bbob-biobj-mixint_f069_i15_d080 1.0",
-  "bbob-biobj-mixint_f069_i15_d160 1.0",
-  "bbob-biobj-mixint_f070_i01_d005 1.0",
-  "bbob-biobj-mixint_f070_i01_d010 1.0",
-  "bbob-biobj-mixint_f070_i01_d020 1.0",
-  "bbob-biobj-mixint_f070_i01_d040 1.0",
-  "bbob-biobj-mixint_f070_i01_d080 1.0",
-  "bbob-biobj-mixint_f070_i01_d160 1.0",
-  "bbob-biobj-mixint_f070_i02_d005 1.0",
-  "bbob-biobj-mixint_f070_i02_d010 1.0",
-  "bbob-biobj-mixint_f070_i02_d020 1.0",
-  "bbob-biobj-mixint_f070_i02_d040 1.0",
-  "bbob-biobj-mixint_f070_i02_d080 1.0",
-  "bbob-biobj-mixint_f070_i02_d160 1.0",
-  "bbob-biobj-mixint_f070_i03_d005 1.0",
-  "bbob-biobj-mixint_f070_i03_d010 1.0",
-  "bbob-biobj-mixint_f070_i03_d020 1.0",
-  "bbob-biobj-mixint_f070_i03_d040 1.0",
-  "bbob-biobj-mixint_f070_i03_d080 1.0",
-  "bbob-biobj-mixint_f070_i03_d160 1.0",
-  "bbob-biobj-mixint_f070_i04_d005 1.0",
-  "bbob-biobj-mixint_f070_i04_d010 1.0",
-  "bbob-biobj-mixint_f070_i04_d020 1.0",
-  "bbob-biobj-mixint_f070_i04_d040 1.0",
-  "bbob-biobj-mixint_f070_i04_d080 1.0",
-  "bbob-biobj-mixint_f070_i04_d160 1.0",
-  "bbob-biobj-mixint_f070_i05_d005 1.0",
-  "bbob-biobj-mixint_f070_i05_d010 1.0",
-  "bbob-biobj-mixint_f070_i05_d020 1.0",
-  "bbob-biobj-mixint_f070_i05_d040 1.0",
-  "bbob-biobj-mixint_f070_i05_d080 1.0",
-  "bbob-biobj-mixint_f070_i05_d160 1.0",
-  "bbob-biobj-mixint_f070_i06_d005 1.0",
-  "bbob-biobj-mixint_f070_i06_d010 1.0",
-  "bbob-biobj-mixint_f070_i06_d020 1.0",
-  "bbob-biobj-mixint_f070_i06_d040 1.0",
-  "bbob-biobj-mixint_f070_i06_d080 1.0",
-  "bbob-biobj-mixint_f070_i06_d160 1.0",
-  "bbob-biobj-mixint_f070_i07_d005 1.0",
-  "bbob-biobj-mixint_f070_i07_d010 1.0",
-  "bbob-biobj-mixint_f070_i07_d020 1.0",
-  "bbob-biobj-mixint_f070_i07_d040 1.0",
-  "bbob-biobj-mixint_f070_i07_d080 1.0",
-  "bbob-biobj-mixint_f070_i07_d160 1.0",
-  "bbob-biobj-mixint_f070_i08_d005 1.0",
-  "bbob-biobj-mixint_f070_i08_d010 1.0",
-  "bbob-biobj-mixint_f070_i08_d020 1.0",
-  "bbob-biobj-mixint_f070_i08_d040 1.0",
-  "bbob-biobj-mixint_f070_i08_d080 1.0",
-  "bbob-biobj-mixint_f070_i08_d160 1.0",
-  "bbob-biobj-mixint_f070_i09_d005 1.0",
-  "bbob-biobj-mixint_f070_i09_d010 1.0",
-  "bbob-biobj-mixint_f070_i09_d020 1.0",
-  "bbob-biobj-mixint_f070_i09_d040 1.0",
-  "bbob-biobj-mixint_f070_i09_d080 1.0",
-  "bbob-biobj-mixint_f070_i09_d160 1.0",
-  "bbob-biobj-mixint_f070_i10_d005 1.0",
-  "bbob-biobj-mixint_f070_i10_d010 1.0",
-  "bbob-biobj-mixint_f070_i10_d020 1.0",
-  "bbob-biobj-mixint_f070_i10_d040 1.0",
-  "bbob-biobj-mixint_f070_i10_d080 1.0",
-  "bbob-biobj-mixint_f070_i10_d160 1.0",
-  "bbob-biobj-mixint_f070_i11_d005 1.0",
-  "bbob-biobj-mixint_f070_i11_d010 1.0",
-  "bbob-biobj-mixint_f070_i11_d020 1.0",
-  "bbob-biobj-mixint_f070_i11_d040 1.0",
-  "bbob-biobj-mixint_f070_i11_d080 1.0",
-  "bbob-biobj-mixint_f070_i11_d160 1.0",
-  "bbob-biobj-mixint_f070_i12_d005 1.0",
-  "bbob-biobj-mixint_f070_i12_d010 1.0",
-  "bbob-biobj-mixint_f070_i12_d020 1.0",
-  "bbob-biobj-mixint_f070_i12_d040 1.0",
-  "bbob-biobj-mixint_f070_i12_d080 1.0",
-  "bbob-biobj-mixint_f070_i12_d160 1.0",
-  "bbob-biobj-mixint_f070_i13_d005 1.0",
-  "bbob-biobj-mixint_f070_i13_d010 1.0",
-  "bbob-biobj-mixint_f070_i13_d020 1.0",
-  "bbob-biobj-mixint_f070_i13_d040 1.0",
-  "bbob-biobj-mixint_f070_i13_d080 1.0",
-  "bbob-biobj-mixint_f070_i13_d160 1.0",
-  "bbob-biobj-mixint_f070_i14_d005 1.0",
-  "bbob-biobj-mixint_f070_i14_d010 1.0",
-  "bbob-biobj-mixint_f070_i14_d020 1.0",
-  "bbob-biobj-mixint_f070_i14_d040 1.0",
-  "bbob-biobj-mixint_f070_i14_d080 1.0",
-  "bbob-biobj-mixint_f070_i14_d160 1.0",
-  "bbob-biobj-mixint_f070_i15_d005 1.0",
-  "bbob-biobj-mixint_f070_i15_d010 1.0",
-  "bbob-biobj-mixint_f070_i15_d020 1.0",
-  "bbob-biobj-mixint_f070_i15_d040 1.0",
-  "bbob-biobj-mixint_f070_i15_d080 1.0",
-  "bbob-biobj-mixint_f070_i15_d160 1.0",
-  "bbob-biobj-mixint_f071_i01_d005 1.0",
-  "bbob-biobj-mixint_f071_i01_d010 1.0",
-  "bbob-biobj-mixint_f071_i01_d020 1.0",
-  "bbob-biobj-mixint_f071_i01_d040 1.0",
-  "bbob-biobj-mixint_f071_i01_d080 1.0",
-  "bbob-biobj-mixint_f071_i01_d160 1.0",
-  "bbob-biobj-mixint_f071_i02_d005 1.0",
-  "bbob-biobj-mixint_f071_i02_d010 1.0",
-  "bbob-biobj-mixint_f071_i02_d020 1.0",
-  "bbob-biobj-mixint_f071_i02_d040 1.0",
-  "bbob-biobj-mixint_f071_i02_d080 1.0",
-  "bbob-biobj-mixint_f071_i02_d160 1.0",
-  "bbob-biobj-mixint_f071_i03_d005 1.0",
-  "bbob-biobj-mixint_f071_i03_d010 1.0",
-  "bbob-biobj-mixint_f071_i03_d020 1.0",
-  "bbob-biobj-mixint_f071_i03_d040 1.0",
-  "bbob-biobj-mixint_f071_i03_d080 1.0",
-  "bbob-biobj-mixint_f071_i03_d160 1.0",
-  "bbob-biobj-mixint_f071_i04_d005 1.0",
-  "bbob-biobj-mixint_f071_i04_d010 1.0",
-  "bbob-biobj-mixint_f071_i04_d020 1.0",
-  "bbob-biobj-mixint_f071_i04_d040 1.0",
-  "bbob-biobj-mixint_f071_i04_d080 1.0",
-  "bbob-biobj-mixint_f071_i04_d160 1.0",
-  "bbob-biobj-mixint_f071_i05_d005 1.0",
-  "bbob-biobj-mixint_f071_i05_d010 1.0",
-  "bbob-biobj-mixint_f071_i05_d020 1.0",
-  "bbob-biobj-mixint_f071_i05_d040 1.0",
-  "bbob-biobj-mixint_f071_i05_d080 1.0",
-  "bbob-biobj-mixint_f071_i05_d160 1.0",
-  "bbob-biobj-mixint_f071_i06_d005 1.0",
-  "bbob-biobj-mixint_f071_i06_d010 1.0",
-  "bbob-biobj-mixint_f071_i06_d020 1.0",
-  "bbob-biobj-mixint_f071_i06_d040 1.0",
-  "bbob-biobj-mixint_f071_i06_d080 1.0",
-  "bbob-biobj-mixint_f071_i06_d160 1.0",
-  "bbob-biobj-mixint_f071_i07_d005 1.0",
-  "bbob-biobj-mixint_f071_i07_d010 1.0",
-  "bbob-biobj-mixint_f071_i07_d020 1.0",
-  "bbob-biobj-mixint_f071_i07_d040 1.0",
-  "bbob-biobj-mixint_f071_i07_d080 1.0",
-  "bbob-biobj-mixint_f071_i07_d160 1.0",
-  "bbob-biobj-mixint_f071_i08_d005 1.0",
-  "bbob-biobj-mixint_f071_i08_d010 1.0",
-  "bbob-biobj-mixint_f071_i08_d020 1.0",
-  "bbob-biobj-mixint_f071_i08_d040 1.0",
-  "bbob-biobj-mixint_f071_i08_d080 1.0",
-  "bbob-biobj-mixint_f071_i08_d160 1.0",
-  "bbob-biobj-mixint_f071_i09_d005 1.0",
-  "bbob-biobj-mixint_f071_i09_d010 1.0",
-  "bbob-biobj-mixint_f071_i09_d020 1.0",
-  "bbob-biobj-mixint_f071_i09_d040 1.0",
-  "bbob-biobj-mixint_f071_i09_d080 1.0",
-  "bbob-biobj-mixint_f071_i09_d160 1.0",
-  "bbob-biobj-mixint_f071_i10_d005 1.0",
-  "bbob-biobj-mixint_f071_i10_d010 1.0",
-  "bbob-biobj-mixint_f071_i10_d020 1.0",
-  "bbob-biobj-mixint_f071_i10_d040 1.0",
-  "bbob-biobj-mixint_f071_i10_d080 1.0",
-  "bbob-biobj-mixint_f071_i10_d160 1.0",
-  "bbob-biobj-mixint_f071_i11_d005 1.0",
-  "bbob-biobj-mixint_f071_i11_d010 1.0",
-  "bbob-biobj-mixint_f071_i11_d020 1.0",
-  "bbob-biobj-mixint_f071_i11_d040 1.0",
-  "bbob-biobj-mixint_f071_i11_d080 1.0",
-  "bbob-biobj-mixint_f071_i11_d160 1.0",
-  "bbob-biobj-mixint_f071_i12_d005 1.0",
-  "bbob-biobj-mixint_f071_i12_d010 1.0",
-  "bbob-biobj-mixint_f071_i12_d020 1.0",
-  "bbob-biobj-mixint_f071_i12_d040 1.0",
-  "bbob-biobj-mixint_f071_i12_d080 1.0",
-  "bbob-biobj-mixint_f071_i12_d160 1.0",
-  "bbob-biobj-mixint_f071_i13_d005 1.0",
-  "bbob-biobj-mixint_f071_i13_d010 1.0",
-  "bbob-biobj-mixint_f071_i13_d020 1.0",
-  "bbob-biobj-mixint_f071_i13_d040 1.0",
-  "bbob-biobj-mixint_f071_i13_d080 1.0",
-  "bbob-biobj-mixint_f071_i13_d160 1.0",
-  "bbob-biobj-mixint_f071_i14_d005 1.0",
-  "bbob-biobj-mixint_f071_i14_d010 1.0",
-  "bbob-biobj-mixint_f071_i14_d020 1.0",
-  "bbob-biobj-mixint_f071_i14_d040 1.0",
-  "bbob-biobj-mixint_f071_i14_d080 1.0",
-  "bbob-biobj-mixint_f071_i14_d160 1.0",
-  "bbob-biobj-mixint_f071_i15_d005 1.0",
-  "bbob-biobj-mixint_f071_i15_d010 1.0",
-  "bbob-biobj-mixint_f071_i15_d020 1.0",
-  "bbob-biobj-mixint_f071_i15_d040 1.0",
-  "bbob-biobj-mixint_f071_i15_d080 1.0",
-  "bbob-biobj-mixint_f071_i15_d160 1.0",
-  "bbob-biobj-mixint_f072_i01_d005 1.0",
-  "bbob-biobj-mixint_f072_i01_d010 1.0",
-  "bbob-biobj-mixint_f072_i01_d020 1.0",
-  "bbob-biobj-mixint_f072_i01_d040 1.0",
-  "bbob-biobj-mixint_f072_i01_d080 1.0",
-  "bbob-biobj-mixint_f072_i01_d160 1.0",
-  "bbob-biobj-mixint_f072_i02_d005 1.0",
-  "bbob-biobj-mixint_f072_i02_d010 1.0",
-  "bbob-biobj-mixint_f072_i02_d020 1.0",
-  "bbob-biobj-mixint_f072_i02_d040 1.0",
-  "bbob-biobj-mixint_f072_i02_d080 1.0",
-  "bbob-biobj-mixint_f072_i02_d160 1.0",
-  "bbob-biobj-mixint_f072_i03_d005 1.0",
-  "bbob-biobj-mixint_f072_i03_d010 1.0",
-  "bbob-biobj-mixint_f072_i03_d020 1.0",
-  "bbob-biobj-mixint_f072_i03_d040 1.0",
-  "bbob-biobj-mixint_f072_i03_d080 1.0",
-  "bbob-biobj-mixint_f072_i03_d160 1.0",
-  "bbob-biobj-mixint_f072_i04_d005 1.0",
-  "bbob-biobj-mixint_f072_i04_d010 1.0",
-  "bbob-biobj-mixint_f072_i04_d020 1.0",
-  "bbob-biobj-mixint_f072_i04_d040 1.0",
-  "bbob-biobj-mixint_f072_i04_d080 1.0",
-  "bbob-biobj-mixint_f072_i04_d160 1.0",
-  "bbob-biobj-mixint_f072_i05_d005 1.0",
-  "bbob-biobj-mixint_f072_i05_d010 1.0",
-  "bbob-biobj-mixint_f072_i05_d020 1.0",
-  "bbob-biobj-mixint_f072_i05_d040 1.0",
-  "bbob-biobj-mixint_f072_i05_d080 1.0",
-  "bbob-biobj-mixint_f072_i05_d160 1.0",
-  "bbob-biobj-mixint_f072_i06_d005 1.0",
-  "bbob-biobj-mixint_f072_i06_d010 1.0",
-  "bbob-biobj-mixint_f072_i06_d020 1.0",
-  "bbob-biobj-mixint_f072_i06_d040 1.0",
-  "bbob-biobj-mixint_f072_i06_d080 1.0",
-  "bbob-biobj-mixint_f072_i06_d160 1.0",
-  "bbob-biobj-mixint_f072_i07_d005 1.0",
-  "bbob-biobj-mixint_f072_i07_d010 1.0",
-  "bbob-biobj-mixint_f072_i07_d020 1.0",
-  "bbob-biobj-mixint_f072_i07_d040 1.0",
-  "bbob-biobj-mixint_f072_i07_d080 1.0",
-  "bbob-biobj-mixint_f072_i07_d160 1.0",
-  "bbob-biobj-mixint_f072_i08_d005 1.0",
-  "bbob-biobj-mixint_f072_i08_d010 1.0",
-  "bbob-biobj-mixint_f072_i08_d020 1.0",
-  "bbob-biobj-mixint_f072_i08_d040 1.0",
-  "bbob-biobj-mixint_f072_i08_d080 1.0",
-  "bbob-biobj-mixint_f072_i08_d160 1.0",
-  "bbob-biobj-mixint_f072_i09_d005 1.0",
-  "bbob-biobj-mixint_f072_i09_d010 1.0",
-  "bbob-biobj-mixint_f072_i09_d020 1.0",
-  "bbob-biobj-mixint_f072_i09_d040 1.0",
-  "bbob-biobj-mixint_f072_i09_d080 1.0",
-  "bbob-biobj-mixint_f072_i09_d160 1.0",
-  "bbob-biobj-mixint_f072_i10_d005 1.0",
-  "bbob-biobj-mixint_f072_i10_d010 1.0",
-  "bbob-biobj-mixint_f072_i10_d020 1.0",
-  "bbob-biobj-mixint_f072_i10_d040 1.0",
-  "bbob-biobj-mixint_f072_i10_d080 1.0",
-  "bbob-biobj-mixint_f072_i10_d160 1.0",
-  "bbob-biobj-mixint_f072_i11_d005 1.0",
-  "bbob-biobj-mixint_f072_i11_d010 1.0",
-  "bbob-biobj-mixint_f072_i11_d020 1.0",
-  "bbob-biobj-mixint_f072_i11_d040 1.0",
-  "bbob-biobj-mixint_f072_i11_d080 1.0",
-  "bbob-biobj-mixint_f072_i11_d160 1.0",
-  "bbob-biobj-mixint_f072_i12_d005 1.0",
-  "bbob-biobj-mixint_f072_i12_d010 1.0",
-  "bbob-biobj-mixint_f072_i12_d020 1.0",
-  "bbob-biobj-mixint_f072_i12_d040 1.0",
-  "bbob-biobj-mixint_f072_i12_d080 1.0",
-  "bbob-biobj-mixint_f072_i12_d160 1.0",
-  "bbob-biobj-mixint_f072_i13_d005 1.0",
-  "bbob-biobj-mixint_f072_i13_d010 1.0",
-  "bbob-biobj-mixint_f072_i13_d020 1.0",
-  "bbob-biobj-mixint_f072_i13_d040 1.0",
-  "bbob-biobj-mixint_f072_i13_d080 1.0",
-  "bbob-biobj-mixint_f072_i13_d160 1.0",
-  "bbob-biobj-mixint_f072_i14_d005 1.0",
-  "bbob-biobj-mixint_f072_i14_d010 1.0",
-  "bbob-biobj-mixint_f072_i14_d020 1.0",
-  "bbob-biobj-mixint_f072_i14_d040 1.0",
-  "bbob-biobj-mixint_f072_i14_d080 1.0",
-  "bbob-biobj-mixint_f072_i14_d160 1.0",
-  "bbob-biobj-mixint_f072_i15_d005 1.0",
-  "bbob-biobj-mixint_f072_i15_d010 1.0",
-  "bbob-biobj-mixint_f072_i15_d020 1.0",
-  "bbob-biobj-mixint_f072_i15_d040 1.0",
-  "bbob-biobj-mixint_f072_i15_d080 1.0",
-  "bbob-biobj-mixint_f072_i15_d160 1.0",
-  "bbob-biobj-mixint_f073_i01_d005 1.0",
-  "bbob-biobj-mixint_f073_i01_d010 1.0",
-  "bbob-biobj-mixint_f073_i01_d020 1.0",
-  "bbob-biobj-mixint_f073_i01_d040 1.0",
-  "bbob-biobj-mixint_f073_i01_d080 1.0",
-  "bbob-biobj-mixint_f073_i01_d160 1.0",
-  "bbob-biobj-mixint_f073_i02_d005 1.0",
-  "bbob-biobj-mixint_f073_i02_d010 1.0",
-  "bbob-biobj-mixint_f073_i02_d020 1.0",
-  "bbob-biobj-mixint_f073_i02_d040 1.0",
-  "bbob-biobj-mixint_f073_i02_d080 1.0",
-  "bbob-biobj-mixint_f073_i02_d160 1.0",
-  "bbob-biobj-mixint_f073_i03_d005 1.0",
-  "bbob-biobj-mixint_f073_i03_d010 1.0",
-  "bbob-biobj-mixint_f073_i03_d020 1.0",
-  "bbob-biobj-mixint_f073_i03_d040 1.0",
-  "bbob-biobj-mixint_f073_i03_d080 1.0",
-  "bbob-biobj-mixint_f073_i03_d160 1.0",
-  "bbob-biobj-mixint_f073_i04_d005 1.0",
-  "bbob-biobj-mixint_f073_i04_d010 1.0",
-  "bbob-biobj-mixint_f073_i04_d020 1.0",
-  "bbob-biobj-mixint_f073_i04_d040 1.0",
-  "bbob-biobj-mixint_f073_i04_d080 1.0",
-  "bbob-biobj-mixint_f073_i04_d160 1.0",
-  "bbob-biobj-mixint_f073_i05_d005 1.0",
-  "bbob-biobj-mixint_f073_i05_d010 1.0",
-  "bbob-biobj-mixint_f073_i05_d020 1.0",
-  "bbob-biobj-mixint_f073_i05_d040 1.0",
-  "bbob-biobj-mixint_f073_i05_d080 1.0",
-  "bbob-biobj-mixint_f073_i05_d160 1.0",
-  "bbob-biobj-mixint_f073_i06_d005 1.0",
-  "bbob-biobj-mixint_f073_i06_d010 1.0",
-  "bbob-biobj-mixint_f073_i06_d020 1.0",
-  "bbob-biobj-mixint_f073_i06_d040 1.0",
-  "bbob-biobj-mixint_f073_i06_d080 1.0",
-  "bbob-biobj-mixint_f073_i06_d160 1.0",
-  "bbob-biobj-mixint_f073_i07_d005 1.0",
-  "bbob-biobj-mixint_f073_i07_d010 1.0",
-  "bbob-biobj-mixint_f073_i07_d020 1.0",
-  "bbob-biobj-mixint_f073_i07_d040 1.0",
-  "bbob-biobj-mixint_f073_i07_d080 1.0",
-  "bbob-biobj-mixint_f073_i07_d160 1.0",
-  "bbob-biobj-mixint_f073_i08_d005 1.0",
-  "bbob-biobj-mixint_f073_i08_d010 1.0",
-  "bbob-biobj-mixint_f073_i08_d020 1.0",
-  "bbob-biobj-mixint_f073_i08_d040 1.0",
-  "bbob-biobj-mixint_f073_i08_d080 1.0",
-  "bbob-biobj-mixint_f073_i08_d160 1.0",
-  "bbob-biobj-mixint_f073_i09_d005 1.0",
-  "bbob-biobj-mixint_f073_i09_d010 1.0",
-  "bbob-biobj-mixint_f073_i09_d020 1.0",
-  "bbob-biobj-mixint_f073_i09_d040 1.0",
-  "bbob-biobj-mixint_f073_i09_d080 1.0",
-  "bbob-biobj-mixint_f073_i09_d160 1.0",
-  "bbob-biobj-mixint_f073_i10_d005 1.0",
-  "bbob-biobj-mixint_f073_i10_d010 1.0",
-  "bbob-biobj-mixint_f073_i10_d020 1.0",
-  "bbob-biobj-mixint_f073_i10_d040 1.0",
-  "bbob-biobj-mixint_f073_i10_d080 1.0",
-  "bbob-biobj-mixint_f073_i10_d160 1.0",
-  "bbob-biobj-mixint_f073_i11_d005 1.0",
-  "bbob-biobj-mixint_f073_i11_d010 1.0",
-  "bbob-biobj-mixint_f073_i11_d020 1.0",
-  "bbob-biobj-mixint_f073_i11_d040 1.0",
-  "bbob-biobj-mixint_f073_i11_d080 1.0",
-  "bbob-biobj-mixint_f073_i11_d160 1.0",
-  "bbob-biobj-mixint_f073_i12_d005 1.0",
-  "bbob-biobj-mixint_f073_i12_d010 1.0",
-  "bbob-biobj-mixint_f073_i12_d020 1.0",
-  "bbob-biobj-mixint_f073_i12_d040 1.0",
-  "bbob-biobj-mixint_f073_i12_d080 1.0",
-  "bbob-biobj-mixint_f073_i12_d160 1.0",
-  "bbob-biobj-mixint_f073_i13_d005 1.0",
-  "bbob-biobj-mixint_f073_i13_d010 1.0",
-  "bbob-biobj-mixint_f073_i13_d020 1.0",
-  "bbob-biobj-mixint_f073_i13_d040 1.0",
-  "bbob-biobj-mixint_f073_i13_d080 1.0",
-  "bbob-biobj-mixint_f073_i13_d160 1.0",
-  "bbob-biobj-mixint_f073_i14_d005 1.0",
-  "bbob-biobj-mixint_f073_i14_d010 1.0",
-  "bbob-biobj-mixint_f073_i14_d020 1.0",
-  "bbob-biobj-mixint_f073_i14_d040 1.0",
-  "bbob-biobj-mixint_f073_i14_d080 1.0",
-  "bbob-biobj-mixint_f073_i14_d160 1.0",
-  "bbob-biobj-mixint_f073_i15_d005 1.0",
-  "bbob-biobj-mixint_f073_i15_d010 1.0",
-  "bbob-biobj-mixint_f073_i15_d020 1.0",
-  "bbob-biobj-mixint_f073_i15_d040 1.0",
-  "bbob-biobj-mixint_f073_i15_d080 1.0",
-  "bbob-biobj-mixint_f073_i15_d160 1.0",
-  "bbob-biobj-mixint_f074_i01_d005 1.0",
-  "bbob-biobj-mixint_f074_i01_d010 1.0",
-  "bbob-biobj-mixint_f074_i01_d020 1.0",
-  "bbob-biobj-mixint_f074_i01_d040 1.0",
-  "bbob-biobj-mixint_f074_i01_d080 1.0",
-  "bbob-biobj-mixint_f074_i01_d160 1.0",
-  "bbob-biobj-mixint_f074_i02_d005 1.0",
-  "bbob-biobj-mixint_f074_i02_d010 1.0",
-  "bbob-biobj-mixint_f074_i02_d020 1.0",
-  "bbob-biobj-mixint_f074_i02_d040 1.0",
-  "bbob-biobj-mixint_f074_i02_d080 1.0",
-  "bbob-biobj-mixint_f074_i02_d160 1.0",
-  "bbob-biobj-mixint_f074_i03_d005 1.0",
-  "bbob-biobj-mixint_f074_i03_d010 1.0",
-  "bbob-biobj-mixint_f074_i03_d020 1.0",
-  "bbob-biobj-mixint_f074_i03_d040 1.0",
-  "bbob-biobj-mixint_f074_i03_d080 1.0",
-  "bbob-biobj-mixint_f074_i03_d160 1.0",
-  "bbob-biobj-mixint_f074_i04_d005 1.0",
-  "bbob-biobj-mixint_f074_i04_d010 1.0",
-  "bbob-biobj-mixint_f074_i04_d020 1.0",
-  "bbob-biobj-mixint_f074_i04_d040 1.0",
-  "bbob-biobj-mixint_f074_i04_d080 1.0",
-  "bbob-biobj-mixint_f074_i04_d160 1.0",
-  "bbob-biobj-mixint_f074_i05_d005 1.0",
-  "bbob-biobj-mixint_f074_i05_d010 1.0",
-  "bbob-biobj-mixint_f074_i05_d020 1.0",
-  "bbob-biobj-mixint_f074_i05_d040 1.0",
-  "bbob-biobj-mixint_f074_i05_d080 1.0",
-  "bbob-biobj-mixint_f074_i05_d160 1.0",
-  "bbob-biobj-mixint_f074_i06_d005 1.0",
-  "bbob-biobj-mixint_f074_i06_d010 1.0",
-  "bbob-biobj-mixint_f074_i06_d020 1.0",
-  "bbob-biobj-mixint_f074_i06_d040 1.0",
-  "bbob-biobj-mixint_f074_i06_d080 1.0",
-  "bbob-biobj-mixint_f074_i06_d160 1.0",
-  "bbob-biobj-mixint_f074_i07_d005 1.0",
-  "bbob-biobj-mixint_f074_i07_d010 1.0",
-  "bbob-biobj-mixint_f074_i07_d020 1.0",
-  "bbob-biobj-mixint_f074_i07_d040 1.0",
-  "bbob-biobj-mixint_f074_i07_d080 1.0",
-  "bbob-biobj-mixint_f074_i07_d160 1.0",
-  "bbob-biobj-mixint_f074_i08_d005 1.0",
-  "bbob-biobj-mixint_f074_i08_d010 1.0",
-  "bbob-biobj-mixint_f074_i08_d020 1.0",
-  "bbob-biobj-mixint_f074_i08_d040 1.0",
-  "bbob-biobj-mixint_f074_i08_d080 1.0",
-  "bbob-biobj-mixint_f074_i08_d160 1.0",
-  "bbob-biobj-mixint_f074_i09_d005 1.0",
-  "bbob-biobj-mixint_f074_i09_d010 1.0",
-  "bbob-biobj-mixint_f074_i09_d020 1.0",
-  "bbob-biobj-mixint_f074_i09_d040 1.0",
-  "bbob-biobj-mixint_f074_i09_d080 1.0",
-  "bbob-biobj-mixint_f074_i09_d160 1.0",
-  "bbob-biobj-mixint_f074_i10_d005 1.0",
-  "bbob-biobj-mixint_f074_i10_d010 1.0",
-  "bbob-biobj-mixint_f074_i10_d020 1.0",
-  "bbob-biobj-mixint_f074_i10_d040 1.0",
-  "bbob-biobj-mixint_f074_i10_d080 1.0",
-  "bbob-biobj-mixint_f074_i10_d160 1.0",
-  "bbob-biobj-mixint_f074_i11_d005 1.0",
-  "bbob-biobj-mixint_f074_i11_d010 1.0",
-  "bbob-biobj-mixint_f074_i11_d020 1.0",
-  "bbob-biobj-mixint_f074_i11_d040 1.0",
-  "bbob-biobj-mixint_f074_i11_d080 1.0",
-  "bbob-biobj-mixint_f074_i11_d160 1.0",
-  "bbob-biobj-mixint_f074_i12_d005 1.0",
-  "bbob-biobj-mixint_f074_i12_d010 1.0",
-  "bbob-biobj-mixint_f074_i12_d020 1.0",
-  "bbob-biobj-mixint_f074_i12_d040 1.0",
-  "bbob-biobj-mixint_f074_i12_d080 1.0",
-  "bbob-biobj-mixint_f074_i12_d160 1.0",
-  "bbob-biobj-mixint_f074_i13_d005 1.0",
-  "bbob-biobj-mixint_f074_i13_d010 1.0",
-  "bbob-biobj-mixint_f074_i13_d020 1.0",
-  "bbob-biobj-mixint_f074_i13_d040 1.0",
-  "bbob-biobj-mixint_f074_i13_d080 1.0",
-  "bbob-biobj-mixint_f074_i13_d160 1.0",
-  "bbob-biobj-mixint_f074_i14_d005 1.0",
-  "bbob-biobj-mixint_f074_i14_d010 1.0",
-  "bbob-biobj-mixint_f074_i14_d020 1.0",
-  "bbob-biobj-mixint_f074_i14_d040 1.0",
-  "bbob-biobj-mixint_f074_i14_d080 1.0",
-  "bbob-biobj-mixint_f074_i14_d160 1.0",
-  "bbob-biobj-mixint_f074_i15_d005 1.0",
-  "bbob-biobj-mixint_f074_i15_d010 1.0",
-  "bbob-biobj-mixint_f074_i15_d020 1.0",
-  "bbob-biobj-mixint_f074_i15_d040 1.0",
-  "bbob-biobj-mixint_f074_i15_d080 1.0",
-  "bbob-biobj-mixint_f074_i15_d160 1.0",
-  "bbob-biobj-mixint_f075_i01_d005 1.0",
-  "bbob-biobj-mixint_f075_i01_d010 1.0",
-  "bbob-biobj-mixint_f075_i01_d020 1.0",
-  "bbob-biobj-mixint_f075_i01_d040 1.0",
-  "bbob-biobj-mixint_f075_i01_d080 1.0",
-  "bbob-biobj-mixint_f075_i01_d160 1.0",
-  "bbob-biobj-mixint_f075_i02_d005 1.0",
-  "bbob-biobj-mixint_f075_i02_d010 1.0",
-  "bbob-biobj-mixint_f075_i02_d020 1.0",
-  "bbob-biobj-mixint_f075_i02_d040 1.0",
-  "bbob-biobj-mixint_f075_i02_d080 1.0",
-  "bbob-biobj-mixint_f075_i02_d160 1.0",
-  "bbob-biobj-mixint_f075_i03_d005 1.0",
-  "bbob-biobj-mixint_f075_i03_d010 1.0",
-  "bbob-biobj-mixint_f075_i03_d020 1.0",
-  "bbob-biobj-mixint_f075_i03_d040 1.0",
-  "bbob-biobj-mixint_f075_i03_d080 1.0",
-  "bbob-biobj-mixint_f075_i03_d160 1.0",
-  "bbob-biobj-mixint_f075_i04_d005 1.0",
-  "bbob-biobj-mixint_f075_i04_d010 1.0",
-  "bbob-biobj-mixint_f075_i04_d020 1.0",
-  "bbob-biobj-mixint_f075_i04_d040 1.0",
-  "bbob-biobj-mixint_f075_i04_d080 1.0",
-  "bbob-biobj-mixint_f075_i04_d160 1.0",
-  "bbob-biobj-mixint_f075_i05_d005 1.0",
-  "bbob-biobj-mixint_f075_i05_d010 1.0",
-  "bbob-biobj-mixint_f075_i05_d020 1.0",
-  "bbob-biobj-mixint_f075_i05_d040 1.0",
-  "bbob-biobj-mixint_f075_i05_d080 1.0",
-  "bbob-biobj-mixint_f075_i05_d160 1.0",
-  "bbob-biobj-mixint_f075_i06_d005 1.0",
-  "bbob-biobj-mixint_f075_i06_d010 1.0",
-  "bbob-biobj-mixint_f075_i06_d020 1.0",
-  "bbob-biobj-mixint_f075_i06_d040 1.0",
-  "bbob-biobj-mixint_f075_i06_d080 1.0",
-  "bbob-biobj-mixint_f075_i06_d160 1.0",
-  "bbob-biobj-mixint_f075_i07_d005 1.0",
-  "bbob-biobj-mixint_f075_i07_d010 1.0",
-  "bbob-biobj-mixint_f075_i07_d020 1.0",
-  "bbob-biobj-mixint_f075_i07_d040 1.0",
-  "bbob-biobj-mixint_f075_i07_d080 1.0",
-  "bbob-biobj-mixint_f075_i07_d160 1.0",
-  "bbob-biobj-mixint_f075_i08_d005 1.0",
-  "bbob-biobj-mixint_f075_i08_d010 1.0",
-  "bbob-biobj-mixint_f075_i08_d020 1.0",
-  "bbob-biobj-mixint_f075_i08_d040 1.0",
-  "bbob-biobj-mixint_f075_i08_d080 1.0",
-  "bbob-biobj-mixint_f075_i08_d160 1.0",
-  "bbob-biobj-mixint_f075_i09_d005 1.0",
-  "bbob-biobj-mixint_f075_i09_d010 1.0",
-  "bbob-biobj-mixint_f075_i09_d020 1.0",
-  "bbob-biobj-mixint_f075_i09_d040 1.0",
-  "bbob-biobj-mixint_f075_i09_d080 1.0",
-  "bbob-biobj-mixint_f075_i09_d160 1.0",
-  "bbob-biobj-mixint_f075_i10_d005 1.0",
-  "bbob-biobj-mixint_f075_i10_d010 1.0",
-  "bbob-biobj-mixint_f075_i10_d020 1.0",
-  "bbob-biobj-mixint_f075_i10_d040 1.0",
-  "bbob-biobj-mixint_f075_i10_d080 1.0",
-  "bbob-biobj-mixint_f075_i10_d160 1.0",
-  "bbob-biobj-mixint_f075_i11_d005 1.0",
-  "bbob-biobj-mixint_f075_i11_d010 1.0",
-  "bbob-biobj-mixint_f075_i11_d020 1.0",
-  "bbob-biobj-mixint_f075_i11_d040 1.0",
-  "bbob-biobj-mixint_f075_i11_d080 1.0",
-  "bbob-biobj-mixint_f075_i11_d160 1.0",
-  "bbob-biobj-mixint_f075_i12_d005 1.0",
-  "bbob-biobj-mixint_f075_i12_d010 1.0",
-  "bbob-biobj-mixint_f075_i12_d020 1.0",
-  "bbob-biobj-mixint_f075_i12_d040 1.0",
-  "bbob-biobj-mixint_f075_i12_d080 1.0",
-  "bbob-biobj-mixint_f075_i12_d160 1.0",
-  "bbob-biobj-mixint_f075_i13_d005 1.0",
-  "bbob-biobj-mixint_f075_i13_d010 1.0",
-  "bbob-biobj-mixint_f075_i13_d020 1.0",
-  "bbob-biobj-mixint_f075_i13_d040 1.0",
-  "bbob-biobj-mixint_f075_i13_d080 1.0",
-  "bbob-biobj-mixint_f075_i13_d160 1.0",
-  "bbob-biobj-mixint_f075_i14_d005 1.0",
-  "bbob-biobj-mixint_f075_i14_d010 1.0",
-  "bbob-biobj-mixint_f075_i14_d020 1.0",
-  "bbob-biobj-mixint_f075_i14_d040 1.0",
-  "bbob-biobj-mixint_f075_i14_d080 1.0",
-  "bbob-biobj-mixint_f075_i14_d160 1.0",
-  "bbob-biobj-mixint_f075_i15_d005 1.0",
-  "bbob-biobj-mixint_f075_i15_d010 1.0",
-  "bbob-biobj-mixint_f075_i15_d020 1.0",
-  "bbob-biobj-mixint_f075_i15_d040 1.0",
-  "bbob-biobj-mixint_f075_i15_d080 1.0",
-  "bbob-biobj-mixint_f075_i15_d160 1.0",
-  "bbob-biobj-mixint_f076_i01_d005 1.0",
-  "bbob-biobj-mixint_f076_i01_d010 1.0",
-  "bbob-biobj-mixint_f076_i01_d020 1.0",
-  "bbob-biobj-mixint_f076_i01_d040 1.0",
-  "bbob-biobj-mixint_f076_i01_d080 1.0",
-  "bbob-biobj-mixint_f076_i01_d160 1.0",
-  "bbob-biobj-mixint_f076_i02_d005 1.0",
-  "bbob-biobj-mixint_f076_i02_d010 1.0",
-  "bbob-biobj-mixint_f076_i02_d020 1.0",
-  "bbob-biobj-mixint_f076_i02_d040 1.0",
-  "bbob-biobj-mixint_f076_i02_d080 1.0",
-  "bbob-biobj-mixint_f076_i02_d160 1.0",
-  "bbob-biobj-mixint_f076_i03_d005 1.0",
-  "bbob-biobj-mixint_f076_i03_d010 1.0",
-  "bbob-biobj-mixint_f076_i03_d020 1.0",
-  "bbob-biobj-mixint_f076_i03_d040 1.0",
-  "bbob-biobj-mixint_f076_i03_d080 1.0",
-  "bbob-biobj-mixint_f076_i03_d160 1.0",
-  "bbob-biobj-mixint_f076_i04_d005 1.0",
-  "bbob-biobj-mixint_f076_i04_d010 1.0",
-  "bbob-biobj-mixint_f076_i04_d020 1.0",
-  "bbob-biobj-mixint_f076_i04_d040 1.0",
-  "bbob-biobj-mixint_f076_i04_d080 1.0",
-  "bbob-biobj-mixint_f076_i04_d160 1.0",
-  "bbob-biobj-mixint_f076_i05_d005 1.0",
-  "bbob-biobj-mixint_f076_i05_d010 1.0",
-  "bbob-biobj-mixint_f076_i05_d020 1.0",
-  "bbob-biobj-mixint_f076_i05_d040 1.0",
-  "bbob-biobj-mixint_f076_i05_d080 1.0",
-  "bbob-biobj-mixint_f076_i05_d160 1.0",
-  "bbob-biobj-mixint_f076_i06_d005 1.0",
-  "bbob-biobj-mixint_f076_i06_d010 1.0",
-  "bbob-biobj-mixint_f076_i06_d020 1.0",
-  "bbob-biobj-mixint_f076_i06_d040 1.0",
-  "bbob-biobj-mixint_f076_i06_d080 1.0",
-  "bbob-biobj-mixint_f076_i06_d160 1.0",
-  "bbob-biobj-mixint_f076_i07_d005 1.0",
-  "bbob-biobj-mixint_f076_i07_d010 1.0",
-  "bbob-biobj-mixint_f076_i07_d020 1.0",
-  "bbob-biobj-mixint_f076_i07_d040 1.0",
-  "bbob-biobj-mixint_f076_i07_d080 1.0",
-  "bbob-biobj-mixint_f076_i07_d160 1.0",
-  "bbob-biobj-mixint_f076_i08_d005 1.0",
-  "bbob-biobj-mixint_f076_i08_d010 1.0",
-  "bbob-biobj-mixint_f076_i08_d020 1.0",
-  "bbob-biobj-mixint_f076_i08_d040 1.0",
-  "bbob-biobj-mixint_f076_i08_d080 1.0",
-  "bbob-biobj-mixint_f076_i08_d160 1.0",
-  "bbob-biobj-mixint_f076_i09_d005 1.0",
-  "bbob-biobj-mixint_f076_i09_d010 1.0",
-  "bbob-biobj-mixint_f076_i09_d020 1.0",
-  "bbob-biobj-mixint_f076_i09_d040 1.0",
-  "bbob-biobj-mixint_f076_i09_d080 1.0",
-  "bbob-biobj-mixint_f076_i09_d160 1.0",
-  "bbob-biobj-mixint_f076_i10_d005 1.0",
-  "bbob-biobj-mixint_f076_i10_d010 1.0",
-  "bbob-biobj-mixint_f076_i10_d020 1.0",
-  "bbob-biobj-mixint_f076_i10_d040 1.0",
-  "bbob-biobj-mixint_f076_i10_d080 1.0",
-  "bbob-biobj-mixint_f076_i10_d160 1.0",
-  "bbob-biobj-mixint_f076_i11_d005 1.0",
-  "bbob-biobj-mixint_f076_i11_d010 1.0",
-  "bbob-biobj-mixint_f076_i11_d020 1.0",
-  "bbob-biobj-mixint_f076_i11_d040 1.0",
-  "bbob-biobj-mixint_f076_i11_d080 1.0",
-  "bbob-biobj-mixint_f076_i11_d160 1.0",
-  "bbob-biobj-mixint_f076_i12_d005 1.0",
-  "bbob-biobj-mixint_f076_i12_d010 1.0",
-  "bbob-biobj-mixint_f076_i12_d020 1.0",
-  "bbob-biobj-mixint_f076_i12_d040 1.0",
-  "bbob-biobj-mixint_f076_i12_d080 1.0",
-  "bbob-biobj-mixint_f076_i12_d160 1.0",
-  "bbob-biobj-mixint_f076_i13_d005 1.0",
-  "bbob-biobj-mixint_f076_i13_d010 1.0",
-  "bbob-biobj-mixint_f076_i13_d020 1.0",
-  "bbob-biobj-mixint_f076_i13_d040 1.0",
-  "bbob-biobj-mixint_f076_i13_d080 1.0",
-  "bbob-biobj-mixint_f076_i13_d160 1.0",
-  "bbob-biobj-mixint_f076_i14_d005 1.0",
-  "bbob-biobj-mixint_f076_i14_d010 1.0",
-  "bbob-biobj-mixint_f076_i14_d020 1.0",
-  "bbob-biobj-mixint_f076_i14_d040 1.0",
-  "bbob-biobj-mixint_f076_i14_d080 1.0",
-  "bbob-biobj-mixint_f076_i14_d160 1.0",
-  "bbob-biobj-mixint_f076_i15_d005 1.0",
-  "bbob-biobj-mixint_f076_i15_d010 1.0",
-  "bbob-biobj-mixint_f076_i15_d020 1.0",
-  "bbob-biobj-mixint_f076_i15_d040 1.0",
-  "bbob-biobj-mixint_f076_i15_d080 1.0",
-  "bbob-biobj-mixint_f076_i15_d160 1.0",
-  "bbob-biobj-mixint_f077_i01_d005 1.0",
-  "bbob-biobj-mixint_f077_i01_d010 1.0",
-  "bbob-biobj-mixint_f077_i01_d020 1.0",
-  "bbob-biobj-mixint_f077_i01_d040 1.0",
-  "bbob-biobj-mixint_f077_i01_d080 1.0",
-  "bbob-biobj-mixint_f077_i01_d160 1.0",
-  "bbob-biobj-mixint_f077_i02_d005 1.0",
-  "bbob-biobj-mixint_f077_i02_d010 1.0",
-  "bbob-biobj-mixint_f077_i02_d020 1.0",
-  "bbob-biobj-mixint_f077_i02_d040 1.0",
-  "bbob-biobj-mixint_f077_i02_d080 1.0",
-  "bbob-biobj-mixint_f077_i02_d160 1.0",
-  "bbob-biobj-mixint_f077_i03_d005 1.0",
-  "bbob-biobj-mixint_f077_i03_d010 1.0",
-  "bbob-biobj-mixint_f077_i03_d020 1.0",
-  "bbob-biobj-mixint_f077_i03_d040 1.0",
-  "bbob-biobj-mixint_f077_i03_d080 1.0",
-  "bbob-biobj-mixint_f077_i03_d160 1.0",
-  "bbob-biobj-mixint_f077_i04_d005 1.0",
-  "bbob-biobj-mixint_f077_i04_d010 1.0",
-  "bbob-biobj-mixint_f077_i04_d020 1.0",
-  "bbob-biobj-mixint_f077_i04_d040 1.0",
-  "bbob-biobj-mixint_f077_i04_d080 1.0",
-  "bbob-biobj-mixint_f077_i04_d160 1.0",
-  "bbob-biobj-mixint_f077_i05_d005 1.0",
-  "bbob-biobj-mixint_f077_i05_d010 1.0",
-  "bbob-biobj-mixint_f077_i05_d020 1.0",
-  "bbob-biobj-mixint_f077_i05_d040 1.0",
-  "bbob-biobj-mixint_f077_i05_d080 1.0",
-  "bbob-biobj-mixint_f077_i05_d160 1.0",
-  "bbob-biobj-mixint_f077_i06_d005 1.0",
-  "bbob-biobj-mixint_f077_i06_d010 1.0",
-  "bbob-biobj-mixint_f077_i06_d020 1.0",
-  "bbob-biobj-mixint_f077_i06_d040 1.0",
-  "bbob-biobj-mixint_f077_i06_d080 1.0",
-  "bbob-biobj-mixint_f077_i06_d160 1.0",
-  "bbob-biobj-mixint_f077_i07_d005 1.0",
-  "bbob-biobj-mixint_f077_i07_d010 1.0",
-  "bbob-biobj-mixint_f077_i07_d020 1.0",
-  "bbob-biobj-mixint_f077_i07_d040 1.0",
-  "bbob-biobj-mixint_f077_i07_d080 1.0",
-  "bbob-biobj-mixint_f077_i07_d160 1.0",
-  "bbob-biobj-mixint_f077_i08_d005 1.0",
-  "bbob-biobj-mixint_f077_i08_d010 1.0",
-  "bbob-biobj-mixint_f077_i08_d020 1.0",
-  "bbob-biobj-mixint_f077_i08_d040 1.0",
-  "bbob-biobj-mixint_f077_i08_d080 1.0",
-  "bbob-biobj-mixint_f077_i08_d160 1.0",
-  "bbob-biobj-mixint_f077_i09_d005 1.0",
-  "bbob-biobj-mixint_f077_i09_d010 1.0",
-  "bbob-biobj-mixint_f077_i09_d020 1.0",
-  "bbob-biobj-mixint_f077_i09_d040 1.0",
-  "bbob-biobj-mixint_f077_i09_d080 1.0",
-  "bbob-biobj-mixint_f077_i09_d160 1.0",
-  "bbob-biobj-mixint_f077_i10_d005 1.0",
-  "bbob-biobj-mixint_f077_i10_d010 1.0",
-  "bbob-biobj-mixint_f077_i10_d020 1.0",
-  "bbob-biobj-mixint_f077_i10_d040 1.0",
-  "bbob-biobj-mixint_f077_i10_d080 1.0",
-  "bbob-biobj-mixint_f077_i10_d160 1.0",
-  "bbob-biobj-mixint_f077_i11_d005 1.0",
-  "bbob-biobj-mixint_f077_i11_d010 1.0",
-  "bbob-biobj-mixint_f077_i11_d020 1.0",
-  "bbob-biobj-mixint_f077_i11_d040 1.0",
-  "bbob-biobj-mixint_f077_i11_d080 1.0",
-  "bbob-biobj-mixint_f077_i11_d160 1.0",
-  "bbob-biobj-mixint_f077_i12_d005 1.0",
-  "bbob-biobj-mixint_f077_i12_d010 1.0",
-  "bbob-biobj-mixint_f077_i12_d020 1.0",
-  "bbob-biobj-mixint_f077_i12_d040 1.0",
-  "bbob-biobj-mixint_f077_i12_d080 1.0",
-  "bbob-biobj-mixint_f077_i12_d160 1.0",
-  "bbob-biobj-mixint_f077_i13_d005 1.0",
-  "bbob-biobj-mixint_f077_i13_d010 1.0",
-  "bbob-biobj-mixint_f077_i13_d020 1.0",
-  "bbob-biobj-mixint_f077_i13_d040 1.0",
-  "bbob-biobj-mixint_f077_i13_d080 1.0",
-  "bbob-biobj-mixint_f077_i13_d160 1.0",
-  "bbob-biobj-mixint_f077_i14_d005 1.0",
-  "bbob-biobj-mixint_f077_i14_d010 1.0",
-  "bbob-biobj-mixint_f077_i14_d020 1.0",
-  "bbob-biobj-mixint_f077_i14_d040 1.0",
-  "bbob-biobj-mixint_f077_i14_d080 1.0",
-  "bbob-biobj-mixint_f077_i14_d160 1.0",
-  "bbob-biobj-mixint_f077_i15_d005 1.0",
-  "bbob-biobj-mixint_f077_i15_d010 1.0",
-  "bbob-biobj-mixint_f077_i15_d020 1.0",
-  "bbob-biobj-mixint_f077_i15_d040 1.0",
-  "bbob-biobj-mixint_f077_i15_d080 1.0",
-  "bbob-biobj-mixint_f077_i15_d160 1.0",
-  "bbob-biobj-mixint_f078_i01_d005 1.0",
-  "bbob-biobj-mixint_f078_i01_d010 1.0",
-  "bbob-biobj-mixint_f078_i01_d020 1.0",
-  "bbob-biobj-mixint_f078_i01_d040 1.0",
-  "bbob-biobj-mixint_f078_i01_d080 1.0",
-  "bbob-biobj-mixint_f078_i01_d160 1.0",
-  "bbob-biobj-mixint_f078_i02_d005 1.0",
-  "bbob-biobj-mixint_f078_i02_d010 1.0",
-  "bbob-biobj-mixint_f078_i02_d020 1.0",
-  "bbob-biobj-mixint_f078_i02_d040 1.0",
-  "bbob-biobj-mixint_f078_i02_d080 1.0",
-  "bbob-biobj-mixint_f078_i02_d160 1.0",
-  "bbob-biobj-mixint_f078_i03_d005 1.0",
-  "bbob-biobj-mixint_f078_i03_d010 1.0",
-  "bbob-biobj-mixint_f078_i03_d020 1.0",
-  "bbob-biobj-mixint_f078_i03_d040 1.0",
-  "bbob-biobj-mixint_f078_i03_d080 1.0",
-  "bbob-biobj-mixint_f078_i03_d160 1.0",
-  "bbob-biobj-mixint_f078_i04_d005 1.0",
-  "bbob-biobj-mixint_f078_i04_d010 1.0",
-  "bbob-biobj-mixint_f078_i04_d020 1.0",
-  "bbob-biobj-mixint_f078_i04_d040 1.0",
-  "bbob-biobj-mixint_f078_i04_d080 1.0",
-  "bbob-biobj-mixint_f078_i04_d160 1.0",
-  "bbob-biobj-mixint_f078_i05_d005 1.0",
-  "bbob-biobj-mixint_f078_i05_d010 1.0",
-  "bbob-biobj-mixint_f078_i05_d020 1.0",
-  "bbob-biobj-mixint_f078_i05_d040 1.0",
-  "bbob-biobj-mixint_f078_i05_d080 1.0",
-  "bbob-biobj-mixint_f078_i05_d160 1.0",
-  "bbob-biobj-mixint_f078_i06_d005 1.0",
-  "bbob-biobj-mixint_f078_i06_d010 1.0",
-  "bbob-biobj-mixint_f078_i06_d020 1.0",
-  "bbob-biobj-mixint_f078_i06_d040 1.0",
-  "bbob-biobj-mixint_f078_i06_d080 1.0",
-  "bbob-biobj-mixint_f078_i06_d160 1.0",
-  "bbob-biobj-mixint_f078_i07_d005 1.0",
-  "bbob-biobj-mixint_f078_i07_d010 1.0",
-  "bbob-biobj-mixint_f078_i07_d020 1.0",
-  "bbob-biobj-mixint_f078_i07_d040 1.0",
-  "bbob-biobj-mixint_f078_i07_d080 1.0",
-  "bbob-biobj-mixint_f078_i07_d160 1.0",
-  "bbob-biobj-mixint_f078_i08_d005 1.0",
-  "bbob-biobj-mixint_f078_i08_d010 1.0",
-  "bbob-biobj-mixint_f078_i08_d020 1.0",
-  "bbob-biobj-mixint_f078_i08_d040 1.0",
-  "bbob-biobj-mixint_f078_i08_d080 1.0",
-  "bbob-biobj-mixint_f078_i08_d160 1.0",
-  "bbob-biobj-mixint_f078_i09_d005 1.0",
-  "bbob-biobj-mixint_f078_i09_d010 1.0",
-  "bbob-biobj-mixint_f078_i09_d020 1.0",
-  "bbob-biobj-mixint_f078_i09_d040 1.0",
-  "bbob-biobj-mixint_f078_i09_d080 1.0",
-  "bbob-biobj-mixint_f078_i09_d160 1.0",
-  "bbob-biobj-mixint_f078_i10_d005 1.0",
-  "bbob-biobj-mixint_f078_i10_d010 1.0",
-  "bbob-biobj-mixint_f078_i10_d020 1.0",
-  "bbob-biobj-mixint_f078_i10_d040 1.0",
-  "bbob-biobj-mixint_f078_i10_d080 1.0",
-  "bbob-biobj-mixint_f078_i10_d160 1.0",
-  "bbob-biobj-mixint_f078_i11_d005 1.0",
-  "bbob-biobj-mixint_f078_i11_d010 1.0",
-  "bbob-biobj-mixint_f078_i11_d020 1.0",
-  "bbob-biobj-mixint_f078_i11_d040 1.0",
-  "bbob-biobj-mixint_f078_i11_d080 1.0",
-  "bbob-biobj-mixint_f078_i11_d160 1.0",
-  "bbob-biobj-mixint_f078_i12_d005 1.0",
-  "bbob-biobj-mixint_f078_i12_d010 1.0",
-  "bbob-biobj-mixint_f078_i12_d020 1.0",
-  "bbob-biobj-mixint_f078_i12_d040 1.0",
-  "bbob-biobj-mixint_f078_i12_d080 1.0",
-  "bbob-biobj-mixint_f078_i12_d160 1.0",
-  "bbob-biobj-mixint_f078_i13_d005 1.0",
-  "bbob-biobj-mixint_f078_i13_d010 1.0",
-  "bbob-biobj-mixint_f078_i13_d020 1.0",
-  "bbob-biobj-mixint_f078_i13_d040 1.0",
-  "bbob-biobj-mixint_f078_i13_d080 1.0",
-  "bbob-biobj-mixint_f078_i13_d160 1.0",
-  "bbob-biobj-mixint_f078_i14_d005 1.0",
-  "bbob-biobj-mixint_f078_i14_d010 1.0",
-  "bbob-biobj-mixint_f078_i14_d020 1.0",
-  "bbob-biobj-mixint_f078_i14_d040 1.0",
-  "bbob-biobj-mixint_f078_i14_d080 1.0",
-  "bbob-biobj-mixint_f078_i14_d160 1.0",
-  "bbob-biobj-mixint_f078_i15_d005 1.0",
-  "bbob-biobj-mixint_f078_i15_d010 1.0",
-  "bbob-biobj-mixint_f078_i15_d020 1.0",
-  "bbob-biobj-mixint_f078_i15_d040 1.0",
-  "bbob-biobj-mixint_f078_i15_d080 1.0",
-  "bbob-biobj-mixint_f078_i15_d160 1.0",
-  "bbob-biobj-mixint_f079_i01_d005 1.0",
-  "bbob-biobj-mixint_f079_i01_d010 1.0",
-  "bbob-biobj-mixint_f079_i01_d020 1.0",
-  "bbob-biobj-mixint_f079_i01_d040 1.0",
-  "bbob-biobj-mixint_f079_i01_d080 1.0",
-  "bbob-biobj-mixint_f079_i01_d160 1.0",
-  "bbob-biobj-mixint_f079_i02_d005 1.0",
-  "bbob-biobj-mixint_f079_i02_d010 1.0",
-  "bbob-biobj-mixint_f079_i02_d020 1.0",
-  "bbob-biobj-mixint_f079_i02_d040 1.0",
-  "bbob-biobj-mixint_f079_i02_d080 1.0",
-  "bbob-biobj-mixint_f079_i02_d160 1.0",
-  "bbob-biobj-mixint_f079_i03_d005 1.0",
-  "bbob-biobj-mixint_f079_i03_d010 1.0",
-  "bbob-biobj-mixint_f079_i03_d020 1.0",
-  "bbob-biobj-mixint_f079_i03_d040 1.0",
-  "bbob-biobj-mixint_f079_i03_d080 1.0",
-  "bbob-biobj-mixint_f079_i03_d160 1.0",
-  "bbob-biobj-mixint_f079_i04_d005 1.0",
-  "bbob-biobj-mixint_f079_i04_d010 1.0",
-  "bbob-biobj-mixint_f079_i04_d020 1.0",
-  "bbob-biobj-mixint_f079_i04_d040 1.0",
-  "bbob-biobj-mixint_f079_i04_d080 1.0",
-  "bbob-biobj-mixint_f079_i04_d160 1.0",
-  "bbob-biobj-mixint_f079_i05_d005 1.0",
-  "bbob-biobj-mixint_f079_i05_d010 1.0",
-  "bbob-biobj-mixint_f079_i05_d020 1.0",
-  "bbob-biobj-mixint_f079_i05_d040 1.0",
-  "bbob-biobj-mixint_f079_i05_d080 1.0",
-  "bbob-biobj-mixint_f079_i05_d160 1.0",
-  "bbob-biobj-mixint_f079_i06_d005 1.0",
-  "bbob-biobj-mixint_f079_i06_d010 1.0",
-  "bbob-biobj-mixint_f079_i06_d020 1.0",
-  "bbob-biobj-mixint_f079_i06_d040 1.0",
-  "bbob-biobj-mixint_f079_i06_d080 1.0",
-  "bbob-biobj-mixint_f079_i06_d160 1.0",
-  "bbob-biobj-mixint_f079_i07_d005 1.0",
-  "bbob-biobj-mixint_f079_i07_d010 1.0",
-  "bbob-biobj-mixint_f079_i07_d020 1.0",
-  "bbob-biobj-mixint_f079_i07_d040 1.0",
-  "bbob-biobj-mixint_f079_i07_d080 1.0",
-  "bbob-biobj-mixint_f079_i07_d160 1.0",
-  "bbob-biobj-mixint_f079_i08_d005 1.0",
-  "bbob-biobj-mixint_f079_i08_d010 1.0",
-  "bbob-biobj-mixint_f079_i08_d020 1.0",
-  "bbob-biobj-mixint_f079_i08_d040 1.0",
-  "bbob-biobj-mixint_f079_i08_d080 1.0",
-  "bbob-biobj-mixint_f079_i08_d160 1.0",
-  "bbob-biobj-mixint_f079_i09_d005 1.0",
-  "bbob-biobj-mixint_f079_i09_d010 1.0",
-  "bbob-biobj-mixint_f079_i09_d020 1.0",
-  "bbob-biobj-mixint_f079_i09_d040 1.0",
-  "bbob-biobj-mixint_f079_i09_d080 1.0",
-  "bbob-biobj-mixint_f079_i09_d160 1.0",
-  "bbob-biobj-mixint_f079_i10_d005 1.0",
-  "bbob-biobj-mixint_f079_i10_d010 1.0",
-  "bbob-biobj-mixint_f079_i10_d020 1.0",
-  "bbob-biobj-mixint_f079_i10_d040 1.0",
-  "bbob-biobj-mixint_f079_i10_d080 1.0",
-  "bbob-biobj-mixint_f079_i10_d160 1.0",
-  "bbob-biobj-mixint_f079_i11_d005 1.0",
-  "bbob-biobj-mixint_f079_i11_d010 1.0",
-  "bbob-biobj-mixint_f079_i11_d020 1.0",
-  "bbob-biobj-mixint_f079_i11_d040 1.0",
-  "bbob-biobj-mixint_f079_i11_d080 1.0",
-  "bbob-biobj-mixint_f079_i11_d160 1.0",
-  "bbob-biobj-mixint_f079_i12_d005 1.0",
-  "bbob-biobj-mixint_f079_i12_d010 1.0",
-  "bbob-biobj-mixint_f079_i12_d020 1.0",
-  "bbob-biobj-mixint_f079_i12_d040 1.0",
-  "bbob-biobj-mixint_f079_i12_d080 1.0",
-  "bbob-biobj-mixint_f079_i12_d160 1.0",
-  "bbob-biobj-mixint_f079_i13_d005 1.0",
-  "bbob-biobj-mixint_f079_i13_d010 1.0",
-  "bbob-biobj-mixint_f079_i13_d020 1.0",
-  "bbob-biobj-mixint_f079_i13_d040 1.0",
-  "bbob-biobj-mixint_f079_i13_d080 1.0",
-  "bbob-biobj-mixint_f079_i13_d160 1.0",
-  "bbob-biobj-mixint_f079_i14_d005 1.0",
-  "bbob-biobj-mixint_f079_i14_d010 1.0",
-  "bbob-biobj-mixint_f079_i14_d020 1.0",
-  "bbob-biobj-mixint_f079_i14_d040 1.0",
-  "bbob-biobj-mixint_f079_i14_d080 1.0",
-  "bbob-biobj-mixint_f079_i14_d160 1.0",
-  "bbob-biobj-mixint_f079_i15_d005 1.0",
-  "bbob-biobj-mixint_f079_i15_d010 1.0",
-  "bbob-biobj-mixint_f079_i15_d020 1.0",
-  "bbob-biobj-mixint_f079_i15_d040 1.0",
-  "bbob-biobj-mixint_f079_i15_d080 1.0",
-  "bbob-biobj-mixint_f079_i15_d160 1.0",
-  "bbob-biobj-mixint_f080_i01_d005 1.0",
-  "bbob-biobj-mixint_f080_i01_d010 1.0",
-  "bbob-biobj-mixint_f080_i01_d020 1.0",
-  "bbob-biobj-mixint_f080_i01_d040 1.0",
-  "bbob-biobj-mixint_f080_i01_d080 1.0",
-  "bbob-biobj-mixint_f080_i01_d160 1.0",
-  "bbob-biobj-mixint_f080_i02_d005 1.0",
-  "bbob-biobj-mixint_f080_i02_d010 1.0",
-  "bbob-biobj-mixint_f080_i02_d020 1.0",
-  "bbob-biobj-mixint_f080_i02_d040 1.0",
-  "bbob-biobj-mixint_f080_i02_d080 1.0",
-  "bbob-biobj-mixint_f080_i02_d160 1.0",
-  "bbob-biobj-mixint_f080_i03_d005 1.0",
-  "bbob-biobj-mixint_f080_i03_d010 1.0",
-  "bbob-biobj-mixint_f080_i03_d020 1.0",
-  "bbob-biobj-mixint_f080_i03_d040 1.0",
-  "bbob-biobj-mixint_f080_i03_d080 1.0",
-  "bbob-biobj-mixint_f080_i03_d160 1.0",
-  "bbob-biobj-mixint_f080_i04_d005 1.0",
-  "bbob-biobj-mixint_f080_i04_d010 1.0",
-  "bbob-biobj-mixint_f080_i04_d020 1.0",
-  "bbob-biobj-mixint_f080_i04_d040 1.0",
-  "bbob-biobj-mixint_f080_i04_d080 1.0",
-  "bbob-biobj-mixint_f080_i04_d160 1.0",
-  "bbob-biobj-mixint_f080_i05_d005 1.0",
-  "bbob-biobj-mixint_f080_i05_d010 1.0",
-  "bbob-biobj-mixint_f080_i05_d020 1.0",
-  "bbob-biobj-mixint_f080_i05_d040 1.0",
-  "bbob-biobj-mixint_f080_i05_d080 1.0",
-  "bbob-biobj-mixint_f080_i05_d160 1.0",
-  "bbob-biobj-mixint_f080_i06_d005 1.0",
-  "bbob-biobj-mixint_f080_i06_d010 1.0",
-  "bbob-biobj-mixint_f080_i06_d020 1.0",
-  "bbob-biobj-mixint_f080_i06_d040 1.0",
-  "bbob-biobj-mixint_f080_i06_d080 1.0",
-  "bbob-biobj-mixint_f080_i06_d160 1.0",
-  "bbob-biobj-mixint_f080_i07_d005 1.0",
-  "bbob-biobj-mixint_f080_i07_d010 1.0",
-  "bbob-biobj-mixint_f080_i07_d020 1.0",
-  "bbob-biobj-mixint_f080_i07_d040 1.0",
-  "bbob-biobj-mixint_f080_i07_d080 1.0",
-  "bbob-biobj-mixint_f080_i07_d160 1.0",
-  "bbob-biobj-mixint_f080_i08_d005 1.0",
-  "bbob-biobj-mixint_f080_i08_d010 1.0",
-  "bbob-biobj-mixint_f080_i08_d020 1.0",
-  "bbob-biobj-mixint_f080_i08_d040 1.0",
-  "bbob-biobj-mixint_f080_i08_d080 1.0",
-  "bbob-biobj-mixint_f080_i08_d160 1.0",
-  "bbob-biobj-mixint_f080_i09_d005 1.0",
-  "bbob-biobj-mixint_f080_i09_d010 1.0",
-  "bbob-biobj-mixint_f080_i09_d020 1.0",
-  "bbob-biobj-mixint_f080_i09_d040 1.0",
-  "bbob-biobj-mixint_f080_i09_d080 1.0",
-  "bbob-biobj-mixint_f080_i09_d160 1.0",
-  "bbob-biobj-mixint_f080_i10_d005 1.0",
-  "bbob-biobj-mixint_f080_i10_d010 1.0",
-  "bbob-biobj-mixint_f080_i10_d020 1.0",
-  "bbob-biobj-mixint_f080_i10_d040 1.0",
-  "bbob-biobj-mixint_f080_i10_d080 1.0",
-  "bbob-biobj-mixint_f080_i10_d160 1.0",
-  "bbob-biobj-mixint_f080_i11_d005 1.0",
-  "bbob-biobj-mixint_f080_i11_d010 1.0",
-  "bbob-biobj-mixint_f080_i11_d020 1.0",
-  "bbob-biobj-mixint_f080_i11_d040 1.0",
-  "bbob-biobj-mixint_f080_i11_d080 1.0",
-  "bbob-biobj-mixint_f080_i11_d160 1.0",
-  "bbob-biobj-mixint_f080_i12_d005 1.0",
-  "bbob-biobj-mixint_f080_i12_d010 1.0",
-  "bbob-biobj-mixint_f080_i12_d020 1.0",
-  "bbob-biobj-mixint_f080_i12_d040 1.0",
-  "bbob-biobj-mixint_f080_i12_d080 1.0",
-  "bbob-biobj-mixint_f080_i12_d160 1.0",
-  "bbob-biobj-mixint_f080_i13_d005 1.0",
-  "bbob-biobj-mixint_f080_i13_d010 1.0",
-  "bbob-biobj-mixint_f080_i13_d020 1.0",
-  "bbob-biobj-mixint_f080_i13_d040 1.0",
-  "bbob-biobj-mixint_f080_i13_d080 1.0",
-  "bbob-biobj-mixint_f080_i13_d160 1.0",
-  "bbob-biobj-mixint_f080_i14_d005 1.0",
-  "bbob-biobj-mixint_f080_i14_d010 1.0",
-  "bbob-biobj-mixint_f080_i14_d020 1.0",
-  "bbob-biobj-mixint_f080_i14_d040 1.0",
-  "bbob-biobj-mixint_f080_i14_d080 1.0",
-  "bbob-biobj-mixint_f080_i14_d160 1.0",
-  "bbob-biobj-mixint_f080_i15_d005 1.0",
-  "bbob-biobj-mixint_f080_i15_d010 1.0",
-  "bbob-biobj-mixint_f080_i15_d020 1.0",
-  "bbob-biobj-mixint_f080_i15_d040 1.0",
-  "bbob-biobj-mixint_f080_i15_d080 1.0",
-  "bbob-biobj-mixint_f080_i15_d160 1.0",
-  "bbob-biobj-mixint_f081_i01_d005 1.0",
-  "bbob-biobj-mixint_f081_i01_d010 1.0",
-  "bbob-biobj-mixint_f081_i01_d020 1.0",
-  "bbob-biobj-mixint_f081_i01_d040 1.0",
-  "bbob-biobj-mixint_f081_i01_d080 1.0",
-  "bbob-biobj-mixint_f081_i01_d160 1.0",
-  "bbob-biobj-mixint_f081_i02_d005 1.0",
-  "bbob-biobj-mixint_f081_i02_d010 1.0",
-  "bbob-biobj-mixint_f081_i02_d020 1.0",
-  "bbob-biobj-mixint_f081_i02_d040 1.0",
-  "bbob-biobj-mixint_f081_i02_d080 1.0",
-  "bbob-biobj-mixint_f081_i02_d160 1.0",
-  "bbob-biobj-mixint_f081_i03_d005 1.0",
-  "bbob-biobj-mixint_f081_i03_d010 1.0",
-  "bbob-biobj-mixint_f081_i03_d020 1.0",
-  "bbob-biobj-mixint_f081_i03_d040 1.0",
-  "bbob-biobj-mixint_f081_i03_d080 1.0",
-  "bbob-biobj-mixint_f081_i03_d160 1.0",
-  "bbob-biobj-mixint_f081_i04_d005 1.0",
-  "bbob-biobj-mixint_f081_i04_d010 1.0",
-  "bbob-biobj-mixint_f081_i04_d020 1.0",
-  "bbob-biobj-mixint_f081_i04_d040 1.0",
-  "bbob-biobj-mixint_f081_i04_d080 1.0",
-  "bbob-biobj-mixint_f081_i04_d160 1.0",
-  "bbob-biobj-mixint_f081_i05_d005 1.0",
-  "bbob-biobj-mixint_f081_i05_d010 1.0",
-  "bbob-biobj-mixint_f081_i05_d020 1.0",
-  "bbob-biobj-mixint_f081_i05_d040 1.0",
-  "bbob-biobj-mixint_f081_i05_d080 1.0",
-  "bbob-biobj-mixint_f081_i05_d160 1.0",
-  "bbob-biobj-mixint_f081_i06_d005 1.0",
-  "bbob-biobj-mixint_f081_i06_d010 1.0",
-  "bbob-biobj-mixint_f081_i06_d020 1.0",
-  "bbob-biobj-mixint_f081_i06_d040 1.0",
-  "bbob-biobj-mixint_f081_i06_d080 1.0",
-  "bbob-biobj-mixint_f081_i06_d160 1.0",
-  "bbob-biobj-mixint_f081_i07_d005 1.0",
-  "bbob-biobj-mixint_f081_i07_d010 1.0",
-  "bbob-biobj-mixint_f081_i07_d020 1.0",
-  "bbob-biobj-mixint_f081_i07_d040 1.0",
-  "bbob-biobj-mixint_f081_i07_d080 1.0",
-  "bbob-biobj-mixint_f081_i07_d160 1.0",
-  "bbob-biobj-mixint_f081_i08_d005 1.0",
-  "bbob-biobj-mixint_f081_i08_d010 1.0",
-  "bbob-biobj-mixint_f081_i08_d020 1.0",
-  "bbob-biobj-mixint_f081_i08_d040 1.0",
-  "bbob-biobj-mixint_f081_i08_d080 1.0",
-  "bbob-biobj-mixint_f081_i08_d160 1.0",
-  "bbob-biobj-mixint_f081_i09_d005 1.0",
-  "bbob-biobj-mixint_f081_i09_d010 1.0",
-  "bbob-biobj-mixint_f081_i09_d020 1.0",
-  "bbob-biobj-mixint_f081_i09_d040 1.0",
-  "bbob-biobj-mixint_f081_i09_d080 1.0",
-  "bbob-biobj-mixint_f081_i09_d160 1.0",
-  "bbob-biobj-mixint_f081_i10_d005 1.0",
-  "bbob-biobj-mixint_f081_i10_d010 1.0",
-  "bbob-biobj-mixint_f081_i10_d020 1.0",
-  "bbob-biobj-mixint_f081_i10_d040 1.0",
-  "bbob-biobj-mixint_f081_i10_d080 1.0",
-  "bbob-biobj-mixint_f081_i10_d160 1.0",
-  "bbob-biobj-mixint_f081_i11_d005 1.0",
-  "bbob-biobj-mixint_f081_i11_d010 1.0",
-  "bbob-biobj-mixint_f081_i11_d020 1.0",
-  "bbob-biobj-mixint_f081_i11_d040 1.0",
-  "bbob-biobj-mixint_f081_i11_d080 1.0",
-  "bbob-biobj-mixint_f081_i11_d160 1.0",
-  "bbob-biobj-mixint_f081_i12_d005 1.0",
-  "bbob-biobj-mixint_f081_i12_d010 1.0",
-  "bbob-biobj-mixint_f081_i12_d020 1.0",
-  "bbob-biobj-mixint_f081_i12_d040 1.0",
-  "bbob-biobj-mixint_f081_i12_d080 1.0",
-  "bbob-biobj-mixint_f081_i12_d160 1.0",
-  "bbob-biobj-mixint_f081_i13_d005 1.0",
-  "bbob-biobj-mixint_f081_i13_d010 1.0",
-  "bbob-biobj-mixint_f081_i13_d020 1.0",
-  "bbob-biobj-mixint_f081_i13_d040 1.0",
-  "bbob-biobj-mixint_f081_i13_d080 1.0",
-  "bbob-biobj-mixint_f081_i13_d160 1.0",
-  "bbob-biobj-mixint_f081_i14_d005 1.0",
-  "bbob-biobj-mixint_f081_i14_d010 1.0",
-  "bbob-biobj-mixint_f081_i14_d020 1.0",
-  "bbob-biobj-mixint_f081_i14_d040 1.0",
-  "bbob-biobj-mixint_f081_i14_d080 1.0",
-  "bbob-biobj-mixint_f081_i14_d160 1.0",
-  "bbob-biobj-mixint_f081_i15_d005 1.0",
-  "bbob-biobj-mixint_f081_i15_d010 1.0",
-  "bbob-biobj-mixint_f081_i15_d020 1.0",
-  "bbob-biobj-mixint_f081_i15_d040 1.0",
-  "bbob-biobj-mixint_f081_i15_d080 1.0",
-  "bbob-biobj-mixint_f081_i15_d160 1.0",
-  "bbob-biobj-mixint_f082_i01_d005 1.0",
-  "bbob-biobj-mixint_f082_i01_d010 1.0",
-  "bbob-biobj-mixint_f082_i01_d020 1.0",
-  "bbob-biobj-mixint_f082_i01_d040 1.0",
-  "bbob-biobj-mixint_f082_i01_d080 1.0",
-  "bbob-biobj-mixint_f082_i01_d160 1.0",
-  "bbob-biobj-mixint_f082_i02_d005 1.0",
-  "bbob-biobj-mixint_f082_i02_d010 1.0",
-  "bbob-biobj-mixint_f082_i02_d020 1.0",
-  "bbob-biobj-mixint_f082_i02_d040 1.0",
-  "bbob-biobj-mixint_f082_i02_d080 1.0",
-  "bbob-biobj-mixint_f082_i02_d160 1.0",
-  "bbob-biobj-mixint_f082_i03_d005 1.0",
-  "bbob-biobj-mixint_f082_i03_d010 1.0",
-  "bbob-biobj-mixint_f082_i03_d020 1.0",
-  "bbob-biobj-mixint_f082_i03_d040 1.0",
-  "bbob-biobj-mixint_f082_i03_d080 1.0",
-  "bbob-biobj-mixint_f082_i03_d160 1.0",
-  "bbob-biobj-mixint_f082_i04_d005 1.0",
-  "bbob-biobj-mixint_f082_i04_d010 1.0",
-  "bbob-biobj-mixint_f082_i04_d020 1.0",
-  "bbob-biobj-mixint_f082_i04_d040 1.0",
-  "bbob-biobj-mixint_f082_i04_d080 1.0",
-  "bbob-biobj-mixint_f082_i04_d160 1.0",
-  "bbob-biobj-mixint_f082_i05_d005 1.0",
-  "bbob-biobj-mixint_f082_i05_d010 1.0",
-  "bbob-biobj-mixint_f082_i05_d020 1.0",
-  "bbob-biobj-mixint_f082_i05_d040 1.0",
-  "bbob-biobj-mixint_f082_i05_d080 1.0",
-  "bbob-biobj-mixint_f082_i05_d160 1.0",
-  "bbob-biobj-mixint_f082_i06_d005 1.0",
-  "bbob-biobj-mixint_f082_i06_d010 1.0",
-  "bbob-biobj-mixint_f082_i06_d020 1.0",
-  "bbob-biobj-mixint_f082_i06_d040 1.0",
-  "bbob-biobj-mixint_f082_i06_d080 1.0",
-  "bbob-biobj-mixint_f082_i06_d160 1.0",
-  "bbob-biobj-mixint_f082_i07_d005 1.0",
-  "bbob-biobj-mixint_f082_i07_d010 1.0",
-  "bbob-biobj-mixint_f082_i07_d020 1.0",
-  "bbob-biobj-mixint_f082_i07_d040 1.0",
-  "bbob-biobj-mixint_f082_i07_d080 1.0",
-  "bbob-biobj-mixint_f082_i07_d160 1.0",
-  "bbob-biobj-mixint_f082_i08_d005 1.0",
-  "bbob-biobj-mixint_f082_i08_d010 1.0",
-  "bbob-biobj-mixint_f082_i08_d020 1.0",
-  "bbob-biobj-mixint_f082_i08_d040 1.0",
-  "bbob-biobj-mixint_f082_i08_d080 1.0",
-  "bbob-biobj-mixint_f082_i08_d160 1.0",
-  "bbob-biobj-mixint_f082_i09_d005 1.0",
-  "bbob-biobj-mixint_f082_i09_d010 1.0",
-  "bbob-biobj-mixint_f082_i09_d020 1.0",
-  "bbob-biobj-mixint_f082_i09_d040 1.0",
-  "bbob-biobj-mixint_f082_i09_d080 1.0",
-  "bbob-biobj-mixint_f082_i09_d160 1.0",
-  "bbob-biobj-mixint_f082_i10_d005 1.0",
-  "bbob-biobj-mixint_f082_i10_d010 1.0",
-  "bbob-biobj-mixint_f082_i10_d020 1.0",
-  "bbob-biobj-mixint_f082_i10_d040 1.0",
-  "bbob-biobj-mixint_f082_i10_d080 1.0",
-  "bbob-biobj-mixint_f082_i10_d160 1.0",
-  "bbob-biobj-mixint_f082_i11_d005 1.0",
-  "bbob-biobj-mixint_f082_i11_d010 1.0",
-  "bbob-biobj-mixint_f082_i11_d020 1.0",
-  "bbob-biobj-mixint_f082_i11_d040 1.0",
-  "bbob-biobj-mixint_f082_i11_d080 1.0",
-  "bbob-biobj-mixint_f082_i11_d160 1.0",
-  "bbob-biobj-mixint_f082_i12_d005 1.0",
-  "bbob-biobj-mixint_f082_i12_d010 1.0",
-  "bbob-biobj-mixint_f082_i12_d020 1.0",
-  "bbob-biobj-mixint_f082_i12_d040 1.0",
-  "bbob-biobj-mixint_f082_i12_d080 1.0",
-  "bbob-biobj-mixint_f082_i12_d160 1.0",
-  "bbob-biobj-mixint_f082_i13_d005 1.0",
-  "bbob-biobj-mixint_f082_i13_d010 1.0",
-  "bbob-biobj-mixint_f082_i13_d020 1.0",
-  "bbob-biobj-mixint_f082_i13_d040 1.0",
-  "bbob-biobj-mixint_f082_i13_d080 1.0",
-  "bbob-biobj-mixint_f082_i13_d160 1.0",
-  "bbob-biobj-mixint_f082_i14_d005 1.0",
-  "bbob-biobj-mixint_f082_i14_d010 1.0",
-  "bbob-biobj-mixint_f082_i14_d020 1.0",
-  "bbob-biobj-mixint_f082_i14_d040 1.0",
-  "bbob-biobj-mixint_f082_i14_d080 1.0",
-  "bbob-biobj-mixint_f082_i14_d160 1.0",
-  "bbob-biobj-mixint_f082_i15_d005 1.0",
-  "bbob-biobj-mixint_f082_i15_d010 1.0",
-  "bbob-biobj-mixint_f082_i15_d020 1.0",
-  "bbob-biobj-mixint_f082_i15_d040 1.0",
-  "bbob-biobj-mixint_f082_i15_d080 1.0",
-  "bbob-biobj-mixint_f082_i15_d160 1.0",
-  "bbob-biobj-mixint_f083_i01_d005 1.0",
-  "bbob-biobj-mixint_f083_i01_d010 1.0",
-  "bbob-biobj-mixint_f083_i01_d020 1.0",
-  "bbob-biobj-mixint_f083_i01_d040 1.0",
-  "bbob-biobj-mixint_f083_i01_d080 1.0",
-  "bbob-biobj-mixint_f083_i01_d160 1.0",
-  "bbob-biobj-mixint_f083_i02_d005 1.0",
-  "bbob-biobj-mixint_f083_i02_d010 1.0",
-  "bbob-biobj-mixint_f083_i02_d020 1.0",
-  "bbob-biobj-mixint_f083_i02_d040 1.0",
-  "bbob-biobj-mixint_f083_i02_d080 1.0",
-  "bbob-biobj-mixint_f083_i02_d160 1.0",
-  "bbob-biobj-mixint_f083_i03_d005 1.0",
-  "bbob-biobj-mixint_f083_i03_d010 1.0",
-  "bbob-biobj-mixint_f083_i03_d020 1.0",
-  "bbob-biobj-mixint_f083_i03_d040 1.0",
-  "bbob-biobj-mixint_f083_i03_d080 1.0",
-  "bbob-biobj-mixint_f083_i03_d160 1.0",
-  "bbob-biobj-mixint_f083_i04_d005 1.0",
-  "bbob-biobj-mixint_f083_i04_d010 1.0",
-  "bbob-biobj-mixint_f083_i04_d020 1.0",
-  "bbob-biobj-mixint_f083_i04_d040 1.0",
-  "bbob-biobj-mixint_f083_i04_d080 1.0",
-  "bbob-biobj-mixint_f083_i04_d160 1.0",
-  "bbob-biobj-mixint_f083_i05_d005 1.0",
-  "bbob-biobj-mixint_f083_i05_d010 1.0",
-  "bbob-biobj-mixint_f083_i05_d020 1.0",
-  "bbob-biobj-mixint_f083_i05_d040 1.0",
-  "bbob-biobj-mixint_f083_i05_d080 1.0",
-  "bbob-biobj-mixint_f083_i05_d160 1.0",
-  "bbob-biobj-mixint_f083_i06_d005 1.0",
-  "bbob-biobj-mixint_f083_i06_d010 1.0",
-  "bbob-biobj-mixint_f083_i06_d020 1.0",
-  "bbob-biobj-mixint_f083_i06_d040 1.0",
-  "bbob-biobj-mixint_f083_i06_d080 1.0",
-  "bbob-biobj-mixint_f083_i06_d160 1.0",
-  "bbob-biobj-mixint_f083_i07_d005 1.0",
-  "bbob-biobj-mixint_f083_i07_d010 1.0",
-  "bbob-biobj-mixint_f083_i07_d020 1.0",
-  "bbob-biobj-mixint_f083_i07_d040 1.0",
-  "bbob-biobj-mixint_f083_i07_d080 1.0",
-  "bbob-biobj-mixint_f083_i07_d160 1.0",
-  "bbob-biobj-mixint_f083_i08_d005 1.0",
-  "bbob-biobj-mixint_f083_i08_d010 1.0",
-  "bbob-biobj-mixint_f083_i08_d020 1.0",
-  "bbob-biobj-mixint_f083_i08_d040 1.0",
-  "bbob-biobj-mixint_f083_i08_d080 1.0",
-  "bbob-biobj-mixint_f083_i08_d160 1.0",
-  "bbob-biobj-mixint_f083_i09_d005 1.0",
-  "bbob-biobj-mixint_f083_i09_d010 1.0",
-  "bbob-biobj-mixint_f083_i09_d020 1.0",
-  "bbob-biobj-mixint_f083_i09_d040 1.0",
-  "bbob-biobj-mixint_f083_i09_d080 1.0",
-  "bbob-biobj-mixint_f083_i09_d160 1.0",
-  "bbob-biobj-mixint_f083_i10_d005 1.0",
-  "bbob-biobj-mixint_f083_i10_d010 1.0",
-  "bbob-biobj-mixint_f083_i10_d020 1.0",
-  "bbob-biobj-mixint_f083_i10_d040 1.0",
-  "bbob-biobj-mixint_f083_i10_d080 1.0",
-  "bbob-biobj-mixint_f083_i10_d160 1.0",
-  "bbob-biobj-mixint_f083_i11_d005 1.0",
-  "bbob-biobj-mixint_f083_i11_d010 1.0",
-  "bbob-biobj-mixint_f083_i11_d020 1.0",
-  "bbob-biobj-mixint_f083_i11_d040 1.0",
-  "bbob-biobj-mixint_f083_i11_d080 1.0",
-  "bbob-biobj-mixint_f083_i11_d160 1.0",
-  "bbob-biobj-mixint_f083_i12_d005 1.0",
-  "bbob-biobj-mixint_f083_i12_d010 1.0",
-  "bbob-biobj-mixint_f083_i12_d020 1.0",
-  "bbob-biobj-mixint_f083_i12_d040 1.0",
-  "bbob-biobj-mixint_f083_i12_d080 1.0",
-  "bbob-biobj-mixint_f083_i12_d160 1.0",
-  "bbob-biobj-mixint_f083_i13_d005 1.0",
-  "bbob-biobj-mixint_f083_i13_d010 1.0",
-  "bbob-biobj-mixint_f083_i13_d020 1.0",
-  "bbob-biobj-mixint_f083_i13_d040 1.0",
-  "bbob-biobj-mixint_f083_i13_d080 1.0",
-  "bbob-biobj-mixint_f083_i13_d160 1.0",
-  "bbob-biobj-mixint_f083_i14_d005 1.0",
-  "bbob-biobj-mixint_f083_i14_d010 1.0",
-  "bbob-biobj-mixint_f083_i14_d020 1.0",
-  "bbob-biobj-mixint_f083_i14_d040 1.0",
-  "bbob-biobj-mixint_f083_i14_d080 1.0",
-  "bbob-biobj-mixint_f083_i14_d160 1.0",
-  "bbob-biobj-mixint_f083_i15_d005 1.0",
-  "bbob-biobj-mixint_f083_i15_d010 1.0",
-  "bbob-biobj-mixint_f083_i15_d020 1.0",
-  "bbob-biobj-mixint_f083_i15_d040 1.0",
-  "bbob-biobj-mixint_f083_i15_d080 1.0",
-  "bbob-biobj-mixint_f083_i15_d160 1.0",
-  "bbob-biobj-mixint_f084_i01_d005 1.0",
-  "bbob-biobj-mixint_f084_i01_d010 1.0",
-  "bbob-biobj-mixint_f084_i01_d020 1.0",
-  "bbob-biobj-mixint_f084_i01_d040 1.0",
-  "bbob-biobj-mixint_f084_i01_d080 1.0",
-  "bbob-biobj-mixint_f084_i01_d160 1.0",
-  "bbob-biobj-mixint_f084_i02_d005 1.0",
-  "bbob-biobj-mixint_f084_i02_d010 1.0",
-  "bbob-biobj-mixint_f084_i02_d020 1.0",
-  "bbob-biobj-mixint_f084_i02_d040 1.0",
-  "bbob-biobj-mixint_f084_i02_d080 1.0",
-  "bbob-biobj-mixint_f084_i02_d160 1.0",
-  "bbob-biobj-mixint_f084_i03_d005 1.0",
-  "bbob-biobj-mixint_f084_i03_d010 1.0",
-  "bbob-biobj-mixint_f084_i03_d020 1.0",
-  "bbob-biobj-mixint_f084_i03_d040 1.0",
-  "bbob-biobj-mixint_f084_i03_d080 1.0",
-  "bbob-biobj-mixint_f084_i03_d160 1.0",
-  "bbob-biobj-mixint_f084_i04_d005 1.0",
-  "bbob-biobj-mixint_f084_i04_d010 1.0",
-  "bbob-biobj-mixint_f084_i04_d020 1.0",
-  "bbob-biobj-mixint_f084_i04_d040 1.0",
-  "bbob-biobj-mixint_f084_i04_d080 1.0",
-  "bbob-biobj-mixint_f084_i04_d160 1.0",
-  "bbob-biobj-mixint_f084_i05_d005 1.0",
-  "bbob-biobj-mixint_f084_i05_d010 1.0",
-  "bbob-biobj-mixint_f084_i05_d020 1.0",
-  "bbob-biobj-mixint_f084_i05_d040 1.0",
-  "bbob-biobj-mixint_f084_i05_d080 1.0",
-  "bbob-biobj-mixint_f084_i05_d160 1.0",
-  "bbob-biobj-mixint_f084_i06_d005 1.0",
-  "bbob-biobj-mixint_f084_i06_d010 1.0",
-  "bbob-biobj-mixint_f084_i06_d020 1.0",
-  "bbob-biobj-mixint_f084_i06_d040 1.0",
-  "bbob-biobj-mixint_f084_i06_d080 1.0",
-  "bbob-biobj-mixint_f084_i06_d160 1.0",
-  "bbob-biobj-mixint_f084_i07_d005 1.0",
-  "bbob-biobj-mixint_f084_i07_d010 1.0",
-  "bbob-biobj-mixint_f084_i07_d020 1.0",
-  "bbob-biobj-mixint_f084_i07_d040 1.0",
-  "bbob-biobj-mixint_f084_i07_d080 1.0",
-  "bbob-biobj-mixint_f084_i07_d160 1.0",
-  "bbob-biobj-mixint_f084_i08_d005 1.0",
-  "bbob-biobj-mixint_f084_i08_d010 1.0",
-  "bbob-biobj-mixint_f084_i08_d020 1.0",
-  "bbob-biobj-mixint_f084_i08_d040 1.0",
-  "bbob-biobj-mixint_f084_i08_d080 1.0",
-  "bbob-biobj-mixint_f084_i08_d160 1.0",
-  "bbob-biobj-mixint_f084_i09_d005 1.0",
-  "bbob-biobj-mixint_f084_i09_d010 1.0",
-  "bbob-biobj-mixint_f084_i09_d020 1.0",
-  "bbob-biobj-mixint_f084_i09_d040 1.0",
-  "bbob-biobj-mixint_f084_i09_d080 1.0",
-  "bbob-biobj-mixint_f084_i09_d160 1.0",
-  "bbob-biobj-mixint_f084_i10_d005 1.0",
-  "bbob-biobj-mixint_f084_i10_d010 1.0",
-  "bbob-biobj-mixint_f084_i10_d020 1.0",
-  "bbob-biobj-mixint_f084_i10_d040 1.0",
-  "bbob-biobj-mixint_f084_i10_d080 1.0",
-  "bbob-biobj-mixint_f084_i10_d160 1.0",
-  "bbob-biobj-mixint_f084_i11_d005 1.0",
-  "bbob-biobj-mixint_f084_i11_d010 1.0",
-  "bbob-biobj-mixint_f084_i11_d020 1.0",
-  "bbob-biobj-mixint_f084_i11_d040 1.0",
-  "bbob-biobj-mixint_f084_i11_d080 1.0",
-  "bbob-biobj-mixint_f084_i11_d160 1.0",
-  "bbob-biobj-mixint_f084_i12_d005 1.0",
-  "bbob-biobj-mixint_f084_i12_d010 1.0",
-  "bbob-biobj-mixint_f084_i12_d020 1.0",
-  "bbob-biobj-mixint_f084_i12_d040 1.0",
-  "bbob-biobj-mixint_f084_i12_d080 1.0",
-  "bbob-biobj-mixint_f084_i12_d160 1.0",
-  "bbob-biobj-mixint_f084_i13_d005 1.0",
-  "bbob-biobj-mixint_f084_i13_d010 1.0",
-  "bbob-biobj-mixint_f084_i13_d020 1.0",
-  "bbob-biobj-mixint_f084_i13_d040 1.0",
-  "bbob-biobj-mixint_f084_i13_d080 1.0",
-  "bbob-biobj-mixint_f084_i13_d160 1.0",
-  "bbob-biobj-mixint_f084_i14_d005 1.0",
-  "bbob-biobj-mixint_f084_i14_d010 1.0",
-  "bbob-biobj-mixint_f084_i14_d020 1.0",
-  "bbob-biobj-mixint_f084_i14_d040 1.0",
-  "bbob-biobj-mixint_f084_i14_d080 1.0",
-  "bbob-biobj-mixint_f084_i14_d160 1.0",
-  "bbob-biobj-mixint_f084_i15_d005 1.0",
-  "bbob-biobj-mixint_f084_i15_d010 1.0",
-  "bbob-biobj-mixint_f084_i15_d020 1.0",
-  "bbob-biobj-mixint_f084_i15_d040 1.0",
-  "bbob-biobj-mixint_f084_i15_d080 1.0",
-  "bbob-biobj-mixint_f084_i15_d160 1.0",
-  "bbob-biobj-mixint_f085_i01_d005 1.0",
-  "bbob-biobj-mixint_f085_i01_d010 1.0",
-  "bbob-biobj-mixint_f085_i01_d020 1.0",
-  "bbob-biobj-mixint_f085_i01_d040 1.0",
-  "bbob-biobj-mixint_f085_i01_d080 1.0",
-  "bbob-biobj-mixint_f085_i01_d160 1.0",
-  "bbob-biobj-mixint_f085_i02_d005 1.0",
-  "bbob-biobj-mixint_f085_i02_d010 1.0",
-  "bbob-biobj-mixint_f085_i02_d020 1.0",
-  "bbob-biobj-mixint_f085_i02_d040 1.0",
-  "bbob-biobj-mixint_f085_i02_d080 1.0",
-  "bbob-biobj-mixint_f085_i02_d160 1.0",
-  "bbob-biobj-mixint_f085_i03_d005 1.0",
-  "bbob-biobj-mixint_f085_i03_d010 1.0",
-  "bbob-biobj-mixint_f085_i03_d020 1.0",
-  "bbob-biobj-mixint_f085_i03_d040 1.0",
-  "bbob-biobj-mixint_f085_i03_d080 1.0",
-  "bbob-biobj-mixint_f085_i03_d160 1.0",
-  "bbob-biobj-mixint_f085_i04_d005 1.0",
-  "bbob-biobj-mixint_f085_i04_d010 1.0",
-  "bbob-biobj-mixint_f085_i04_d020 1.0",
-  "bbob-biobj-mixint_f085_i04_d040 1.0",
-  "bbob-biobj-mixint_f085_i04_d080 1.0",
-  "bbob-biobj-mixint_f085_i04_d160 1.0",
-  "bbob-biobj-mixint_f085_i05_d005 1.0",
-  "bbob-biobj-mixint_f085_i05_d010 1.0",
-  "bbob-biobj-mixint_f085_i05_d020 1.0",
-  "bbob-biobj-mixint_f085_i05_d040 1.0",
-  "bbob-biobj-mixint_f085_i05_d080 1.0",
-  "bbob-biobj-mixint_f085_i05_d160 1.0",
-  "bbob-biobj-mixint_f085_i06_d005 1.0",
-  "bbob-biobj-mixint_f085_i06_d010 1.0",
-  "bbob-biobj-mixint_f085_i06_d020 1.0",
-  "bbob-biobj-mixint_f085_i06_d040 1.0",
-  "bbob-biobj-mixint_f085_i06_d080 1.0",
-  "bbob-biobj-mixint_f085_i06_d160 1.0",
-  "bbob-biobj-mixint_f085_i07_d005 1.0",
-  "bbob-biobj-mixint_f085_i07_d010 1.0",
-  "bbob-biobj-mixint_f085_i07_d020 1.0",
-  "bbob-biobj-mixint_f085_i07_d040 1.0",
-  "bbob-biobj-mixint_f085_i07_d080 1.0",
-  "bbob-biobj-mixint_f085_i07_d160 1.0",
-  "bbob-biobj-mixint_f085_i08_d005 1.0",
-  "bbob-biobj-mixint_f085_i08_d010 1.0",
-  "bbob-biobj-mixint_f085_i08_d020 1.0",
-  "bbob-biobj-mixint_f085_i08_d040 1.0",
-  "bbob-biobj-mixint_f085_i08_d080 1.0",
-  "bbob-biobj-mixint_f085_i08_d160 1.0",
-  "bbob-biobj-mixint_f085_i09_d005 1.0",
-  "bbob-biobj-mixint_f085_i09_d010 1.0",
-  "bbob-biobj-mixint_f085_i09_d020 1.0",
-  "bbob-biobj-mixint_f085_i09_d040 1.0",
-  "bbob-biobj-mixint_f085_i09_d080 1.0",
-  "bbob-biobj-mixint_f085_i09_d160 1.0",
-  "bbob-biobj-mixint_f085_i10_d005 1.0",
-  "bbob-biobj-mixint_f085_i10_d010 1.0",
-  "bbob-biobj-mixint_f085_i10_d020 1.0",
-  "bbob-biobj-mixint_f085_i10_d040 1.0",
-  "bbob-biobj-mixint_f085_i10_d080 1.0",
-  "bbob-biobj-mixint_f085_i10_d160 1.0",
-  "bbob-biobj-mixint_f085_i11_d005 1.0",
-  "bbob-biobj-mixint_f085_i11_d010 1.0",
-  "bbob-biobj-mixint_f085_i11_d020 1.0",
-  "bbob-biobj-mixint_f085_i11_d040 1.0",
-  "bbob-biobj-mixint_f085_i11_d080 1.0",
-  "bbob-biobj-mixint_f085_i11_d160 1.0",
-  "bbob-biobj-mixint_f085_i12_d005 1.0",
-  "bbob-biobj-mixint_f085_i12_d010 1.0",
-  "bbob-biobj-mixint_f085_i12_d020 1.0",
-  "bbob-biobj-mixint_f085_i12_d040 1.0",
-  "bbob-biobj-mixint_f085_i12_d080 1.0",
-  "bbob-biobj-mixint_f085_i12_d160 1.0",
-  "bbob-biobj-mixint_f085_i13_d005 1.0",
-  "bbob-biobj-mixint_f085_i13_d010 1.0",
-  "bbob-biobj-mixint_f085_i13_d020 1.0",
-  "bbob-biobj-mixint_f085_i13_d040 1.0",
-  "bbob-biobj-mixint_f085_i13_d080 1.0",
-  "bbob-biobj-mixint_f085_i13_d160 1.0",
-  "bbob-biobj-mixint_f085_i14_d005 1.0",
-  "bbob-biobj-mixint_f085_i14_d010 1.0",
-  "bbob-biobj-mixint_f085_i14_d020 1.0",
-  "bbob-biobj-mixint_f085_i14_d040 1.0",
-  "bbob-biobj-mixint_f085_i14_d080 1.0",
-  "bbob-biobj-mixint_f085_i14_d160 1.0",
-  "bbob-biobj-mixint_f085_i15_d005 1.0",
-  "bbob-biobj-mixint_f085_i15_d010 1.0",
-  "bbob-biobj-mixint_f085_i15_d020 1.0",
-  "bbob-biobj-mixint_f085_i15_d040 1.0",
-  "bbob-biobj-mixint_f085_i15_d080 1.0",
-  "bbob-biobj-mixint_f085_i15_d160 1.0",
-  "bbob-biobj-mixint_f086_i01_d005 1.0",
-  "bbob-biobj-mixint_f086_i01_d010 1.0",
-  "bbob-biobj-mixint_f086_i01_d020 1.0",
-  "bbob-biobj-mixint_f086_i01_d040 1.0",
-  "bbob-biobj-mixint_f086_i01_d080 1.0",
-  "bbob-biobj-mixint_f086_i01_d160 1.0",
-  "bbob-biobj-mixint_f086_i02_d005 1.0",
-  "bbob-biobj-mixint_f086_i02_d010 1.0",
-  "bbob-biobj-mixint_f086_i02_d020 1.0",
-  "bbob-biobj-mixint_f086_i02_d040 1.0",
-  "bbob-biobj-mixint_f086_i02_d080 1.0",
-  "bbob-biobj-mixint_f086_i02_d160 1.0",
-  "bbob-biobj-mixint_f086_i03_d005 1.0",
-  "bbob-biobj-mixint_f086_i03_d010 1.0",
-  "bbob-biobj-mixint_f086_i03_d020 1.0",
-  "bbob-biobj-mixint_f086_i03_d040 1.0",
-  "bbob-biobj-mixint_f086_i03_d080 1.0",
-  "bbob-biobj-mixint_f086_i03_d160 1.0",
-  "bbob-biobj-mixint_f086_i04_d005 1.0",
-  "bbob-biobj-mixint_f086_i04_d010 1.0",
-  "bbob-biobj-mixint_f086_i04_d020 1.0",
-  "bbob-biobj-mixint_f086_i04_d040 1.0",
-  "bbob-biobj-mixint_f086_i04_d080 1.0",
-  "bbob-biobj-mixint_f086_i04_d160 1.0",
-  "bbob-biobj-mixint_f086_i05_d005 1.0",
-  "bbob-biobj-mixint_f086_i05_d010 1.0",
-  "bbob-biobj-mixint_f086_i05_d020 1.0",
-  "bbob-biobj-mixint_f086_i05_d040 1.0",
-  "bbob-biobj-mixint_f086_i05_d080 1.0",
-  "bbob-biobj-mixint_f086_i05_d160 1.0",
-  "bbob-biobj-mixint_f086_i06_d005 1.0",
-  "bbob-biobj-mixint_f086_i06_d010 1.0",
-  "bbob-biobj-mixint_f086_i06_d020 1.0",
-  "bbob-biobj-mixint_f086_i06_d040 1.0",
-  "bbob-biobj-mixint_f086_i06_d080 1.0",
-  "bbob-biobj-mixint_f086_i06_d160 1.0",
-  "bbob-biobj-mixint_f086_i07_d005 1.0",
-  "bbob-biobj-mixint_f086_i07_d010 1.0",
-  "bbob-biobj-mixint_f086_i07_d020 1.0",
-  "bbob-biobj-mixint_f086_i07_d040 1.0",
-  "bbob-biobj-mixint_f086_i07_d080 1.0",
-  "bbob-biobj-mixint_f086_i07_d160 1.0",
-  "bbob-biobj-mixint_f086_i08_d005 1.0",
-  "bbob-biobj-mixint_f086_i08_d010 1.0",
-  "bbob-biobj-mixint_f086_i08_d020 1.0",
-  "bbob-biobj-mixint_f086_i08_d040 1.0",
-  "bbob-biobj-mixint_f086_i08_d080 1.0",
-  "bbob-biobj-mixint_f086_i08_d160 1.0",
-  "bbob-biobj-mixint_f086_i09_d005 1.0",
-  "bbob-biobj-mixint_f086_i09_d010 1.0",
-  "bbob-biobj-mixint_f086_i09_d020 1.0",
-  "bbob-biobj-mixint_f086_i09_d040 1.0",
-  "bbob-biobj-mixint_f086_i09_d080 1.0",
-  "bbob-biobj-mixint_f086_i09_d160 1.0",
-  "bbob-biobj-mixint_f086_i10_d005 1.0",
-  "bbob-biobj-mixint_f086_i10_d010 1.0",
-  "bbob-biobj-mixint_f086_i10_d020 1.0",
-  "bbob-biobj-mixint_f086_i10_d040 1.0",
-  "bbob-biobj-mixint_f086_i10_d080 1.0",
-  "bbob-biobj-mixint_f086_i10_d160 1.0",
-  "bbob-biobj-mixint_f086_i11_d005 1.0",
-  "bbob-biobj-mixint_f086_i11_d010 1.0",
-  "bbob-biobj-mixint_f086_i11_d020 1.0",
-  "bbob-biobj-mixint_f086_i11_d040 1.0",
-  "bbob-biobj-mixint_f086_i11_d080 1.0",
-  "bbob-biobj-mixint_f086_i11_d160 1.0",
-  "bbob-biobj-mixint_f086_i12_d005 1.0",
-  "bbob-biobj-mixint_f086_i12_d010 1.0",
-  "bbob-biobj-mixint_f086_i12_d020 1.0",
-  "bbob-biobj-mixint_f086_i12_d040 1.0",
-  "bbob-biobj-mixint_f086_i12_d080 1.0",
-  "bbob-biobj-mixint_f086_i12_d160 1.0",
-  "bbob-biobj-mixint_f086_i13_d005 1.0",
-  "bbob-biobj-mixint_f086_i13_d010 1.0",
-  "bbob-biobj-mixint_f086_i13_d020 1.0",
-  "bbob-biobj-mixint_f086_i13_d040 1.0",
-  "bbob-biobj-mixint_f086_i13_d080 1.0",
-  "bbob-biobj-mixint_f086_i13_d160 1.0",
-  "bbob-biobj-mixint_f086_i14_d005 1.0",
-  "bbob-biobj-mixint_f086_i14_d010 1.0",
-  "bbob-biobj-mixint_f086_i14_d020 1.0",
-  "bbob-biobj-mixint_f086_i14_d040 1.0",
-  "bbob-biobj-mixint_f086_i14_d080 1.0",
-  "bbob-biobj-mixint_f086_i14_d160 1.0",
-  "bbob-biobj-mixint_f086_i15_d005 1.0",
-  "bbob-biobj-mixint_f086_i15_d010 1.0",
-  "bbob-biobj-mixint_f086_i15_d020 1.0",
-  "bbob-biobj-mixint_f086_i15_d040 1.0",
-  "bbob-biobj-mixint_f086_i15_d080 1.0",
-  "bbob-biobj-mixint_f086_i15_d160 1.0",
-  "bbob-biobj-mixint_f087_i01_d005 1.0",
-  "bbob-biobj-mixint_f087_i01_d010 1.0",
-  "bbob-biobj-mixint_f087_i01_d020 1.0",
-  "bbob-biobj-mixint_f087_i01_d040 1.0",
-  "bbob-biobj-mixint_f087_i01_d080 1.0",
-  "bbob-biobj-mixint_f087_i01_d160 1.0",
-  "bbob-biobj-mixint_f087_i02_d005 1.0",
-  "bbob-biobj-mixint_f087_i02_d010 1.0",
-  "bbob-biobj-mixint_f087_i02_d020 1.0",
-  "bbob-biobj-mixint_f087_i02_d040 1.0",
-  "bbob-biobj-mixint_f087_i02_d080 1.0",
-  "bbob-biobj-mixint_f087_i02_d160 1.0",
-  "bbob-biobj-mixint_f087_i03_d005 1.0",
-  "bbob-biobj-mixint_f087_i03_d010 1.0",
-  "bbob-biobj-mixint_f087_i03_d020 1.0",
-  "bbob-biobj-mixint_f087_i03_d040 1.0",
-  "bbob-biobj-mixint_f087_i03_d080 1.0",
-  "bbob-biobj-mixint_f087_i03_d160 1.0",
-  "bbob-biobj-mixint_f087_i04_d005 1.0",
-  "bbob-biobj-mixint_f087_i04_d010 1.0",
-  "bbob-biobj-mixint_f087_i04_d020 1.0",
-  "bbob-biobj-mixint_f087_i04_d040 1.0",
-  "bbob-biobj-mixint_f087_i04_d080 1.0",
-  "bbob-biobj-mixint_f087_i04_d160 1.0",
-  "bbob-biobj-mixint_f087_i05_d005 1.0",
-  "bbob-biobj-mixint_f087_i05_d010 1.0",
-  "bbob-biobj-mixint_f087_i05_d020 1.0",
-  "bbob-biobj-mixint_f087_i05_d040 1.0",
-  "bbob-biobj-mixint_f087_i05_d080 1.0",
-  "bbob-biobj-mixint_f087_i05_d160 1.0",
-  "bbob-biobj-mixint_f087_i06_d005 1.0",
-  "bbob-biobj-mixint_f087_i06_d010 1.0",
-  "bbob-biobj-mixint_f087_i06_d020 1.0",
-  "bbob-biobj-mixint_f087_i06_d040 1.0",
-  "bbob-biobj-mixint_f087_i06_d080 1.0",
-  "bbob-biobj-mixint_f087_i06_d160 1.0",
-  "bbob-biobj-mixint_f087_i07_d005 1.0",
-  "bbob-biobj-mixint_f087_i07_d010 1.0",
-  "bbob-biobj-mixint_f087_i07_d020 1.0",
-  "bbob-biobj-mixint_f087_i07_d040 1.0",
-  "bbob-biobj-mixint_f087_i07_d080 1.0",
-  "bbob-biobj-mixint_f087_i07_d160 1.0",
-  "bbob-biobj-mixint_f087_i08_d005 1.0",
-  "bbob-biobj-mixint_f087_i08_d010 1.0",
-  "bbob-biobj-mixint_f087_i08_d020 1.0",
-  "bbob-biobj-mixint_f087_i08_d040 1.0",
-  "bbob-biobj-mixint_f087_i08_d080 1.0",
-  "bbob-biobj-mixint_f087_i08_d160 1.0",
-  "bbob-biobj-mixint_f087_i09_d005 1.0",
-  "bbob-biobj-mixint_f087_i09_d010 1.0",
-  "bbob-biobj-mixint_f087_i09_d020 1.0",
-  "bbob-biobj-mixint_f087_i09_d040 1.0",
-  "bbob-biobj-mixint_f087_i09_d080 1.0",
-  "bbob-biobj-mixint_f087_i09_d160 1.0",
-  "bbob-biobj-mixint_f087_i10_d005 1.0",
-  "bbob-biobj-mixint_f087_i10_d010 1.0",
-  "bbob-biobj-mixint_f087_i10_d020 1.0",
-  "bbob-biobj-mixint_f087_i10_d040 1.0",
-  "bbob-biobj-mixint_f087_i10_d080 1.0",
-  "bbob-biobj-mixint_f087_i10_d160 1.0",
-  "bbob-biobj-mixint_f087_i11_d005 1.0",
-  "bbob-biobj-mixint_f087_i11_d010 1.0",
-  "bbob-biobj-mixint_f087_i11_d020 1.0",
-  "bbob-biobj-mixint_f087_i11_d040 1.0",
-  "bbob-biobj-mixint_f087_i11_d080 1.0",
-  "bbob-biobj-mixint_f087_i11_d160 1.0",
-  "bbob-biobj-mixint_f087_i12_d005 1.0",
-  "bbob-biobj-mixint_f087_i12_d010 1.0",
-  "bbob-biobj-mixint_f087_i12_d020 1.0",
-  "bbob-biobj-mixint_f087_i12_d040 1.0",
-  "bbob-biobj-mixint_f087_i12_d080 1.0",
-  "bbob-biobj-mixint_f087_i12_d160 1.0",
-  "bbob-biobj-mixint_f087_i13_d005 1.0",
-  "bbob-biobj-mixint_f087_i13_d010 1.0",
-  "bbob-biobj-mixint_f087_i13_d020 1.0",
-  "bbob-biobj-mixint_f087_i13_d040 1.0",
-  "bbob-biobj-mixint_f087_i13_d080 1.0",
-  "bbob-biobj-mixint_f087_i13_d160 1.0",
-  "bbob-biobj-mixint_f087_i14_d005 1.0",
-  "bbob-biobj-mixint_f087_i14_d010 1.0",
-  "bbob-biobj-mixint_f087_i14_d020 1.0",
-  "bbob-biobj-mixint_f087_i14_d040 1.0",
-  "bbob-biobj-mixint_f087_i14_d080 1.0",
-  "bbob-biobj-mixint_f087_i14_d160 1.0",
-  "bbob-biobj-mixint_f087_i15_d005 1.0",
-  "bbob-biobj-mixint_f087_i15_d010 1.0",
-  "bbob-biobj-mixint_f087_i15_d020 1.0",
-  "bbob-biobj-mixint_f087_i15_d040 1.0",
-  "bbob-biobj-mixint_f087_i15_d080 1.0",
-  "bbob-biobj-mixint_f087_i15_d160 1.0",
-  "bbob-biobj-mixint_f088_i01_d005 1.0",
-  "bbob-biobj-mixint_f088_i01_d010 1.0",
-  "bbob-biobj-mixint_f088_i01_d020 1.0",
-  "bbob-biobj-mixint_f088_i01_d040 1.0",
-  "bbob-biobj-mixint_f088_i01_d080 1.0",
-  "bbob-biobj-mixint_f088_i01_d160 1.0",
-  "bbob-biobj-mixint_f088_i02_d005 1.0",
-  "bbob-biobj-mixint_f088_i02_d010 1.0",
-  "bbob-biobj-mixint_f088_i02_d020 1.0",
-  "bbob-biobj-mixint_f088_i02_d040 1.0",
-  "bbob-biobj-mixint_f088_i02_d080 1.0",
-  "bbob-biobj-mixint_f088_i02_d160 1.0",
-  "bbob-biobj-mixint_f088_i03_d005 1.0",
-  "bbob-biobj-mixint_f088_i03_d010 1.0",
-  "bbob-biobj-mixint_f088_i03_d020 1.0",
-  "bbob-biobj-mixint_f088_i03_d040 1.0",
-  "bbob-biobj-mixint_f088_i03_d080 1.0",
-  "bbob-biobj-mixint_f088_i03_d160 1.0",
-  "bbob-biobj-mixint_f088_i04_d005 1.0",
-  "bbob-biobj-mixint_f088_i04_d010 1.0",
-  "bbob-biobj-mixint_f088_i04_d020 1.0",
-  "bbob-biobj-mixint_f088_i04_d040 1.0",
-  "bbob-biobj-mixint_f088_i04_d080 1.0",
-  "bbob-biobj-mixint_f088_i04_d160 1.0",
-  "bbob-biobj-mixint_f088_i05_d005 1.0",
-  "bbob-biobj-mixint_f088_i05_d010 1.0",
-  "bbob-biobj-mixint_f088_i05_d020 1.0",
-  "bbob-biobj-mixint_f088_i05_d040 1.0",
-  "bbob-biobj-mixint_f088_i05_d080 1.0",
-  "bbob-biobj-mixint_f088_i05_d160 1.0",
-  "bbob-biobj-mixint_f088_i06_d005 1.0",
-  "bbob-biobj-mixint_f088_i06_d010 1.0",
-  "bbob-biobj-mixint_f088_i06_d020 1.0",
-  "bbob-biobj-mixint_f088_i06_d040 1.0",
-  "bbob-biobj-mixint_f088_i06_d080 1.0",
-  "bbob-biobj-mixint_f088_i06_d160 1.0",
-  "bbob-biobj-mixint_f088_i07_d005 1.0",
-  "bbob-biobj-mixint_f088_i07_d010 1.0",
-  "bbob-biobj-mixint_f088_i07_d020 1.0",
-  "bbob-biobj-mixint_f088_i07_d040 1.0",
-  "bbob-biobj-mixint_f088_i07_d080 1.0",
-  "bbob-biobj-mixint_f088_i07_d160 1.0",
-  "bbob-biobj-mixint_f088_i08_d005 1.0",
-  "bbob-biobj-mixint_f088_i08_d010 1.0",
-  "bbob-biobj-mixint_f088_i08_d020 1.0",
-  "bbob-biobj-mixint_f088_i08_d040 1.0",
-  "bbob-biobj-mixint_f088_i08_d080 1.0",
-  "bbob-biobj-mixint_f088_i08_d160 1.0",
-  "bbob-biobj-mixint_f088_i09_d005 1.0",
-  "bbob-biobj-mixint_f088_i09_d010 1.0",
-  "bbob-biobj-mixint_f088_i09_d020 1.0",
-  "bbob-biobj-mixint_f088_i09_d040 1.0",
-  "bbob-biobj-mixint_f088_i09_d080 1.0",
-  "bbob-biobj-mixint_f088_i09_d160 1.0",
-  "bbob-biobj-mixint_f088_i10_d005 1.0",
-  "bbob-biobj-mixint_f088_i10_d010 1.0",
-  "bbob-biobj-mixint_f088_i10_d020 1.0",
-  "bbob-biobj-mixint_f088_i10_d040 1.0",
-  "bbob-biobj-mixint_f088_i10_d080 1.0",
-  "bbob-biobj-mixint_f088_i10_d160 1.0",
-  "bbob-biobj-mixint_f088_i11_d005 1.0",
-  "bbob-biobj-mixint_f088_i11_d010 1.0",
-  "bbob-biobj-mixint_f088_i11_d020 1.0",
-  "bbob-biobj-mixint_f088_i11_d040 1.0",
-  "bbob-biobj-mixint_f088_i11_d080 1.0",
-  "bbob-biobj-mixint_f088_i11_d160 1.0",
-  "bbob-biobj-mixint_f088_i12_d005 1.0",
-  "bbob-biobj-mixint_f088_i12_d010 1.0",
-  "bbob-biobj-mixint_f088_i12_d020 1.0",
-  "bbob-biobj-mixint_f088_i12_d040 1.0",
-  "bbob-biobj-mixint_f088_i12_d080 1.0",
-  "bbob-biobj-mixint_f088_i12_d160 1.0",
-  "bbob-biobj-mixint_f088_i13_d005 1.0",
-  "bbob-biobj-mixint_f088_i13_d010 1.0",
-  "bbob-biobj-mixint_f088_i13_d020 1.0",
-  "bbob-biobj-mixint_f088_i13_d040 1.0",
-  "bbob-biobj-mixint_f088_i13_d080 1.0",
-  "bbob-biobj-mixint_f088_i13_d160 1.0",
-  "bbob-biobj-mixint_f088_i14_d005 1.0",
-  "bbob-biobj-mixint_f088_i14_d010 1.0",
-  "bbob-biobj-mixint_f088_i14_d020 1.0",
-  "bbob-biobj-mixint_f088_i14_d040 1.0",
-  "bbob-biobj-mixint_f088_i14_d080 1.0",
-  "bbob-biobj-mixint_f088_i14_d160 1.0",
-  "bbob-biobj-mixint_f088_i15_d005 1.0",
-  "bbob-biobj-mixint_f088_i15_d010 1.0",
-  "bbob-biobj-mixint_f088_i15_d020 1.0",
-  "bbob-biobj-mixint_f088_i15_d040 1.0",
-  "bbob-biobj-mixint_f088_i15_d080 1.0",
-  "bbob-biobj-mixint_f088_i15_d160 1.0",
-  "bbob-biobj-mixint_f089_i01_d005 1.0",
-  "bbob-biobj-mixint_f089_i01_d010 1.0",
-  "bbob-biobj-mixint_f089_i01_d020 1.0",
-  "bbob-biobj-mixint_f089_i01_d040 1.0",
-  "bbob-biobj-mixint_f089_i01_d080 1.0",
-  "bbob-biobj-mixint_f089_i01_d160 1.0",
-  "bbob-biobj-mixint_f089_i02_d005 1.0",
-  "bbob-biobj-mixint_f089_i02_d010 1.0",
-  "bbob-biobj-mixint_f089_i02_d020 1.0",
-  "bbob-biobj-mixint_f089_i02_d040 1.0",
-  "bbob-biobj-mixint_f089_i02_d080 1.0",
-  "bbob-biobj-mixint_f089_i02_d160 1.0",
-  "bbob-biobj-mixint_f089_i03_d005 1.0",
-  "bbob-biobj-mixint_f089_i03_d010 1.0",
-  "bbob-biobj-mixint_f089_i03_d020 1.0",
-  "bbob-biobj-mixint_f089_i03_d040 1.0",
-  "bbob-biobj-mixint_f089_i03_d080 1.0",
-  "bbob-biobj-mixint_f089_i03_d160 1.0",
-  "bbob-biobj-mixint_f089_i04_d005 1.0",
-  "bbob-biobj-mixint_f089_i04_d010 1.0",
-  "bbob-biobj-mixint_f089_i04_d020 1.0",
-  "bbob-biobj-mixint_f089_i04_d040 1.0",
-  "bbob-biobj-mixint_f089_i04_d080 1.0",
-  "bbob-biobj-mixint_f089_i04_d160 1.0",
-  "bbob-biobj-mixint_f089_i05_d005 1.0",
-  "bbob-biobj-mixint_f089_i05_d010 1.0",
-  "bbob-biobj-mixint_f089_i05_d020 1.0",
-  "bbob-biobj-mixint_f089_i05_d040 1.0",
-  "bbob-biobj-mixint_f089_i05_d080 1.0",
-  "bbob-biobj-mixint_f089_i05_d160 1.0",
-  "bbob-biobj-mixint_f089_i06_d005 1.0",
-  "bbob-biobj-mixint_f089_i06_d010 1.0",
-  "bbob-biobj-mixint_f089_i06_d020 1.0",
-  "bbob-biobj-mixint_f089_i06_d040 1.0",
-  "bbob-biobj-mixint_f089_i06_d080 1.0",
-  "bbob-biobj-mixint_f089_i06_d160 1.0",
-  "bbob-biobj-mixint_f089_i07_d005 1.0",
-  "bbob-biobj-mixint_f089_i07_d010 1.0",
-  "bbob-biobj-mixint_f089_i07_d020 1.0",
-  "bbob-biobj-mixint_f089_i07_d040 1.0",
-  "bbob-biobj-mixint_f089_i07_d080 1.0",
-  "bbob-biobj-mixint_f089_i07_d160 1.0",
-  "bbob-biobj-mixint_f089_i08_d005 1.0",
-  "bbob-biobj-mixint_f089_i08_d010 1.0",
-  "bbob-biobj-mixint_f089_i08_d020 1.0",
-  "bbob-biobj-mixint_f089_i08_d040 1.0",
-  "bbob-biobj-mixint_f089_i08_d080 1.0",
-  "bbob-biobj-mixint_f089_i08_d160 1.0",
-  "bbob-biobj-mixint_f089_i09_d005 1.0",
-  "bbob-biobj-mixint_f089_i09_d010 1.0",
-  "bbob-biobj-mixint_f089_i09_d020 1.0",
-  "bbob-biobj-mixint_f089_i09_d040 1.0",
-  "bbob-biobj-mixint_f089_i09_d080 1.0",
-  "bbob-biobj-mixint_f089_i09_d160 1.0",
-  "bbob-biobj-mixint_f089_i10_d005 1.0",
-  "bbob-biobj-mixint_f089_i10_d010 1.0",
-  "bbob-biobj-mixint_f089_i10_d020 1.0",
-  "bbob-biobj-mixint_f089_i10_d040 1.0",
-  "bbob-biobj-mixint_f089_i10_d080 1.0",
-  "bbob-biobj-mixint_f089_i10_d160 1.0",
-  "bbob-biobj-mixint_f089_i11_d005 1.0",
-  "bbob-biobj-mixint_f089_i11_d010 1.0",
-  "bbob-biobj-mixint_f089_i11_d020 1.0",
-  "bbob-biobj-mixint_f089_i11_d040 1.0",
-  "bbob-biobj-mixint_f089_i11_d080 1.0",
-  "bbob-biobj-mixint_f089_i11_d160 1.0",
-  "bbob-biobj-mixint_f089_i12_d005 1.0",
-  "bbob-biobj-mixint_f089_i12_d010 1.0",
-  "bbob-biobj-mixint_f089_i12_d020 1.0",
-  "bbob-biobj-mixint_f089_i12_d040 1.0",
-  "bbob-biobj-mixint_f089_i12_d080 1.0",
-  "bbob-biobj-mixint_f089_i12_d160 1.0",
-  "bbob-biobj-mixint_f089_i13_d005 1.0",
-  "bbob-biobj-mixint_f089_i13_d010 1.0",
-  "bbob-biobj-mixint_f089_i13_d020 1.0",
-  "bbob-biobj-mixint_f089_i13_d040 1.0",
-  "bbob-biobj-mixint_f089_i13_d080 1.0",
-  "bbob-biobj-mixint_f089_i13_d160 1.0",
-  "bbob-biobj-mixint_f089_i14_d005 1.0",
-  "bbob-biobj-mixint_f089_i14_d010 1.0",
-  "bbob-biobj-mixint_f089_i14_d020 1.0",
-  "bbob-biobj-mixint_f089_i14_d040 1.0",
-  "bbob-biobj-mixint_f089_i14_d080 1.0",
-  "bbob-biobj-mixint_f089_i14_d160 1.0",
-  "bbob-biobj-mixint_f089_i15_d005 1.0",
-  "bbob-biobj-mixint_f089_i15_d010 1.0",
-  "bbob-biobj-mixint_f089_i15_d020 1.0",
-  "bbob-biobj-mixint_f089_i15_d040 1.0",
-  "bbob-biobj-mixint_f089_i15_d080 1.0",
-  "bbob-biobj-mixint_f089_i15_d160 1.0",
-  "bbob-biobj-mixint_f090_i01_d005 1.0",
-  "bbob-biobj-mixint_f090_i01_d010 1.0",
-  "bbob-biobj-mixint_f090_i01_d020 1.0",
-  "bbob-biobj-mixint_f090_i01_d040 1.0",
-  "bbob-biobj-mixint_f090_i01_d080 1.0",
-  "bbob-biobj-mixint_f090_i01_d160 1.0",
-  "bbob-biobj-mixint_f090_i02_d005 1.0",
-  "bbob-biobj-mixint_f090_i02_d010 1.0",
-  "bbob-biobj-mixint_f090_i02_d020 1.0",
-  "bbob-biobj-mixint_f090_i02_d040 1.0",
-  "bbob-biobj-mixint_f090_i02_d080 1.0",
-  "bbob-biobj-mixint_f090_i02_d160 1.0",
-  "bbob-biobj-mixint_f090_i03_d005 1.0",
-  "bbob-biobj-mixint_f090_i03_d010 1.0",
-  "bbob-biobj-mixint_f090_i03_d020 1.0",
-  "bbob-biobj-mixint_f090_i03_d040 1.0",
-  "bbob-biobj-mixint_f090_i03_d080 1.0",
-  "bbob-biobj-mixint_f090_i03_d160 1.0",
-  "bbob-biobj-mixint_f090_i04_d005 1.0",
-  "bbob-biobj-mixint_f090_i04_d010 1.0",
-  "bbob-biobj-mixint_f090_i04_d020 1.0",
-  "bbob-biobj-mixint_f090_i04_d040 1.0",
-  "bbob-biobj-mixint_f090_i04_d080 1.0",
-  "bbob-biobj-mixint_f090_i04_d160 1.0",
-  "bbob-biobj-mixint_f090_i05_d005 1.0",
-  "bbob-biobj-mixint_f090_i05_d010 1.0",
-  "bbob-biobj-mixint_f090_i05_d020 1.0",
-  "bbob-biobj-mixint_f090_i05_d040 1.0",
-  "bbob-biobj-mixint_f090_i05_d080 1.0",
-  "bbob-biobj-mixint_f090_i05_d160 1.0",
-  "bbob-biobj-mixint_f090_i06_d005 1.0",
-  "bbob-biobj-mixint_f090_i06_d010 1.0",
-  "bbob-biobj-mixint_f090_i06_d020 1.0",
-  "bbob-biobj-mixint_f090_i06_d040 1.0",
-  "bbob-biobj-mixint_f090_i06_d080 1.0",
-  "bbob-biobj-mixint_f090_i06_d160 1.0",
-  "bbob-biobj-mixint_f090_i07_d005 1.0",
-  "bbob-biobj-mixint_f090_i07_d010 1.0",
-  "bbob-biobj-mixint_f090_i07_d020 1.0",
-  "bbob-biobj-mixint_f090_i07_d040 1.0",
-  "bbob-biobj-mixint_f090_i07_d080 1.0",
-  "bbob-biobj-mixint_f090_i07_d160 1.0",
-  "bbob-biobj-mixint_f090_i08_d005 1.0",
-  "bbob-biobj-mixint_f090_i08_d010 1.0",
-  "bbob-biobj-mixint_f090_i08_d020 1.0",
-  "bbob-biobj-mixint_f090_i08_d040 1.0",
-  "bbob-biobj-mixint_f090_i08_d080 1.0",
-  "bbob-biobj-mixint_f090_i08_d160 1.0",
-  "bbob-biobj-mixint_f090_i09_d005 1.0",
-  "bbob-biobj-mixint_f090_i09_d010 1.0",
-  "bbob-biobj-mixint_f090_i09_d020 1.0",
-  "bbob-biobj-mixint_f090_i09_d040 1.0",
-  "bbob-biobj-mixint_f090_i09_d080 1.0",
-  "bbob-biobj-mixint_f090_i09_d160 1.0",
-  "bbob-biobj-mixint_f090_i10_d005 1.0",
-  "bbob-biobj-mixint_f090_i10_d010 1.0",
-  "bbob-biobj-mixint_f090_i10_d020 1.0",
-  "bbob-biobj-mixint_f090_i10_d040 1.0",
-  "bbob-biobj-mixint_f090_i10_d080 1.0",
-  "bbob-biobj-mixint_f090_i10_d160 1.0",
-  "bbob-biobj-mixint_f090_i11_d005 1.0",
-  "bbob-biobj-mixint_f090_i11_d010 1.0",
-  "bbob-biobj-mixint_f090_i11_d020 1.0",
-  "bbob-biobj-mixint_f090_i11_d040 1.0",
-  "bbob-biobj-mixint_f090_i11_d080 1.0",
-  "bbob-biobj-mixint_f090_i11_d160 1.0",
-  "bbob-biobj-mixint_f090_i12_d005 1.0",
-  "bbob-biobj-mixint_f090_i12_d010 1.0",
-  "bbob-biobj-mixint_f090_i12_d020 1.0",
-  "bbob-biobj-mixint_f090_i12_d040 1.0",
-  "bbob-biobj-mixint_f090_i12_d080 1.0",
-  "bbob-biobj-mixint_f090_i12_d160 1.0",
-  "bbob-biobj-mixint_f090_i13_d005 1.0",
-  "bbob-biobj-mixint_f090_i13_d010 1.0",
-  "bbob-biobj-mixint_f090_i13_d020 1.0",
-  "bbob-biobj-mixint_f090_i13_d040 1.0",
-  "bbob-biobj-mixint_f090_i13_d080 1.0",
-  "bbob-biobj-mixint_f090_i13_d160 1.0",
-  "bbob-biobj-mixint_f090_i14_d005 1.0",
-  "bbob-biobj-mixint_f090_i14_d010 1.0",
-  "bbob-biobj-mixint_f090_i14_d020 1.0",
-  "bbob-biobj-mixint_f090_i14_d040 1.0",
-  "bbob-biobj-mixint_f090_i14_d080 1.0",
-  "bbob-biobj-mixint_f090_i14_d160 1.0",
-  "bbob-biobj-mixint_f090_i15_d005 1.0",
-  "bbob-biobj-mixint_f090_i15_d010 1.0",
-  "bbob-biobj-mixint_f090_i15_d020 1.0",
-  "bbob-biobj-mixint_f090_i15_d040 1.0",
-  "bbob-biobj-mixint_f090_i15_d080 1.0",
-  "bbob-biobj-mixint_f090_i15_d160 1.0",
-  "bbob-biobj-mixint_f091_i01_d005 1.0",
-  "bbob-biobj-mixint_f091_i01_d010 1.0",
-  "bbob-biobj-mixint_f091_i01_d020 1.0",
-  "bbob-biobj-mixint_f091_i01_d040 1.0",
-  "bbob-biobj-mixint_f091_i01_d080 1.0",
-  "bbob-biobj-mixint_f091_i01_d160 1.0",
-  "bbob-biobj-mixint_f091_i02_d005 1.0",
-  "bbob-biobj-mixint_f091_i02_d010 1.0",
-  "bbob-biobj-mixint_f091_i02_d020 1.0",
-  "bbob-biobj-mixint_f091_i02_d040 1.0",
-  "bbob-biobj-mixint_f091_i02_d080 1.0",
-  "bbob-biobj-mixint_f091_i02_d160 1.0",
-  "bbob-biobj-mixint_f091_i03_d005 1.0",
-  "bbob-biobj-mixint_f091_i03_d010 1.0",
-  "bbob-biobj-mixint_f091_i03_d020 1.0",
-  "bbob-biobj-mixint_f091_i03_d040 1.0",
-  "bbob-biobj-mixint_f091_i03_d080 1.0",
-  "bbob-biobj-mixint_f091_i03_d160 1.0",
-  "bbob-biobj-mixint_f091_i04_d005 1.0",
-  "bbob-biobj-mixint_f091_i04_d010 1.0",
-  "bbob-biobj-mixint_f091_i04_d020 1.0",
-  "bbob-biobj-mixint_f091_i04_d040 1.0",
-  "bbob-biobj-mixint_f091_i04_d080 1.0",
-  "bbob-biobj-mixint_f091_i04_d160 1.0",
-  "bbob-biobj-mixint_f091_i05_d005 1.0",
-  "bbob-biobj-mixint_f091_i05_d010 1.0",
-  "bbob-biobj-mixint_f091_i05_d020 1.0",
-  "bbob-biobj-mixint_f091_i05_d040 1.0",
-  "bbob-biobj-mixint_f091_i05_d080 1.0",
-  "bbob-biobj-mixint_f091_i05_d160 1.0",
-  "bbob-biobj-mixint_f091_i06_d005 1.0",
-  "bbob-biobj-mixint_f091_i06_d010 1.0",
-  "bbob-biobj-mixint_f091_i06_d020 1.0",
-  "bbob-biobj-mixint_f091_i06_d040 1.0",
-  "bbob-biobj-mixint_f091_i06_d080 1.0",
-  "bbob-biobj-mixint_f091_i06_d160 1.0",
-  "bbob-biobj-mixint_f091_i07_d005 1.0",
-  "bbob-biobj-mixint_f091_i07_d010 1.0",
-  "bbob-biobj-mixint_f091_i07_d020 1.0",
-  "bbob-biobj-mixint_f091_i07_d040 1.0",
-  "bbob-biobj-mixint_f091_i07_d080 1.0",
-  "bbob-biobj-mixint_f091_i07_d160 1.0",
-  "bbob-biobj-mixint_f091_i08_d005 1.0",
-  "bbob-biobj-mixint_f091_i08_d010 1.0",
-  "bbob-biobj-mixint_f091_i08_d020 1.0",
-  "bbob-biobj-mixint_f091_i08_d040 1.0",
-  "bbob-biobj-mixint_f091_i08_d080 1.0",
-  "bbob-biobj-mixint_f091_i08_d160 1.0",
-  "bbob-biobj-mixint_f091_i09_d005 1.0",
-  "bbob-biobj-mixint_f091_i09_d010 1.0",
-  "bbob-biobj-mixint_f091_i09_d020 1.0",
-  "bbob-biobj-mixint_f091_i09_d040 1.0",
-  "bbob-biobj-mixint_f091_i09_d080 1.0",
-  "bbob-biobj-mixint_f091_i09_d160 1.0",
-  "bbob-biobj-mixint_f091_i10_d005 1.0",
-  "bbob-biobj-mixint_f091_i10_d010 1.0",
-  "bbob-biobj-mixint_f091_i10_d020 1.0",
-  "bbob-biobj-mixint_f091_i10_d040 1.0",
-  "bbob-biobj-mixint_f091_i10_d080 1.0",
-  "bbob-biobj-mixint_f091_i10_d160 1.0",
-  "bbob-biobj-mixint_f091_i11_d005 1.0",
-  "bbob-biobj-mixint_f091_i11_d010 1.0",
-  "bbob-biobj-mixint_f091_i11_d020 1.0",
-  "bbob-biobj-mixint_f091_i11_d040 1.0",
-  "bbob-biobj-mixint_f091_i11_d080 1.0",
-  "bbob-biobj-mixint_f091_i11_d160 1.0",
-  "bbob-biobj-mixint_f091_i12_d005 1.0",
-  "bbob-biobj-mixint_f091_i12_d010 1.0",
-  "bbob-biobj-mixint_f091_i12_d020 1.0",
-  "bbob-biobj-mixint_f091_i12_d040 1.0",
-  "bbob-biobj-mixint_f091_i12_d080 1.0",
-  "bbob-biobj-mixint_f091_i12_d160 1.0",
-  "bbob-biobj-mixint_f091_i13_d005 1.0",
-  "bbob-biobj-mixint_f091_i13_d010 1.0",
-  "bbob-biobj-mixint_f091_i13_d020 1.0",
-  "bbob-biobj-mixint_f091_i13_d040 1.0",
-  "bbob-biobj-mixint_f091_i13_d080 1.0",
-  "bbob-biobj-mixint_f091_i13_d160 1.0",
-  "bbob-biobj-mixint_f091_i14_d005 1.0",
-  "bbob-biobj-mixint_f091_i14_d010 1.0",
-  "bbob-biobj-mixint_f091_i14_d020 1.0",
-  "bbob-biobj-mixint_f091_i14_d040 1.0",
-  "bbob-biobj-mixint_f091_i14_d080 1.0",
-  "bbob-biobj-mixint_f091_i14_d160 1.0",
-  "bbob-biobj-mixint_f091_i15_d005 1.0",
-  "bbob-biobj-mixint_f091_i15_d010 1.0",
-  "bbob-biobj-mixint_f091_i15_d020 1.0",
-  "bbob-biobj-mixint_f091_i15_d040 1.0",
-  "bbob-biobj-mixint_f091_i15_d080 1.0",
-  "bbob-biobj-mixint_f091_i15_d160 1.0",
-  "bbob-biobj-mixint_f092_i01_d005 1.0",
-  "bbob-biobj-mixint_f092_i01_d010 1.0",
-  "bbob-biobj-mixint_f092_i01_d020 1.0",
-  "bbob-biobj-mixint_f092_i01_d040 1.0",
-  "bbob-biobj-mixint_f092_i01_d080 1.0",
-  "bbob-biobj-mixint_f092_i01_d160 1.0",
-  "bbob-biobj-mixint_f092_i02_d005 1.0",
-  "bbob-biobj-mixint_f092_i02_d010 1.0",
-  "bbob-biobj-mixint_f092_i02_d020 1.0",
-  "bbob-biobj-mixint_f092_i02_d040 1.0",
-  "bbob-biobj-mixint_f092_i02_d080 1.0",
-  "bbob-biobj-mixint_f092_i02_d160 1.0",
-  "bbob-biobj-mixint_f092_i03_d005 1.0",
-  "bbob-biobj-mixint_f092_i03_d010 1.0",
-  "bbob-biobj-mixint_f092_i03_d020 1.0",
-  "bbob-biobj-mixint_f092_i03_d040 1.0",
-  "bbob-biobj-mixint_f092_i03_d080 1.0",
-  "bbob-biobj-mixint_f092_i03_d160 1.0",
-  "bbob-biobj-mixint_f092_i04_d005 1.0",
-  "bbob-biobj-mixint_f092_i04_d010 1.0",
-  "bbob-biobj-mixint_f092_i04_d020 1.0",
-  "bbob-biobj-mixint_f092_i04_d040 1.0",
-  "bbob-biobj-mixint_f092_i04_d080 1.0",
-  "bbob-biobj-mixint_f092_i04_d160 1.0",
-  "bbob-biobj-mixint_f092_i05_d005 1.0",
-  "bbob-biobj-mixint_f092_i05_d010 1.0",
-  "bbob-biobj-mixint_f092_i05_d020 1.0",
-  "bbob-biobj-mixint_f092_i05_d040 1.0",
-  "bbob-biobj-mixint_f092_i05_d080 1.0",
-  "bbob-biobj-mixint_f092_i05_d160 1.0",
-  "bbob-biobj-mixint_f092_i06_d005 1.0",
-  "bbob-biobj-mixint_f092_i06_d010 1.0",
-  "bbob-biobj-mixint_f092_i06_d020 1.0",
-  "bbob-biobj-mixint_f092_i06_d040 1.0",
-  "bbob-biobj-mixint_f092_i06_d080 1.0",
-  "bbob-biobj-mixint_f092_i06_d160 1.0",
-  "bbob-biobj-mixint_f092_i07_d005 1.0",
-  "bbob-biobj-mixint_f092_i07_d010 1.0",
-  "bbob-biobj-mixint_f092_i07_d020 1.0",
-  "bbob-biobj-mixint_f092_i07_d040 1.0",
-  "bbob-biobj-mixint_f092_i07_d080 1.0",
-  "bbob-biobj-mixint_f092_i07_d160 1.0",
-  "bbob-biobj-mixint_f092_i08_d005 1.0",
-  "bbob-biobj-mixint_f092_i08_d010 1.0",
-  "bbob-biobj-mixint_f092_i08_d020 1.0",
-  "bbob-biobj-mixint_f092_i08_d040 1.0",
-  "bbob-biobj-mixint_f092_i08_d080 1.0",
-  "bbob-biobj-mixint_f092_i08_d160 1.0",
-  "bbob-biobj-mixint_f092_i09_d005 1.0",
-  "bbob-biobj-mixint_f092_i09_d010 1.0",
-  "bbob-biobj-mixint_f092_i09_d020 1.0",
-  "bbob-biobj-mixint_f092_i09_d040 1.0",
-  "bbob-biobj-mixint_f092_i09_d080 1.0",
-  "bbob-biobj-mixint_f092_i09_d160 1.0",
-  "bbob-biobj-mixint_f092_i10_d005 1.0",
-  "bbob-biobj-mixint_f092_i10_d010 1.0",
-  "bbob-biobj-mixint_f092_i10_d020 1.0",
-  "bbob-biobj-mixint_f092_i10_d040 1.0",
-  "bbob-biobj-mixint_f092_i10_d080 1.0",
-  "bbob-biobj-mixint_f092_i10_d160 1.0",
-  "bbob-biobj-mixint_f092_i11_d005 1.0",
-  "bbob-biobj-mixint_f092_i11_d010 1.0",
-  "bbob-biobj-mixint_f092_i11_d020 1.0",
-  "bbob-biobj-mixint_f092_i11_d040 1.0",
-  "bbob-biobj-mixint_f092_i11_d080 1.0",
-  "bbob-biobj-mixint_f092_i11_d160 1.0",
-  "bbob-biobj-mixint_f092_i12_d005 1.0",
-  "bbob-biobj-mixint_f092_i12_d010 1.0",
-  "bbob-biobj-mixint_f092_i12_d020 1.0",
-  "bbob-biobj-mixint_f092_i12_d040 1.0",
-  "bbob-biobj-mixint_f092_i12_d080 1.0",
-  "bbob-biobj-mixint_f092_i12_d160 1.0",
-  "bbob-biobj-mixint_f092_i13_d005 1.0",
-  "bbob-biobj-mixint_f092_i13_d010 1.0",
-  "bbob-biobj-mixint_f092_i13_d020 1.0",
-  "bbob-biobj-mixint_f092_i13_d040 1.0",
-  "bbob-biobj-mixint_f092_i13_d080 1.0",
-  "bbob-biobj-mixint_f092_i13_d160 1.0",
-  "bbob-biobj-mixint_f092_i14_d005 1.0",
-  "bbob-biobj-mixint_f092_i14_d010 1.0",
-  "bbob-biobj-mixint_f092_i14_d020 1.0",
-  "bbob-biobj-mixint_f092_i14_d040 1.0",
-  "bbob-biobj-mixint_f092_i14_d080 1.0",
-  "bbob-biobj-mixint_f092_i14_d160 1.0",
-  "bbob-biobj-mixint_f092_i15_d005 1.0",
-  "bbob-biobj-mixint_f092_i15_d010 1.0",
-  "bbob-biobj-mixint_f092_i15_d020 1.0",
-  "bbob-biobj-mixint_f092_i15_d040 1.0",
-  "bbob-biobj-mixint_f092_i15_d080 1.0",
-  "bbob-biobj-mixint_f092_i15_d160 1.0"
-};
-#line 16 "code-experiments/src/suite_biobj_utilities.c"
+#line 15 "suite_biobj_utilities.c"
 
 /**
  * @brief The array of triples biobj_instance - problem1_instance - problem2_instance connecting bi-objective
@@ -29812,57 +22690,48 @@ static coco_problem_t *coco_get_biobj_problem(const size_t function,
 }
 
 /**
- * @brief Returns the best known value for the hypervolume indicator matching the given key if the key is found, and
- * throws a coco_error otherwise.
+ * @brief Saves the best known value for the hypervolume indicator matching the given key.
  *
- * @note This function needs to be updated when a new biobjective suite is added to COCO.
+ * If a suite does not have known optima or it has known optima but the key is not found,
+ * the default value is used.
  */
-static double suite_biobj_get_best_hyp_value(const char *suite_name, const char *key) {
+static void suite_biobj_get_best_hyp_value(const int known_optima,
+                                           const char *key,
+                                           double *value) {
 
+  static const double default_value = 1.0;
   size_t i, count;
-  double best_value = 0;
   char *curr_key;
+  *value = default_value;
 
-  if ((strcmp(suite_name, "bbob-biobj") == 0) ||
-      (strcmp(suite_name, "bbob-biobj-ext") == 0)) {
+  if (known_optima) {
     curr_key = coco_allocate_string(COCO_PATH_MAX + 1);
     count = sizeof(suite_biobj_best_values_hyp) / sizeof(char *);
     for (i = 0; i < count; i++) {
-      sscanf(suite_biobj_best_values_hyp[i], "%s %lf", curr_key, &best_value);
+      sscanf(suite_biobj_best_values_hyp[i], "%s %lf", curr_key, value);
       if (strcmp(curr_key, key) == 0) {
         coco_free_memory(curr_key);
-        return best_value;
+        return;
       }
     }
+    /* If it comes to this point, the key was not found */
+    coco_warning("suite_biobj_get_best_hyp_value(): best value of %s could not be found; set to %f",
+        key, default_value);
+    coco_free_memory(curr_key);
+  } else {
+    coco_warning("suite_biobj_get_best_hyp_value(): best value of %s is not known; set to %f",
+        key, default_value);
   }
-  else if (strcmp(suite_name, "bbob-biobj-mixint") == 0) {
-    curr_key = coco_allocate_string(COCO_PATH_MAX + 1);
-    count = sizeof(suite_biobj_mixint_best_values_hyp) / sizeof(char *);
-    for (i = 0; i < count; i++) {
-      sscanf(suite_biobj_mixint_best_values_hyp[i], "%s %lf", curr_key, &best_value);
-      if (strcmp(curr_key, key) == 0) {
-        coco_free_memory(curr_key);
-        return best_value;
-      }
-    }
-  }
-  else {
-    coco_error("suite_biobj_get_best_hyp_value(): suite %s not supported", suite_name);
-    return 0; /* Never reached */
-  }
-
-  coco_free_memory(curr_key);
-  coco_warning("suite_biobj_get_best_hyp_value(): best value of %s could not be found; set to 1.0", key);
-  return 1.0;
 }
-#line 25 "code-experiments/src/suite_biobj.c"
-#line 26 "code-experiments/src/suite_biobj.c"
+#line 25 "suite_biobj.c"
+#line 26 "suite_biobj.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 
 /**
  * @brief Sets the dimensions and default instances for the bbob-biobj suites.
@@ -29874,9 +22743,9 @@ static coco_suite_t *suite_biobj_initialize(const char *suite_name) {
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
 
   if (strcmp(suite_name, "bbob-biobj") == 0) {
-    suite = coco_suite_allocate("bbob-biobj", 55, num_dimensions, dimensions, "instances: 1-15");
+    suite = coco_suite_allocate("bbob-biobj", 55, num_dimensions, dimensions, "instances: 1-15", 1);
   } else if (strcmp(suite_name, "bbob-biobj-ext") == 0) {
-    suite = coco_suite_allocate("bbob-biobj-ext", 55+37, num_dimensions, dimensions, "instances: 1-15");
+    suite = coco_suite_allocate("bbob-biobj-ext", 55+37, num_dimensions, dimensions, "instances: 1-15", 1);
   } else {
     coco_error("suite_biobj_initialize(): unknown problem suite");
     return NULL;
@@ -29928,12 +22797,13 @@ static coco_problem_t *suite_biobj_get_problem(coco_suite_t *suite,
   problem->suite_dep_function = function;
   problem->suite_dep_instance = instance;
   problem->suite_dep_index = coco_suite_encode_problem_index(suite, function_idx, dimension_idx, instance_idx);
+  problem->is_opt_known = 1;
 
   return problem;
 }
 
-#line 21 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/suite_biobj_mixint.c"
+#line 22 "coco_suite.c"
+#line 1 "suite_biobj_mixint.c"
 /**
  * @file suite_biobj_mixint.c
  * @brief Implementation of a bi-objective mixed-integer suite. The functions are the same as those
@@ -29941,19 +22811,20 @@ static coco_problem_t *suite_biobj_get_problem(coco_suite_t *suite,
  * functions are used instead of the original ones for dimensions over 40.
  */
 
-#line 9 "code-experiments/src/suite_biobj_mixint.c"
-#line 10 "code-experiments/src/suite_biobj_mixint.c"
-#line 11 "code-experiments/src/suite_biobj_mixint.c"
-#line 12 "code-experiments/src/suite_biobj_mixint.c"
-#line 13 "code-experiments/src/suite_biobj_mixint.c"
-#line 14 "code-experiments/src/suite_biobj_mixint.c"
-#line 15 "code-experiments/src/suite_biobj_mixint.c"
+#line 9 "suite_biobj_mixint.c"
+#line 10 "suite_biobj_mixint.c"
+#line 11 "suite_biobj_mixint.c"
+#line 12 "suite_biobj_mixint.c"
+#line 13 "suite_biobj_mixint.c"
+#line 14 "suite_biobj_mixint.c"
+#line 15 "suite_biobj_mixint.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 static void suite_biobj_new_inst_free(void *stuff);
 
 /**
@@ -29965,7 +22836,7 @@ static coco_suite_t *suite_biobj_mixint_initialize(void) {
   const size_t dimensions[] = { 5, 10, 20, 40, 80, 160 };
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
 
-  suite = coco_suite_allocate("bbob-biobj-mixint", 92, num_dimensions, dimensions, "instances: 1-15");
+  suite = coco_suite_allocate("bbob-biobj-mixint", 92, num_dimensions, dimensions, "instances: 1-15", 0);
   suite->data_free_function = suite_biobj_new_inst_free;
 
   return suite;
@@ -30138,27 +23009,28 @@ static coco_problem_t *suite_biobj_mixint_get_problem(coco_suite_t *suite,
   return problem;
 }
 
-#line 22 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/suite_toy.c"
+#line 23 "coco_suite.c"
+#line 1 "suite_toy.c"
 /**
  * @file suite_toy.c
  * @brief Implementation of a toy suite containing 6 noiseless "basic" single-objective functions in 5
  * dimensions.
  */
 
-#line 8 "code-experiments/src/suite_toy.c"
-#line 9 "code-experiments/src/suite_toy.c"
-#line 10 "code-experiments/src/suite_toy.c"
-#line 11 "code-experiments/src/suite_toy.c"
-#line 12 "code-experiments/src/suite_toy.c"
-#line 13 "code-experiments/src/suite_toy.c"
-#line 14 "code-experiments/src/suite_toy.c"
+#line 8 "suite_toy.c"
+#line 9 "suite_toy.c"
+#line 10 "suite_toy.c"
+#line 11 "suite_toy.c"
+#line 12 "suite_toy.c"
+#line 13 "suite_toy.c"
+#line 14 "suite_toy.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 
 /**
  * @brief Sets the dimensions and default instances for the toy suite.
@@ -30169,7 +23041,7 @@ static coco_suite_t *suite_toy_initialize(void) {
   const size_t dimensions[] = { 2, 3, 5, 10, 20 };
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
 
-  suite = coco_suite_allocate("toy", 6, num_dimensions, dimensions, "instances: 1");
+  suite = coco_suite_allocate("toy", 6, num_dimensions, dimensions, "instances: 1", 1);
 
   return suite;
 }
@@ -30198,7 +23070,7 @@ static coco_problem_t *suite_toy_get_problem(coco_suite_t *suite,
   if (function == 1) {
     problem = f_sphere_allocate(dimension);
   } else if (function == 2) {
-    problem = f_ellipsoid_allocate(dimension);
+    problem = f_ellipsoid_allocate(dimension, 1.0e6);
   } else if (function == 3) {
     problem = f_rastrigin_allocate(dimension);
   } else if (function == 4) {
@@ -30219,9 +23091,9 @@ static coco_problem_t *suite_toy_get_problem(coco_suite_t *suite,
 
   return problem;
 }
-#line 23 "code-experiments/src/coco_suite.c"
-#line 24 "code-experiments/src/coco_suite.c"
-#line 1 "code-experiments/src/suite_cons_bbob.c"
+#line 24 "coco_suite.c"
+#line 25 "coco_suite.c"
+#line 1 "suite_cons_bbob.c"
 /**
  * @file  suite_cons_bbob.c
  * @brief Implementation of the constrained bbob suite containing 
@@ -30229,8 +23101,8 @@ static coco_problem_t *suite_toy_get_problem(coco_suite_t *suite,
  *        "suite_cons_bbob_problems.c" for more details.
  */
 
-#line 9 "code-experiments/src/suite_cons_bbob.c"
-#line 1 "code-experiments/src/suite_cons_bbob_problems.c"
+#line 9 "suite_cons_bbob.c"
+#line 1 "suite_cons_bbob_problems.c"
 /**
  * @file  suite_cons_bbob_problems.c
  * @brief Implementation of the problems in the constrained BBOB suite.
@@ -30314,10 +23186,10 @@ static coco_problem_t *suite_toy_get_problem(coco_suite_t *suite,
 
 #include <math.h>
 
-#line 85 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 86 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 87 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 1 "code-experiments/src/c_linear.c"
+#line 85 "suite_cons_bbob_problems.c"
+#line 86 "suite_cons_bbob_problems.c"
+#line 87 "suite_cons_bbob_problems.c"
+#line 1 "c_linear.c"
 /**
  * @file  c_linear.c
  * @brief Implements the linear constraints for the suite of 
@@ -30330,8 +23202,9 @@ static coco_problem_t *suite_toy_get_problem(coco_suite_t *suite,
 #include <math.h>
 #include <assert.h>
 
-#line 14 "code-experiments/src/c_linear.c"
-#line 15 "code-experiments/src/c_linear.c"
+#line 14 "c_linear.c"
+#line 15 "c_linear.c"
+#line 16 "c_linear.c"
 /**
  * @brief Data type for the linear constraints.
  */
@@ -30344,11 +23217,13 @@ typedef struct {
 
 static void c_sum_variables_evaluate(coco_problem_t *self, 
                                      const double *x, 
-                                     double *y);
+                                     double *y,
+                                     int update_counter);
                                      
 static void c_linear_single_evaluate(coco_problem_t *self, 
                                      const double *x, 
-                                     double *y);
+                                     double *y,
+                                     int update_counter);
                                         
 static coco_problem_t *c_guarantee_feasible_point(coco_problem_t *problem,
                                                   const double *feasible_point);
@@ -30386,7 +23261,8 @@ static coco_problem_t *c_linear_cons_bbob_problem_allocate(const size_t function
  */
 static void c_sum_variables_evaluate(coco_problem_t *self, 
                                      const double *x, 
-                                     double *y) {
+                                     double *y,
+                                     int update_counter) {
 	
   size_t i;
 
@@ -30397,6 +23273,8 @@ static void c_sum_variables_evaluate(coco_problem_t *self,
     /* prevent that the optimal solution is infeasible due to loss of precision when shifted */
     if (x[i] > 1e-11 || x[i] < 0)
       y[0] += x[i];
+
+  (void) update_counter; /* To silence the compiler */
 }	
 
 /**
@@ -30405,7 +23283,8 @@ static void c_sum_variables_evaluate(coco_problem_t *self,
  */
 static void c_linear_single_evaluate(coco_problem_t *self, 
                                      const double *x, 
-                                     double *y) {
+                                     double *y,
+                                     int update_counter) {
 	
   size_t i;
   double factor;
@@ -30422,7 +23301,7 @@ static void c_linear_single_evaluate(coco_problem_t *self,
        i < self->number_of_variables; ++i)
     data->x[i] = (data->gradient[i]) * (x[i] - factor * data->gradient[i]);
   
-  coco_evaluate_constraint(inner_problem, data->x, y);
+  inner_problem->evaluate_constraint(inner_problem, data->x, y, update_counter);
   
   inner_problem = NULL;
   data = NULL;
@@ -30434,7 +23313,7 @@ static void c_linear_single_evaluate(coco_problem_t *self,
  *        initial feasible solution to this coco_problem.
  */
 static coco_problem_t *c_guarantee_feasible_point(coco_problem_t *problem,
-                                                const double *feasible_direction) {
+                                                  const double *feasible_direction) {
   
   size_t i;
   linear_constraint_data_t *data;
@@ -30447,7 +23326,7 @@ static coco_problem_t *c_guarantee_feasible_point(coco_problem_t *problem,
   /* Let p be the gradient of the constraint in "problem".
    * Check whether p' * (feasible_direction) <= 0.
    */
-  coco_evaluate_constraint(problem, feasible_direction, &constraint_value);
+  problem->evaluate_constraint(problem, feasible_direction, &constraint_value, 0);
   
   /* Flip the constraint in "problem" if feasible_direction
    * is not feasible w.r.t. the constraint in "problem".
@@ -30803,23 +23682,23 @@ static coco_problem_t *c_linear_cons_bbob_problem_allocate(const size_t function
  
 }
 
-#line 88 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 89 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 90 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 91 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 92 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 93 "code-experiments/src/suite_cons_bbob_problems.c"
-#line 94 "code-experiments/src/suite_cons_bbob_problems.c"
+#line 88 "suite_cons_bbob_problems.c"
+#line 89 "suite_cons_bbob_problems.c"
+#line 90 "suite_cons_bbob_problems.c"
+#line 91 "suite_cons_bbob_problems.c"
+#line 92 "suite_cons_bbob_problems.c"
+#line 93 "suite_cons_bbob_problems.c"
+#line 94 "suite_cons_bbob_problems.c"
 
-#line 1 "code-experiments/src/transform_vars_composed.c"
+#line 1 "transform_vars_composed.c"
 /**
  * @file transform_vars_composed.c
  * @brief Implementation of inverse transformation composed by tasy and tosz.
  * @author Paul Dufosse
  */
 
-#line 8 "code-experiments/src/transform_vars_composed.c"
-#line 9 "code-experiments/src/transform_vars_composed.c"
+#line 8 "transform_vars_composed.c"
+#line 9 "transform_vars_composed.c"
 
 /**
  * @brief Inverse of composed non-linear transformation tcomp_uv obtained with brentq.
@@ -30902,7 +23781,7 @@ static void transform_inv_initial_composed(coco_problem_t *problem, const double
 
   coco_free_memory(sol);
 }
-#line 96 "code-experiments/src/suite_cons_bbob_problems.c"
+#line 96 "suite_cons_bbob_problems.c"
 
 /**
  * @brief Calculates the objective function type based on the value
@@ -31070,7 +23949,7 @@ static coco_problem_t *f_ellipsoid_c_linear_cons_bbob_problem_allocate(const siz
  
   for (i = 0; i < dimension; ++i)
     all_zeros[i] = 0.0;
-     
+
   /* Create the objective function */
   problem = f_ellipsoid_cons_bbob_problem_allocate(function, dimension, 
       instance, rseed, problem_id_template, problem_name_template);
@@ -31153,7 +24032,7 @@ static coco_problem_t *f_ellipsoid_rotated_c_linear_cons_bbob_problem_allocate(c
  
   for (i = 0; i < dimension; ++i)
     all_zeros[i] = 0.0;
-	 
+	
   /* Create the objective function */
   problem = f_ellipsoid_rotated_cons_bbob_problem_allocate(function, dimension, 
       instance, rseed, problem_id_template, problem_name_template);
@@ -31702,14 +24581,15 @@ static coco_problem_t *f_rastrigin_rotated_c_linear_cons_bbob_problem_allocate(c
   return problem;
  
 }
-#line 10 "code-experiments/src/suite_cons_bbob.c"
-#line 11 "code-experiments/src/suite_cons_bbob.c"
+#line 10 "suite_cons_bbob.c"
+#line 11 "suite_cons_bbob.c"
 
 static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances);
+                                         const char *default_instances,
+                                         const int known_optima);
 
 /**
  * @brief Sets the dimensions and default instances for the bbob suite.
@@ -31721,7 +24601,7 @@ static coco_suite_t *suite_cons_bbob_initialize(const char *suite_name) {
   const size_t num_dimensions = sizeof(dimensions) / sizeof(dimensions[0]);
 
   /* IMPORTANT: Make sure to change the default instance for every new workshop! */
-  suite = coco_suite_allocate(suite_name, 54, num_dimensions, dimensions, "year: 2022");
+  suite = coco_suite_allocate(suite_name, 54, num_dimensions, dimensions, "year: 2022", 1);
 
   return suite;
 }
@@ -31905,7 +24785,7 @@ static coco_problem_t *suite_cons_bbob_get_problem(coco_suite_t *suite,
   
   return problem;
 }
-#line 25 "code-experiments/src/coco_suite.c"
+#line 26 "coco_suite.c"
 
 /** @brief The maximum number of different instances in a suite. */
 #define COCO_MAX_INSTANCES 1000
@@ -31917,7 +24797,7 @@ static coco_problem_t *suite_cons_bbob_get_problem(coco_suite_t *suite,
  */
 static coco_suite_t *coco_suite_intialize(const char *suite_name) {
 
-  coco_suite_t *suite;
+  coco_suite_t *suite = NULL;
 
   if (strcmp(suite_name, "toy") == 0) {
     suite = suite_toy_initialize();
@@ -31934,6 +24814,8 @@ static coco_suite_t *coco_suite_intialize(const char *suite_name) {
     suite = suite_bbob_mixint_initialize(suite_name);
   } else if (strcmp(suite_name, "bbob-biobj-mixint") == 0) {
     suite = suite_biobj_mixint_initialize();
+  } else if (strcmp(suite_name, "bbob-noisy") == 0) {
+    suite = suite_bbob_noisy_initialize();
   }
   else {
     coco_error("coco_suite_intialize(): unknown problem suite");
@@ -31950,7 +24832,6 @@ static coco_suite_t *coco_suite_intialize(const char *suite_name) {
  */
 static const char *coco_suite_get_instances_by_year(const coco_suite_t *suite, const int year) {
   const char *year_string;
-
   if (strcmp(suite->suite_name, "bbob") == 0) {
     year_string = suite_bbob_get_instances_by_year(year);
   } else if ((strcmp(suite->suite_name, "bbob-biobj") == 0) ||
@@ -31964,6 +24845,8 @@ static const char *coco_suite_get_instances_by_year(const coco_suite_t *suite, c
     year_string = suite_bbob_mixint_get_instances_by_year(year);
   } else if (strcmp(suite->suite_name, "bbob-biobj-mixint") == 0) {
     year_string = suite_biobj_mixint_get_instances_by_year(year);
+  } else if (strcmp(suite->suite_name, "bbob-noisy") == 0) {
+    year_string = suite_bbob_noisy_get_instances_by_year(year);
   } else {
     coco_error("coco_suite_get_instances_by_year(): suite '%s' has no years defined", suite->suite_name);
     return NULL;
@@ -31985,7 +24868,7 @@ static coco_problem_t *coco_suite_get_problem_from_indices(coco_suite_t *suite,
                                                            const size_t instance_idx) {
 
   coco_problem_t *problem;
-  
+
   if ((suite->functions[function_idx] == 0) ||
       (suite->dimensions[dimension_idx] == 0) ||
     (suite->instances[instance_idx] == 0)) {
@@ -32007,6 +24890,8 @@ static coco_problem_t *coco_suite_get_problem_from_indices(coco_suite_t *suite,
     problem = suite_bbob_mixint_get_problem(suite, function_idx, dimension_idx, instance_idx);
   } else if (strcmp(suite->suite_name, "bbob-biobj-mixint") == 0) {
     problem = suite_biobj_mixint_get_problem(suite, function_idx, dimension_idx, instance_idx);
+  } else if (strcmp(suite->suite_name, "bbob-noisy") == 0) {
+    problem = suite_bbob_noisy_get_problem(suite, function_idx, dimension_idx, instance_idx);
   } else {
     coco_error("coco_suite_get_problem_from_indices(): unknown problem suite");
     return NULL;
@@ -32018,20 +24903,18 @@ static coco_problem_t *coco_suite_get_problem_from_indices(coco_suite_t *suite,
 }
 
 /**
- * @brief Returns the best indicator value for the given problem.
+ * @brief Saves the best indicator value for the given problem in value.
  */
-static double coco_suite_get_best_indicator_value(const coco_suite_t *suite,
-                                                  const coco_problem_t *problem,
-                                                  const char *indicator_name) {
-  double result = 0;
+static void coco_suite_get_best_indicator_value(const int known_optima,
+                                                const coco_problem_t *problem,
+                                                const char *indicator_name,
+                                                double *value) {
 
   if (strcmp(indicator_name, "hyp") == 0) {
-    result = suite_biobj_get_best_hyp_value(suite->suite_name, problem->problem_id);
+    suite_biobj_get_best_hyp_value(known_optima, problem->problem_id, value);
   } else {
     coco_error("coco_suite_get_best_indicator_value(): indicator %s not supported", indicator_name);
-    return 0; /* Never reached */
   }
-  return result;
 }
 
 /**
@@ -32095,7 +24978,8 @@ static coco_suite_t *coco_suite_allocate(const char *suite_name,
                                          const size_t number_of_functions,
                                          const size_t number_of_dimensions,
                                          const size_t *dimensions,
-                                         const char *default_instances) {
+                                         const char *default_instances,
+                                         const int known_optima) {
 
   coco_suite_t *suite;
   size_t i;
@@ -32116,10 +25000,12 @@ static coco_suite_t *coco_suite_allocate(const char *suite_name,
   suite->functions = coco_allocate_vector_size_t(suite->number_of_functions);
   for (i = 0; i < suite->number_of_functions; i++) {
     suite->functions[i] = i + 1;
+    if (strcmp(suite->suite_name, "bbob-noisy") == 0) suite->functions[i] = suite->functions[i] + 100;
   }
 
   assert(strlen(default_instances) > 0);
   suite->default_instances = coco_strdup(default_instances);
+  suite->known_optima = known_optima;
 
   /* Will be set to the first valid dimension index before the constructor ends */
   suite->current_dimension_idx = -1;
@@ -32479,14 +25365,14 @@ static int coco_suite_is_next_dimension_found(coco_suite_t *suite) {
  * - "bbob-biobj" contains 55 <a href="http://numbbo.github.io/coco-doc/bbob-biobj/functions">bi-objective
  * functions</a> in 6 dimensions (2, 3, 5, 10, 20, 40)
  * - "bbob-biobj-ext" as an extension of "bbob-biobj" contains 92
- * <a href="http://numbbo.github.io/coco-doc/bbob-biobj/functions">bi-objective functions</a> in 6 dimensions 
+ * <a href="http://numbbo.github.io/coco-doc/bbob-biobj/functions">bi-objective functions</a> in 6 dimensions
  * (2, 3, 5, 10, 20, 40)
  * - "bbob-largescale" contains 24 <a href="http://coco.lri.fr/downloads/download15.03/bbobdocfunctions.pdf">
  * single-objective functions</a> in 6 large dimensions (40, 80, 160, 320, 640, 1280)
  * - "bbob-constrained" contains 54 linearly-constrained problems, which are combinations of 8 single 
  * objective functions with 6 different numbers of active linear constraints (1, 2, 10, dimension/2, dimension-1,
  * dimension+1), in 6 dimensions (2, 3, 5, 10, 20, 40).
- * - "bbob-mixint" contains mixed-integer single-objective functions in 6 dimensions (2, 3, 5, 10, 20, 40)
+ * - "bbob-mixint" contains 24 mixed-integer single-objective functions in 6 dimensions (2, 3, 5, 10, 20, 40)
  * - "bbob-biobj-mixint" contains 92 mixed-integer bi-objective functions in 6 dimensions (2, 3, 5, 10, 20, 40)
  * - "toy" contains 6 <a href="http://coco.lri.fr/downloads/download15.03/bbobdocfunctions.pdf">
  * single-objective functions</a> in 5 dimensions (2, 3, 5, 10, 20)
@@ -32666,11 +25552,17 @@ coco_suite_t *coco_suite(const char *suite_name, const char *suite_instance, con
 
   }
 
+
   /* Check that there are enough dimensions, functions and instances left */
-  if ((suite->number_of_dimensions < 1)
+  int number_of_active_dimensions = 0;
+  for (size_t i = 0; i < suite->number_of_dimensions; ++i) {
+    number_of_active_dimensions += suite->dimensions[i] != 0;
+  }
+  if ((number_of_active_dimensions < 1)
+      || (suite->number_of_dimensions < 1)
       || (suite->number_of_functions < 1)
       || (suite->number_of_instances < 1)) {
-    coco_error("coco_suite(): the suite does not contain at least one dimension, function and instance");
+    coco_warning("coco_suite(): the suite does not contain at least one dimension, function and instance");
     return NULL;
   }
 
@@ -32694,7 +25586,7 @@ coco_suite_t *coco_suite(const char *suite_name, const char *suite_instance, con
  * @returns The next problem of the suite or NULL if there is no next problem left.
  */
 coco_problem_t *coco_suite_get_next_problem(coco_suite_t *suite, coco_observer_t *observer) {
-  
+
   size_t function_idx;
   size_t dimension_idx;
   size_t instance_idx;
@@ -32719,7 +25611,7 @@ coco_problem_t *coco_suite_get_next_problem(coco_suite_t *suite, coco_observer_t
     coco_info_partial("done\n");
     return NULL;
   }
- 
+
   if (suite->current_problem) {
     coco_problem_free(suite->current_problem);
   }
@@ -32755,7 +25647,7 @@ coco_problem_t *coco_suite_get_next_problem(coco_suite_t *suite, coco_observer_t
       coco_info_partial("f%02lu", (unsigned long) suite->functions[function_idx]);
     }
     /* One dot for each instance */
-    coco_info_partial(".", suite->instances[instance_idx]);
+    coco_info_partial(".");
   }
 
   return problem;
@@ -32778,7 +25670,6 @@ size_t coco_suite_encode_problem_index(const coco_suite_t *suite,
 
   return instance_idx + (function_idx * suite->number_of_instances) +
       (dimension_idx * suite->number_of_instances * suite->number_of_functions);
-
 }
 
 /**
@@ -32807,31 +25698,64 @@ void coco_suite_decode_problem_index(const coco_suite_t *suite,
   *dimension_idx = problem_index / (suite->number_of_instances * suite->number_of_functions);
 
 }
-#line 1 "code-experiments/src/coco_observer.c"
+#line 1 "coco_observer.c"
 /**
  * @file coco_observer.c
  * @brief Definitions of functions regarding COCO observers.
  */
 
-#line 7 "code-experiments/src/coco_observer.c"
-#line 8 "code-experiments/src/coco_observer.c"
-#include <limits.h>
+#line 7 "coco_observer.c"
+#line 8 "coco_observer.c"
 #include <float.h>
+#include <limits.h>
 #include <math.h>
 
 /**
- * @brief The type for triggers based on target values.
+ * @brief The type for triggers based on logarithmic target values (targets that
+ * are uniformly distributed in the logarithmic space).
  *
- * The target values that trigger logging are at every 10**(exponent/number_of_triggers) from positive
- * infinity down to precision, at 0, and from -precision on with step -10**(exponent/number_of_triggers) until
- * negative infinity.
+ * The target values that trigger logging are at every
+ * 10**(exponent/number_of_triggers) from positive infinity down to precision,
+ * at 0, and from -precision on with step -10**(exponent/number_of_triggers)
+ * until negative infinity.
  */
 typedef struct {
 
-  int exponent;               /**< @brief Value used to compare with the previously hit target. */
-  double value;               /**< @brief Value of the currently hit target. */
-  size_t number_of_triggers;  /**< @brief Number of target triggers between 10**i and 10**(i+1) for any i. */
-  double precision;           /**< @brief Minimal precision of interest. */
+  int exponent; /**< @brief Value used to compare with the previously hit
+                   target. */
+  double value; /**< @brief Value of the currently hit target. */
+  size_t number_of_triggers; /**< @brief Number of target triggers between 10**i
+                                and 10**(i+1) for any i. */
+  double precision;          /**< @brief Minimal precision of interest. */
+
+} coco_observer_log_targets_t;
+
+/**
+ * @brief The type for triggers based on linear target values (targets that are
+ * uniformly distributed in the linear space).
+ *
+ * The target values that trigger logging are at every precision * integer
+ * value.
+ */
+typedef struct {
+
+  double value;     /**< @brief Value of the currently hit target. */
+  double precision; /**< @brief Precision of interest. */
+
+} coco_observer_lin_targets_t;
+
+/**
+ * @brief The type for triggers based on either logarithmic or linear target
+ * values.
+ *
+ * The linear targets are always used, while the logarithmic ones are used only
+ * on problems with known optima.
+ */
+typedef struct {
+
+  int use_log_targets;
+  coco_observer_lin_targets_t *lin_targets;
+  coco_observer_log_targets_t *log_targets;
 
 } coco_observer_targets_t;
 
@@ -32845,26 +25769,29 @@ typedef struct {
 typedef struct {
 
   /* First trigger */
-  size_t value1;              /**< @brief The next value for the first trigger. */
-  size_t exponent1;           /**< @brief Exponent used to compute the first trigger. */
-  size_t number_of_triggers;  /**< @brief Number of target triggers between 10**i and 10**(i+1) for any i. */
+  size_t value1;    /**< @brief The next value for the first trigger. */
+  size_t exponent1; /**< @brief Exponent used to compute the first trigger. */
+  size_t number_of_triggers; /**< @brief Number of target triggers between 10**i
+                                and 10**(i+1) for any i. */
 
   /* Second trigger */
-  size_t value2;              /**< @brief The next value for the second trigger. */
-  size_t exponent2;           /**< @brief Exponent used to compute the second trigger. */
-  size_t *base_evaluations;   /**< @brief The base evaluation numbers used to compute the actual evaluation
-                                   numbers that trigger logging. */
-  size_t base_count;          /**< @brief The number of base evaluations. */
-  size_t base_index;          /**< @brief The next index of the base evaluations. */
-  size_t dimension;           /**< @brief Dimension used in the calculation of the first trigger. */
+  size_t value2;    /**< @brief The next value for the second trigger. */
+  size_t exponent2; /**< @brief Exponent used to compute the second trigger. */
+  size_t *base_evaluations; /**< @brief The base evaluation numbers used to
+                               compute the actual evaluation numbers that
+                               trigger logging. */
+  size_t base_count;        /**< @brief The number of base evaluations. */
+  size_t base_index; /**< @brief The next index of the base evaluations. */
+  size_t dimension;  /**< @brief Dimension used in the calculation of the first
+                        trigger. */
 
 } coco_observer_evaluations_t;
 
 /**
  * @brief The maximum number of evaluations to trigger logging.
  *
- * @note This is not the maximal evaluation number to be logged, but the maximal number of times logging is
- * triggered by the number of evaluations.
+ * @note This is not the maximal evaluation number to be logged, but the maximal
+ * number of times logging is triggered by the number of evaluations.
  */
 #define COCO_MAX_EVALS_TO_LOG 1000
 
@@ -32876,91 +25803,217 @@ typedef struct {
 /**@{*/
 
 /**
- * @brief Creates and returns a structure containing information on targets.
+ * @brief Creates and returns a structure containing information on logarithmic
+ * targets.
  *
- * @param number_of_targets The number of targets between 10**(i/n) and 10**((i+1)/n) for each i.
+ * @param number_of_targets The number of targets between 10**i and 10**(i+1)
+ * for each i. If 0, the logarithmic targets will not be used.
  * @param precision Minimal precision of interest.
  */
-static coco_observer_targets_t *coco_observer_targets(const size_t number_of_targets,
-                                                      const double precision) {
+static coco_observer_log_targets_t *
+coco_observer_log_targets(const size_t number_of_targets,
+                          const double precision) {
 
-  coco_observer_targets_t *targets = (coco_observer_targets_t *) coco_allocate_memory(sizeof(*targets));
-  targets->exponent = INT_MAX;
-  targets->value = DBL_MAX;
-  targets->number_of_triggers = number_of_targets;
-  targets->precision = precision;
+  coco_observer_log_targets_t *log_targets =
+      (coco_observer_log_targets_t *)coco_allocate_memory(sizeof(*log_targets));
+  log_targets->exponent = INT_MAX;
+  log_targets->value = DBL_MAX;
+  log_targets->number_of_triggers = number_of_targets;
+  log_targets->precision = precision;
 
-  return targets;
+  return log_targets;
 }
 
 /**
- * @brief Computes and returns whether the given value should trigger logging.
+ * @brief Checks whether the given value should trigger logging with logarithmic
+ * targets. If so, the internal values are updated.
  */
-static int coco_observer_targets_trigger(coco_observer_targets_t *targets, const double given_value) {
+static int
+coco_observer_log_targets_trigger(coco_observer_log_targets_t *log_targets,
+                                  const double given_value) {
 
-  int update_performed = 0;
+  int activate_trigger = 0;
 
-  const double number_of_targets_double = (double) (long) targets->number_of_triggers;
+  double number_of_targets_double;
 
   double verified_value = 0;
   int current_exponent = 0;
   int adjusted_exponent = 0;
 
-  assert(targets != NULL);
+  if (log_targets == NULL) {
+    return 0;
+  }
+
+  number_of_targets_double = (double)(long)log_targets->number_of_triggers;
 
   /* The given_value is positive or zero */
   if (given_value >= 0) {
 
-  	if (given_value == 0) {
-  		/* If zero, use even smaller value than precision */
-  		verified_value = targets->precision / 10.0;
-  	} else if (given_value < targets->precision) {
-      /* If close to zero, use precision instead of the given_value*/
-      verified_value = targets->precision;
+    if (given_value == 0) {
+      /* If zero, use even smaller value than precision */
+      verified_value = log_targets->precision / 10.0;
+    } else if (given_value < log_targets->precision) {
+      /* If close to zero, use precision instead of the given_value */
+      verified_value = log_targets->precision;
     } else {
       verified_value = given_value;
     }
 
-    current_exponent = (int) (ceil(log10(verified_value) * number_of_targets_double));
+    current_exponent =
+        (int)(ceil(log10(verified_value) * number_of_targets_double));
 
-    if (current_exponent < targets->exponent) {
+    if (current_exponent < log_targets->exponent) {
       /* Update the target information */
-      targets->exponent = current_exponent;
+      log_targets->exponent = current_exponent;
       if (given_value == 0)
-      	targets->value = 0;
+        log_targets->value = 0;
       else
-      	targets->value = pow(10, (double) current_exponent / number_of_targets_double);
-      update_performed = 1;
+        log_targets->value =
+            pow(10, (double)current_exponent / number_of_targets_double);
+      activate_trigger = 1;
     }
   }
   /* The given_value is negative, therefore adjustments need to be made */
   else {
 
     /* If close to zero, use precision instead of the given_value*/
-    if (given_value > -targets->precision) {
-      verified_value = targets->precision;
+    if (given_value > -log_targets->precision) {
+      verified_value = log_targets->precision;
     } else {
       verified_value = -given_value;
     }
 
     /* Adjustment: use floor instead of ceil! */
-    current_exponent = (int) (floor(log10(verified_value) * number_of_targets_double));
+    current_exponent =
+        (int)(floor(log10(verified_value) * number_of_targets_double));
 
-    /* Compute the adjusted_exponent in such a way, that it is always diminishing in value. The adjusted
-     * exponent can only be used to verify if a new target has been hit. To compute the actual target
-     * value, the current_exponent needs to be used. */
-    adjusted_exponent = 2 * (int) (ceil(log10(targets->precision / 10.0) * number_of_targets_double))
-        - current_exponent - 1;
+    /* Compute the adjusted_exponent in such a way, that it is always
+     * diminishing in value. The adjusted exponent can only be used to verify if
+     * a new target has been hit. To compute the actual target value, the
+     * current_exponent needs to be used. */
+    adjusted_exponent = 2 * (int)(ceil(log10(log_targets->precision / 10.0) *
+                                       number_of_targets_double)) -
+                        current_exponent - 1;
 
-    if (adjusted_exponent < targets->exponent) {
+    if (adjusted_exponent < log_targets->exponent) {
       /* Update the target information */
-      targets->exponent = adjusted_exponent;
-      targets->value = - pow(10, (double) current_exponent / number_of_targets_double);
-      update_performed = 1;
+      log_targets->exponent = adjusted_exponent;
+      log_targets->value =
+          -pow(10, (double)current_exponent / number_of_targets_double);
+      activate_trigger = 1;
     }
   }
 
-  return update_performed;
+  return activate_trigger;
+}
+
+/**
+ * @brief Creates and returns a structure containing information on linear
+ * targets.
+ *
+ * @param precision Minimal precision of interest.
+ */
+static coco_observer_lin_targets_t *
+coco_observer_lin_targets(const double precision) {
+
+  coco_observer_lin_targets_t *lin_targets =
+      (coco_observer_lin_targets_t *)coco_allocate_memory(sizeof(*lin_targets));
+  lin_targets->value = DBL_MAX;
+  lin_targets->precision = precision;
+
+  return lin_targets;
+}
+
+/**
+ * @brief Checks whether the given value should trigger logging with linear
+ * targets. If so, the internal values are updated.
+ */
+static int
+coco_observer_lin_targets_trigger(coco_observer_lin_targets_t *lin_targets,
+                                  const double given_value) {
+
+  int activate_trigger = 0;
+  double target_reached;
+
+  assert(lin_targets != NULL);
+
+  target_reached =
+      coco_double_round_up_with_precision(given_value, lin_targets->precision);
+  if (target_reached < lin_targets->value) {
+    activate_trigger = 1;
+    lin_targets->value = target_reached;
+  }
+
+  return activate_trigger;
+}
+
+/**
+ * @brief Creates and returns a structure containing information on triggers
+ * based on linear or logarithmic target values (or both).
+ *
+ * If number_of_targets = 0, the logarithmic targets are not used. If not, they
+ * are used only if the suite has a known optimum. The linear targets are always
+ * used.
+ */
+static coco_observer_targets_t *
+coco_observer_targets(const int optima_known, const double lin_precision,
+                      const size_t number_of_targets,
+                      const double log_precision) {
+  coco_observer_targets_t *targets =
+      (coco_observer_targets_t *)coco_allocate_memory(sizeof(*targets));
+  targets->use_log_targets = (number_of_targets > 0) && optima_known;
+  targets->lin_targets = coco_observer_lin_targets(lin_precision);
+  if (targets->use_log_targets)
+    targets->log_targets =
+        coco_observer_log_targets(number_of_targets, log_precision);
+  else
+    targets->log_targets = NULL;
+  return targets;
+}
+
+/**
+ * @brief Computes and returns whether the given value should trigger logging.
+ */
+static int coco_observer_targets_trigger(coco_observer_targets_t *targets,
+                                         const double given_value) {
+
+  int log_trigger =
+      coco_observer_log_targets_trigger(targets->log_targets, given_value);
+  int lin_trigger =
+      coco_observer_lin_targets_trigger(targets->lin_targets, given_value);
+  return log_trigger || lin_trigger;
+}
+
+/**
+ * @brief Returns the last triggered target.
+ */
+static double
+coco_observer_targets_get_last_target(coco_observer_targets_t *targets) {
+  assert(targets->lin_targets);
+  double last_target =
+      ((coco_observer_lin_targets_t *)targets->lin_targets)->value;
+
+  if (targets->use_log_targets) {
+    assert(targets->log_targets);
+    double last_log_target =
+        ((coco_observer_log_targets_t *)targets->log_targets)->value;
+    if (last_log_target < last_target) {
+      last_target = last_log_target;
+    }
+  }
+  return last_target;
+}
+
+/**
+ * @brief Frees the given targets object.
+ */
+static void coco_observer_targets_free(coco_observer_targets_t *targets) {
+
+  assert(targets != NULL);
+  coco_free_memory(targets->lin_targets);
+  if (targets->use_log_targets)
+    coco_free_memory(targets->log_targets);
+  coco_free_memory(targets);
 }
 
 /**@}*/
@@ -32973,24 +26026,28 @@ static int coco_observer_targets_trigger(coco_observer_targets_t *targets, const
 /**@{*/
 
 /**
- * @brief Creates and returns a structure containing information on triggers based on evaluation numbers.
+ * @brief Creates and returns a structure containing information on triggers
+ * based on evaluation numbers.
  *
  * The numbers of evaluations that trigger logging are any of the two:
  * - every 10**(exponent1/number_of_triggers) for exponent1 >= 0
  * - every base_evaluation * dimension * (10**exponent2) for exponent2 >= 0
  *
- * @note The coco_observer_evaluations_t object instances need to be freed using the
- * coco_observer_evaluations_free function!
+ * @note The coco_observer_evaluations_t object instances need to be freed using
+ * the coco_observer_evaluations_free function!
  *
- * @param base_evaluations Evaluation numbers formatted as a string, which are used as the base to compute
- * the second trigger. For example, if base_evaluations = "1,2,5", the logger will be triggered by
- * evaluations dim*1, dim*2, dim*5, 10*dim*1, 10*dim*2, 10*dim*5, 100*dim*1, 100*dim*2, 100*dim*5, ...
+ * @param base_evaluations Evaluation numbers formatted as a string, which are
+ * used as the base to compute the second trigger. For example, if
+ * base_evaluations = "1,2,5", the logger will be triggered by evaluations
+ * dim*1, dim*2, dim*5, 10*dim*1, 10*dim*2, 10*dim*5, 100*dim*1, 100*dim*2,
+ * 100*dim*5, ...
  */
-static coco_observer_evaluations_t *coco_observer_evaluations(const char *base_evaluations,
-                                                              const size_t dimension) {
+static coco_observer_evaluations_t *
+coco_observer_evaluations(const char *base_evaluations,
+                          const size_t dimension) {
 
-  coco_observer_evaluations_t *evaluations = (coco_observer_evaluations_t *) coco_allocate_memory(
-      sizeof(*evaluations));
+  coco_observer_evaluations_t *evaluations =
+      (coco_observer_evaluations_t *)coco_allocate_memory(sizeof(*evaluations));
 
   /* First trigger */
   evaluations->value1 = 1;
@@ -32998,11 +26055,11 @@ static coco_observer_evaluations_t *coco_observer_evaluations(const char *base_e
   evaluations->number_of_triggers = 20;
 
   /* Second trigger */
-  evaluations->base_evaluations = coco_string_parse_ranges(base_evaluations, 1, 0, "base_evaluations",
-      COCO_MAX_EVALS_TO_LOG);
+  evaluations->base_evaluations = coco_string_parse_ranges(
+      base_evaluations, 1, 0, "base_evaluations", COCO_MAX_EVALS_TO_LOG);
   evaluations->dimension = dimension;
-  evaluations->base_count = coco_count_numbers(evaluations->base_evaluations, COCO_MAX_EVALS_TO_LOG,
-      "base_evaluations");
+  evaluations->base_count = coco_count_numbers(
+      evaluations->base_evaluations, COCO_MAX_EVALS_TO_LOG, "base_evaluations");
   evaluations->base_index = 0;
   evaluations->value2 = dimension * evaluations->base_evaluations[0];
   evaluations->exponent2 = 0;
@@ -33011,37 +26068,43 @@ static coco_observer_evaluations_t *coco_observer_evaluations(const char *base_e
 }
 
 /**
- * @brief Computes and returns whether the given evaluation number triggers the first condition of the
- * logging based on the number of evaluations.
+ * @brief Computes and returns whether the given evaluation number triggers the
+ * first condition of the logging based on the number of evaluations.
  *
  * The second condition is:
  * evaluation_number == 10**(exponent1/number_of_triggers)
  */
-static int coco_observer_evaluations_trigger_first(coco_observer_evaluations_t *evaluations,
-                                                   const size_t evaluation_number) {
+static int coco_observer_evaluations_trigger_first(
+    coco_observer_evaluations_t *evaluations, const size_t evaluation_number) {
 
   assert(evaluations != NULL);
 
   if (evaluation_number >= evaluations->value1) {
     /* Compute the next value for the first trigger */
-    while (coco_double_to_size_t(floor(pow(10, (double) evaluations->exponent1 / (double) evaluations->number_of_triggers))) <= evaluations->value1) {
+    while (coco_double_to_size_t(
+               floor(pow(10, (double)evaluations->exponent1 /
+                                 (double)evaluations->number_of_triggers))) <=
+           evaluations->value1) {
       evaluations->exponent1++;
     }
-    evaluations->value1 = coco_double_to_size_t(floor(pow(10, (double) evaluations->exponent1 / (double) evaluations->number_of_triggers)));
+    evaluations->value1 = coco_double_to_size_t(
+        floor(pow(10, (double)evaluations->exponent1 /
+                          (double)evaluations->number_of_triggers)));
     return 1;
   }
   return 0;
 }
 
 /**
- * @brief Computes and returns whether the given evaluation number triggers the second condition of the
- * logging based on the number of evaluations.
+ * @brief Computes and returns whether the given evaluation number triggers the
+ * second condition of the logging based on the number of evaluations.
  *
  * The second condition is:
- * evaluation_number == base_evaluation[base_index] * dimension * (10**exponent2)
+ * evaluation_number == base_evaluation[base_index] * dimension *
+ * (10**exponent2)
  */
-static int coco_observer_evaluations_trigger_second(coco_observer_evaluations_t *evaluations,
-                                                    const size_t evaluation_number) {
+static int coco_observer_evaluations_trigger_second(
+    coco_observer_evaluations_t *evaluations, const size_t evaluation_number) {
 
   assert(evaluations != NULL);
 
@@ -33053,35 +26116,42 @@ static int coco_observer_evaluations_trigger_second(coco_observer_evaluations_t 
       evaluations->base_index = 0;
       evaluations->exponent2++;
     }
-    evaluations->value2 = coco_double_to_size_t(pow(10, (double) evaluations->exponent2)
-        * (double) (long) evaluations->dimension
-        * (double) (long) evaluations->base_evaluations[evaluations->base_index]);
+    evaluations->value2 = coco_double_to_size_t(
+        pow(10, (double)evaluations->exponent2) *
+        (double)(long)evaluations->dimension *
+        (double)(long)evaluations->base_evaluations[evaluations->base_index]);
     return 1;
   }
   return 0;
 }
 
 /**
- * @brief Returns 1 if any of the two triggers based on the number of evaluations equal 1 and 0 otherwise.
+ * @brief Returns 1 if any of the two triggers based on the number of
+ * evaluations equal 1 and 0 otherwise.
  *
  * The numbers of evaluations that trigger logging are any of the two:
  * - every 10**(exponent1/number_of_triggers) for exponent1 >= 0
  * - every base_evaluation * dimension * (10**exponent2) for exponent2 >= 0
  */
-static int coco_observer_evaluations_trigger(coco_observer_evaluations_t *evaluations,
-                                             const size_t evaluation_number) {
+static int
+coco_observer_evaluations_trigger(coco_observer_evaluations_t *evaluations,
+                                  const size_t evaluation_number) {
 
-  /* Both functions need to be called so that both triggers are correctly updated */
-  int first = coco_observer_evaluations_trigger_first(evaluations, evaluation_number);
-  int second = coco_observer_evaluations_trigger_second(evaluations, evaluation_number);
+  /* Both functions need to be called so that both triggers are correctly
+   * updated */
+  int first =
+      coco_observer_evaluations_trigger_first(evaluations, evaluation_number);
+  int second =
+      coco_observer_evaluations_trigger_second(evaluations, evaluation_number);
 
-  return (first + second > 0) ? 1: 0;
+  return (first + second > 0) ? 1 : 0;
 }
 
 /**
  * @brief Frees the given evaluations object.
  */
-static void coco_observer_evaluations_free(coco_observer_evaluations_t *evaluations) {
+static void
+coco_observer_evaluations_free(coco_observer_evaluations_t *evaluations) {
 
   assert(evaluations != NULL);
   coco_free_memory(evaluations->base_evaluations);
@@ -33095,28 +26165,25 @@ static void coco_observer_evaluations_free(coco_observer_evaluations_t *evaluati
 /**
  * @brief Allocates memory for a coco_observer_t instance.
  */
-static coco_observer_t *coco_observer_allocate(const char *result_folder,
-                                               const char *observer_name,
-                                               const char *algorithm_name,
-                                               const char *algorithm_info,
-                                               const size_t number_target_triggers,
-                                               const double target_precision,
-                                               const size_t number_evaluation_triggers,
-                                               const char *base_evaluation_triggers,
-                                               const int precision_x,
-                                               const int precision_f,
-                                               const int precision_g,
-                                               const int log_discrete_as_int) {
+static coco_observer_t *coco_observer_allocate(
+    const char *result_folder, const char *observer_name,
+    const char *algorithm_name, const char *algorithm_info,
+    const size_t number_target_triggers, const double log_target_precision,
+    const double lin_target_precision, const size_t number_evaluation_triggers,
+    const char *base_evaluation_triggers, const int precision_x,
+    const int precision_f, const int precision_g,
+    const int log_discrete_as_int) {
 
   coco_observer_t *observer;
-  observer = (coco_observer_t *) coco_allocate_memory(sizeof(*observer));
+  observer = (coco_observer_t *)coco_allocate_memory(sizeof(*observer));
   /* Initialize fields to sane/safe defaults */
   observer->result_folder = coco_strdup(result_folder);
   observer->observer_name = coco_strdup(observer_name);
   observer->algorithm_name = coco_strdup(algorithm_name);
   observer->algorithm_info = coco_strdup(algorithm_info);
   observer->number_target_triggers = number_target_triggers;
-  observer->target_precision = target_precision;
+  observer->log_target_precision = log_target_precision;
+  observer->lin_target_precision = lin_target_precision;
   observer->number_evaluation_triggers = number_evaluation_triggers;
   observer->base_evaluation_triggers = coco_strdup(base_evaluation_triggers);
   observer->precision_x = precision_x;
@@ -33127,6 +26194,7 @@ static coco_observer_t *coco_observer_allocate(const char *result_folder,
   observer->data_free_function = NULL;
   observer->logger_allocate_function = NULL;
   observer->logger_free_function = NULL;
+  observer->restart_function = NULL;
   observer->is_active = 1;
   return observer;
 }
@@ -33157,16 +26225,800 @@ void coco_observer_free(coco_observer_t *observer) {
 
     observer->logger_allocate_function = NULL;
     observer->logger_free_function = NULL;
+    observer->restart_function = NULL;
 
     coco_free_memory(observer);
     observer = NULL;
   }
 }
 
-#line 1 "code-experiments/src/logger_bbob.c"
+#line 1 "logger_bbob.c"
 /**
  * @file logger_bbob.c
  * @brief Implementation of the bbob logger.
+ *
+ * Logs the performance of an optimizer on single-objective problems with or without constraints
+ * and with or without knowing their true optimal value.
+ *
+ * It produces a number of files:
+ * - The "info" files contain high-level information on the performed experiment. One .info file
+ * is created for each function and contains information on all the problem instances for that
+ * function.
+ * - The remaining files ("dat", "tdat", "rdat" and "mdat" files) contain detailed information
+ * on the performance of an optimizer. Logging in the "dat" files is triggered when performance
+ * targets are reached (they are either uniform in logarithmic or linear scale, depending on
+ * whether the problem has a known optimal value or not*1, respectively), logging in the "tdat"
+ * files is triggered by the number of function evaluations, logging in the "rdat" files is
+ * triggered by the restart of an algorithm and logging in the "mdat" is triggered every time
+ * a solution is recommended.
+ *
+ * *1 Note that the decision about which performance targets to use is done on the suite level
+ * and passed to the logger during initialization.
+ */
+
+#include <stdio.h>
+#include <assert.h>
+#include <limits.h>
+#include <float.h>
+#include <math.h>
+#include <errno.h>
+
+#line 32 "logger_bbob.c"
+
+#line 34 "logger_bbob.c"
+#line 35 "logger_bbob.c"
+#line 36 "logger_bbob.c"
+#line 37 "logger_bbob.c"
+#line 1 "observer_bbob.c"
+/**
+ * @file observer_bbob.c
+ * @brief Implementation of the bbob observer.
+ */
+
+#line 7 "observer_bbob.c"
+#line 8 "observer_bbob.c"
+
+static coco_problem_t *logger_bbob(coco_observer_t *observer, coco_problem_t *problem);
+static void logger_bbob_free(void *logger);
+static void logger_bbob_signal_restart(coco_problem_t *problem);
+static void logger_bbob_data_nullify_observer(void *logger_data);
+
+/**
+ * @brief The bbob observer data type.
+ *
+ * There is a cyclic reference between the bbob_logger and the bbob_observer (through the observer's
+ * observed_problem and the logger's data, which points to the observer). This is needed to be able
+ * to free both objects without problems.
+ */
+typedef struct {
+  coco_problem_t *observed_problem;  /**< @brief Pointer to the observed problem (NULL if none is observed) */
+  char *prefix;                      /**< @brief Prefix in the name of the info and data files */
+
+  /* Store the information on the last function, dimension and dat file used, to be able to tell when the 
+   * logger needs to write in a new dat file.  */
+  size_t last_function;             /**< @brief The function that was logged last */
+  size_t last_dimension;            /**< @brief The dimension that was logged last */
+  char *last_dat_file;              /**< @brief The name of the .dat file that was last used for logging */
+} observer_bbob_data_t;
+
+/**
+ * @brief  Frees the memory of the given observer_bbob_data_t object.
+ */
+static void observer_bbob_data_free(void *stuff) {
+
+  observer_bbob_data_t *data = (observer_bbob_data_t *) stuff;
+  coco_problem_t *problem;
+
+  coco_debug("Started observer_bbob_data_free()");
+
+  if (data->prefix != NULL) {
+    coco_free_memory(data->prefix);
+    data->prefix = NULL;
+  }
+
+  if (data->last_dat_file != NULL) {
+    coco_free_memory(data->last_dat_file);
+    data->last_dat_file = NULL;
+  }
+
+  /* Make sure that the observed problem's pointer to the observer points to NULL */
+  if (data->observed_problem != NULL) {
+    problem = (coco_problem_t *) data->observed_problem;
+    if (problem->data != NULL) {
+      logger_bbob_data_nullify_observer(coco_problem_transformed_get_data(problem));
+    }
+    data->observed_problem = NULL;
+  }
+
+  coco_debug("Ended   observer_bbob_data_free()");
+}
+
+/**
+ * @brief Initializes the bbob observer.
+ *
+ * Possible options:
+ *
+ * - "prefix: STRING" defines the prefix of the name of the info files. The default value is "bbobex".
+ */
+static void observer_bbob(coco_observer_t *observer, const char *options, coco_option_keys_t **option_keys) {
+
+  observer_bbob_data_t *observer_data;
+  /* Sets the valid keys for bbob observer options
+   * IMPORTANT: This list should be up-to-date with the code and the documentation */
+  const char *known_keys[] = { "prefix" };
+  *option_keys = coco_option_keys_allocate(sizeof(known_keys) / sizeof(char *), known_keys);
+
+  observer_data = (observer_bbob_data_t *) coco_allocate_memory(sizeof(*observer_data));
+  observer_data->observed_problem = NULL;
+  observer_data->prefix = coco_allocate_string(COCO_PATH_MAX + 1);
+
+  observer_data->last_function = 0;      
+  observer_data->last_dimension = 0; 
+  observer_data->last_dat_file = coco_allocate_string(COCO_PATH_MAX + 1); 
+  strncpy(observer_data->last_dat_file, "init", COCO_PATH_MAX);
+
+  if (coco_options_read_string(options, "prefix", observer_data->prefix) == 0) {
+    strcpy(observer_data->prefix, "bbobexp");
+  }
+
+  observer->logger_allocate_function = logger_bbob;
+  observer->logger_free_function = logger_bbob_free;
+  observer->restart_function = logger_bbob_signal_restart;
+  observer->data_free_function = observer_bbob_data_free;
+  observer->data = observer_data;
+
+  (void) options; /* To silence the compiler */
+}
+#line 38 "logger_bbob.c"
+
+/**
+ * @brief Factor used in logged indicator (f-f*)^+ + sum_i g_i^+ in front of the sum
+ */
+#define LOGGER_BBOB_WEIGHT_CONSTRAINTS 1e0
+
+/**
+ * Penalty used when logging infeasible solutions of problems with unknown optimal value
+ */
+#define LOGGER_BBOB_INFEASIBLE_PENALTY 1e10
+
+/**
+ * @brief The bbob logger data type.
+ */
+typedef struct {
+  coco_observer_t *observer;                  /**< @brief Pointer to the observer (might be NULL at the end) */
+  char *suite_name;                           /**< @brief The suite name */
+  int is_initialized;                         /**< @brief Whether the logger was already initialized */
+  int algorithm_restarted;                    /**< @brief Whether the algorithm has restarted (output information to .rdat file). */
+
+  FILE *info_file;                            /**< @brief Index file */
+  FILE *dat_file;                             /**< @brief File with function value aligned data */
+  FILE *tdat_file;                            /**< @brief File with number of evaluations aligned data */
+  FILE *rdat_file;                            /**< @brief File with restart information */
+  FILE *mdat_file;                            /**< @brief File with evaluated recommendations */
+
+  size_t num_func_evaluations;                /**< @brief The number of function evaluations performed so far. */
+  size_t num_cons_evaluations;                /**< @brief The number of evaluations of constraints performed so far. */
+  int last_logged_evaluation;                 /**< @brief Whether the last evaluation was logged (needed for finalization) */
+
+  double *best_found_solution;                /**< @brief The best found solution to this problem. */
+  double best_found_value;                    /**< @brief The best found value for this problem. */
+  double current_value;                       /**< @brief The current value for this problem. */
+  double optimal_value;                       /**< @brief The optimal value for this problem (if it is known, otherwise a reference value). */
+
+  size_t function;                            /**< @brief Suite-dependent function number */
+  size_t instance;                            /**< @brief Suite-dependent instance number */
+  size_t number_of_variables;                 /**< @brief Number of all variables */
+  size_t number_of_integer_variables;         /**< @brief Number of integer variables */
+  size_t number_of_constraints;               /**< @brief Number of constraints */
+  int log_discrete_as_int;                    /**< @brief Whether to output discrete variables in integer or double format. */
+
+  coco_observer_targets_t *targets;           /**< @brief Triggers based on target values. */
+  coco_observer_evaluations_t *evaluations;   /**< @brief Triggers based on the number of evaluations. */
+
+} logger_bbob_data_t;
+
+/**
+ * @brief The data format used by the logger
+ *
+ * Back to 5 columns, 5-th column writes single digit constraint values.
+ *
+ * Previous formats:
+ *
+ * -> "old":
+ * function evaluation |
+ * noise-free fitness - Fopt (7.948000000000e+01) |
+ * best noise-free fitness - Fopt |
+ * measured fitness |
+ * best measured fitness |
+ * x1 | x2...
+ *
+ * -> "bbob":
+ * f evaluations |
+ * g evaluations |
+ * best noise-free fitness - Fopt |
+ * noise-free fitness - Fopt (%13.12e) |
+ * measured fitness |
+ * best measured fitness |
+ * x1 | x2...
+ */
+static const char *logger_bbob_data_format = "bbob-new2";
+
+/**
+ * @brief The header used by the logger in .?dat files
+ *
+ * See also logger_bbob_data_format
+ */
+static const char *logger_bbob_header = "%% "
+    "f evaluations | "
+    "g evaluations | "
+    "best noise-free fitness - %s (%13.12e) + sum g_i+ | "
+    "measured fitness | "
+    "best measured fitness or single-digit g-values | "
+    "x1 | "
+    "x2...\n";
+
+/**
+ * @brief Discretized constraint value, ~8 + log10(c), in a single digit.
+ *
+ * -\infty..0 -> 0
+ *    0..1e-7 -> 1
+ * 1e-7..1e-6 -> 2
+ *    ...
+ * 1e-1..1    -> 8
+ *   >1       -> 9
+ */
+static int logger_bbob_single_digit_constraint(const double c) {
+  const double limits[9] = {0, 1e-7, 1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1};
+  int i;
+
+  for (i = 0; i < 9; ++i)
+    if (c <= limits[i])
+      return i;
+  return 9;
+}
+
+/**
+ * @brief Decides whether a new line in the info file (and therefore a new set of .?dat files) 
+ * should be started
+ *
+ * A new line should be started when the current dimension or the current function differ from 
+ * the last logged dimension and function.
+ */
+static int logger_bbob_start_new_line(coco_observer_t *observer,
+                                      size_t current_dimension,
+                                      size_t current_function) {
+  observer_bbob_data_t *observer_data = ((observer_bbob_data_t *)observer->data);
+  assert (observer_data != NULL);
+
+  if ((current_function == observer_data->last_function) && (current_dimension == observer_data->last_dimension))
+    return 0;
+  return 1;
+}
+
+/**
+ * @brief Outputs a formated line to a data file
+ */
+static void logger_bbob_output(FILE *data_file,
+                               logger_bbob_data_t *logger,
+                               const double *x,
+                               double current_value,
+                               const double *constraints) {
+  /* This function contains many hard-coded values (10.9, 22, 5.4) that could be read through
+   * observer options */
+  size_t i;
+
+  fprintf(data_file, "%lu %lu %+10.9e %+10.9e ", (unsigned long) logger->num_func_evaluations,
+    (unsigned long) logger->num_cons_evaluations, logger->best_found_value - logger->optimal_value, current_value);
+
+  if ((logger->number_of_constraints > 0) && (constraints != NULL)) {
+    for (i = 0; i < logger->number_of_constraints; ++i) {
+      /* print 01234567890123..., may happen in the last line of .tdat */
+      fprintf(data_file, "%d",
+          constraints ? logger_bbob_single_digit_constraint(constraints[i]) : (int) (i % 10));
+    }
+  } else {
+    fprintf(data_file, "%+10.9e", logger->best_found_value);
+  }
+
+  if (logger->number_of_variables < 22) {
+    for (i = 0; i < logger->number_of_variables; i++) {
+      if ((i < logger->number_of_integer_variables) && (logger->log_discrete_as_int))
+        fprintf(data_file, " %d", coco_double_to_int(x[i]));
+      else
+        fprintf(data_file, " %+5.4e", x[i]);
+    }
+  }
+  fprintf(data_file, "\n");
+
+  /* Flush output so that impatient users can see progress.
+   * Otherwise it can take a long time until the output appears.
+   */
+  fflush(data_file);
+}
+
+/**
+ * @brief Opens the file in append mode
+ */
+static void logger_bbob_open_file(FILE **file, const char *file_path) {
+  if (*file == NULL) {
+    *file = fopen(file_path, "a");
+    if (*file == NULL) {
+      coco_error("logger_bbob_open_file(): Error opening file: %s\nError: %d", file_path, errno);
+    }
+  }
+}
+
+/**
+ * @brief Creates the data file (if it didn't exist before) and opens it
+ */
+static void logger_bbob_open_data_file(FILE **data_file,
+                                       const char *path,
+                                       const char *file_name,
+                                       const char *file_extension) {
+  char file_path[COCO_PATH_MAX + 2] = { 0 };
+  char relative_file_path[COCO_PATH_MAX + 2] = { 0 };
+  strncpy(relative_file_path, file_name, COCO_PATH_MAX - strlen(relative_file_path) - 1);
+  strncat(relative_file_path, file_extension, COCO_PATH_MAX - strlen(relative_file_path) - 1);
+  coco_join_path(file_path, sizeof(file_path), path, relative_file_path, NULL);
+  logger_bbob_open_file(data_file, file_path);
+}
+
+/**
+ * @brief Creates the info file (if it didn't exist before) and opens it
+ */
+static void logger_bbob_open_info_file(logger_bbob_data_t *logger,
+                                       const char *folder,
+                                       const char *function_string,
+                                       const char *data_file_name,
+                                       const char *suite_name, 
+                                       int start_new_line) {
+  char data_file_path[COCO_PATH_MAX + 2] = { 0 };
+  int add_empty_line = 0;
+  char file_name[COCO_PATH_MAX + 2] = { 0 };
+  char file_path[COCO_PATH_MAX + 2] = { 0 };
+  FILE **info_file;
+  FILE *tmp_file;
+  observer_bbob_data_t *observer_data;
+
+  coco_debug("Started logger_bbob_open_info_file()");
+
+  assert(logger != NULL);
+  assert(logger->observer != NULL);
+  observer_data = ((observer_bbob_data_t *)((coco_observer_t *)logger->observer)->data);
+  assert (observer_data != NULL);
+
+  strncpy(data_file_path, data_file_name, COCO_PATH_MAX - strlen(data_file_path) - 1);
+
+  info_file = &(logger->info_file);
+
+  strncpy(file_name, observer_data->prefix, COCO_PATH_MAX - strlen(file_name) - 1);
+  strncat(file_name, "_f", COCO_PATH_MAX - strlen(file_name) - 1);
+  strncat(file_name, function_string, COCO_PATH_MAX - strlen(file_name) - 1);
+  strncat(file_name, ".info", COCO_PATH_MAX - strlen(file_name) - 1);
+  coco_join_path(file_path, sizeof(file_path), folder, file_name, NULL);
+
+  if (*info_file == NULL) {
+    add_empty_line = 0;
+    /* If the file already exists, an empty line is needed */
+    tmp_file = fopen(file_path, "r");
+    if (tmp_file != NULL) {
+      add_empty_line = 1;
+      fclose(tmp_file);
+    }
+    logger_bbob_open_file(info_file, file_path);
+    if (start_new_line) {
+      if (add_empty_line)
+        fprintf(*info_file, "\n");
+      fprintf(*info_file,
+              "suite = '%s', funcId = %lu, DIM = %lu, Precision = %.3e, algId = '%s', coco_version = '%s', logger = '%s', data_format = '%s'\n",
+              suite_name,
+              (unsigned long) logger->function,
+              (unsigned long) logger->number_of_variables,
+              pow(10, -8),
+              logger->observer->algorithm_name,
+              coco_version,
+              ((coco_observer_t *)logger->observer)->observer_name,
+              logger_bbob_data_format);
+      fprintf(*info_file, "%%\n");
+      /* data_file_path does not have the extension */
+      fprintf(*info_file, "%s.dat", data_file_path);
+    }
+  }
+  coco_debug("Ended   logger_bbob_open_info_file()");
+}
+
+/**
+ * @brief Generates the files and folders needed by the logger if they don't already exist
+ */
+static void logger_bbob_initialize(logger_bbob_data_t *logger, int is_opt_known) {
+
+  char relative_path[COCO_PATH_MAX + 2] = { 0 }; /* Relative path to the .dat file from where the .info file is */
+  char folder_path[COCO_PATH_MAX + 2] = { 0 };
+  char *function_string;
+  char *dimension_string;
+  char *str_pointer;
+  char *relative_path_pointer = NULL;
+  int start_new_line;
+  observer_bbob_data_t *observer_data;
+
+  coco_debug("Started logger_bbob_initialize()");
+
+  if (is_opt_known == 0)
+    str_pointer = "Fref";
+  else
+    str_pointer = "Fopt";
+
+  assert(logger != NULL);
+  assert(logger->observer != NULL);
+  observer_data = ((observer_bbob_data_t *)((coco_observer_t *)logger->observer)->data);
+
+  function_string = coco_strdupf("%lu", (unsigned long) logger->function);
+  dimension_string = coco_strdupf("%lu", (unsigned long) logger->number_of_variables);
+
+  /* Prepare paths and names */
+  strncpy(relative_path, "data_f", COCO_PATH_MAX);
+  strncat(relative_path, function_string, COCO_PATH_MAX - strlen(relative_path) - 1);
+  coco_join_path(folder_path, sizeof(folder_path), logger->observer->result_folder, relative_path, NULL);
+  coco_create_directory(folder_path);
+  strncat(relative_path, "/bbobexp_f", COCO_PATH_MAX - strlen(relative_path) - 1);
+  strncat(relative_path, function_string, COCO_PATH_MAX - strlen(relative_path) - 1);
+  strncat(relative_path, "_DIM", COCO_PATH_MAX - strlen(relative_path) - 1);
+  strncat(relative_path, dimension_string, COCO_PATH_MAX - strlen(relative_path) - 1);
+  
+  /* Find out whether a new line in the info file (and a new .?dat file) is needed */
+  start_new_line = logger_bbob_start_new_line(logger->observer, logger->number_of_variables, logger->function);
+  if (start_new_line) {
+    relative_path_pointer = coco_strdup(relative_path);
+    coco_create_unique_filename(logger->observer->result_folder, &relative_path_pointer, ".dat");
+    strncpy(observer_data->last_dat_file, relative_path_pointer, COCO_PATH_MAX);
+    observer_data->last_function = logger->function;
+    observer_data->last_dimension = logger->number_of_variables;
+  } else {
+    relative_path_pointer = coco_strdup(observer_data->last_dat_file);
+  }
+
+  /* info file */
+  logger_bbob_open_info_file(logger, logger->observer->result_folder, function_string, relative_path_pointer, 
+    logger->suite_name, start_new_line);
+  fprintf(logger->info_file, ", %lu", (unsigned long) logger->instance);
+
+  /* data files */
+  logger_bbob_open_data_file(&(logger->dat_file), logger->observer->result_folder, relative_path_pointer, ".dat");
+  fprintf(logger->dat_file, logger_bbob_header, str_pointer, logger->optimal_value);
+  logger_bbob_open_data_file(&(logger->tdat_file), logger->observer->result_folder, relative_path_pointer, ".tdat");
+  fprintf(logger->tdat_file, logger_bbob_header, str_pointer, logger->optimal_value);
+  logger_bbob_open_data_file(&(logger->rdat_file), logger->observer->result_folder, relative_path_pointer, ".rdat");
+  fprintf(logger->rdat_file, logger_bbob_header, str_pointer, logger->optimal_value);
+  logger_bbob_open_data_file(&(logger->mdat_file), logger->observer->result_folder, relative_path_pointer, ".mdat");
+  fprintf(logger->mdat_file, logger_bbob_header, str_pointer, logger->optimal_value);
+
+  logger->is_initialized = 1;
+  coco_free_memory(dimension_string);
+  coco_free_memory(function_string);
+  coco_free_memory(relative_path_pointer);
+
+  coco_debug("Ended   logger_bbob_initialize()");
+}
+
+/**
+ * @brief Evaluates the function, increases the number of evaluations and outputs information according to
+ * observer options.
+ */
+static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, double *y) {
+  size_t i;
+  double y_logged, max_value = 0, sum_constraints;
+  double *constraints = NULL;
+  logger_bbob_data_t *logger = (logger_bbob_data_t *) coco_problem_transformed_get_data(problem);
+  coco_problem_t *inner_problem = coco_problem_transformed_get_inner_problem(problem);
+  const int is_feasible = problem->number_of_constraints <= 0 || coco_is_feasible(inner_problem, x, NULL);
+
+  coco_debug("Started logger_bbob_evaluate()");
+
+  if (!logger->is_initialized) {
+    logger_bbob_initialize(logger, problem->is_opt_known);
+  }
+  if ((coco_log_level >= COCO_DEBUG) && logger->num_func_evaluations == 0) {
+    coco_debug("%4lu: ", (unsigned long) inner_problem->suite_dep_index);
+    coco_debug("on problem %s ... ", coco_problem_get_id(inner_problem));
+  }
+
+  /* Fulfill contract of a COCO evaluate function */
+  coco_evaluate_function(inner_problem, x, y);
+  logger->num_func_evaluations++;
+
+  logger->last_logged_evaluation = 0;
+  logger->current_value = y[0];
+  y_logged = y[0];
+  if (inner_problem->is_noisy == 1){
+    logger->current_value = inner_problem->last_noise_free_values[0];
+    y_logged = inner_problem->last_noise_free_values[0];
+  }
+  if (coco_is_nan(y_logged))
+    y_logged = NAN_FOR_LOGGING;
+  else if (coco_is_inf(y_logged))
+    y_logged = INFINITY_FOR_LOGGING;
+
+  /* Do sanity check */
+  if ((problem->is_opt_known) && (is_feasible)) {
+    /* Infeasible solutions can have much better y0 values */
+    assert(y_logged + 1e-13 >= logger->optimal_value);
+  }
+
+  /* Evaluate the constraints */
+  if (problem->number_of_constraints > 0) {
+    constraints = coco_allocate_vector(problem->number_of_constraints);
+    inner_problem->evaluate_constraint(inner_problem, x, constraints, 0);
+  }
+  logger->num_cons_evaluations = problem->evaluations_constraints;
+
+  /* Compute the sum of positive constraint values */
+  sum_constraints = 0;
+  for (i = 0; i < problem->number_of_constraints; ++i) {
+    if (constraints[i] > 0)
+        sum_constraints += constraints[i];
+  }
+  sum_constraints *= LOGGER_BBOB_WEIGHT_CONSTRAINTS;  /* do this before the checks */
+  if (coco_is_nan(sum_constraints))
+    sum_constraints = NAN_FOR_LOGGING;
+  else if (coco_is_inf(sum_constraints))
+    sum_constraints = INFINITY_FOR_LOGGING;
+
+  if (problem->is_opt_known)
+    max_value = coco_double_max(y_logged, logger->optimal_value);
+  else {
+    /* Problems with unknown optimal values */
+    if (sum_constraints > 0) {
+      max_value = LOGGER_BBOB_INFEASIBLE_PENALTY; /* Infeasible solution */
+    }
+    else
+      max_value = y_logged;                       /* Feasible solution */
+  }
+
+  /* Update logger state
+   * At logger->number_of_evaluations == 1 the logger->best_found_value is not initialized,
+   * also compare to max_value to not potentially be thrown off by weird values in y[0]
+   */
+  if (logger->num_func_evaluations == 1 || (max_value + sum_constraints < logger->best_found_value)) {
+    logger->best_found_value = max_value + sum_constraints;
+    for (i = 0; i < problem->number_of_variables; i++)
+      logger->best_found_solution[i] = x[i]; /* May well be infeasible */
+
+    /* Add a line in the .dat file is the performance target is reached by a feasible solution
+     * and always at the first evaluation */
+    if (logger->num_func_evaluations == 1 ||
+        coco_observer_targets_trigger(logger->targets, logger->best_found_value - logger->optimal_value)) {
+      logger_bbob_output(logger->dat_file, logger, x, y_logged, constraints);
+    }
+  }
+
+  /* Add a line in the .tdat file for specific number of evaluations*/
+  if (coco_observer_evaluations_trigger(logger->evaluations, logger->num_func_evaluations + logger->num_cons_evaluations)) {
+    logger_bbob_output(logger->tdat_file, logger, x, y_logged, constraints);
+    logger->last_logged_evaluation = 1;
+  }
+
+  /* Add a line in the .rdat file if the algorithm was restarted */
+  if (logger->algorithm_restarted) {
+    logger_bbob_output(logger->rdat_file, logger, x, y_logged, constraints);
+    logger->algorithm_restarted = 0;
+  }
+
+  /* Free allocated memory */
+  if (problem->number_of_constraints > 0)
+    coco_free_memory(constraints);
+
+  coco_debug("Ended   logger_bbob_evaluate()");
+}
+
+/**
+ * @brief Evaluates the function and outputs information according to observer options to the file with
+ * recommendations. The evaluation result is not returned and the evaluation counter is not increased.
+ */
+static void logger_bbob_recommend(coco_problem_t *problem, const double *x) {
+  double y_logged;
+  double *constraints = NULL, *y = NULL;
+  logger_bbob_data_t *logger = (logger_bbob_data_t *) coco_problem_transformed_get_data(problem);
+  coco_problem_t *inner_problem = coco_problem_transformed_get_inner_problem(problem);
+  const int is_feasible = problem->number_of_constraints <= 0 || coco_is_feasible(inner_problem, x, NULL);
+
+  if (!logger->is_initialized) {
+    logger_bbob_initialize(logger, problem->is_opt_known);
+  }
+
+  /* Fulfill contract of a COCO evaluate function, but do not increase the evaluation counters */
+  y = coco_allocate_vector(problem->number_of_objectives);
+  coco_evaluate_function(inner_problem, x, y);
+
+  y_logged = y[0];
+  if (coco_is_nan(y_logged))
+    y_logged = NAN_FOR_LOGGING;
+  else if (coco_is_inf(y_logged))
+    y_logged = INFINITY_FOR_LOGGING;
+  coco_free_memory(y);
+
+  /* Do sanity check */
+  if ((problem->is_opt_known) && (is_feasible)) {
+    /* Infeasible solutions can have much better y0 values */
+    assert(y_logged + 1e-13 >= logger->optimal_value);
+  }
+
+  /* Evaluate the constraints */
+  if (problem->number_of_constraints > 0) {
+    constraints = coco_allocate_vector(problem->number_of_constraints);
+    inner_problem->evaluate_constraint(inner_problem, x, constraints, 0);
+  }
+
+  /* Add a line in the .mdat file */
+  logger_bbob_output(logger->mdat_file, logger, x, y_logged, constraints);
+
+  /* Free allocated memory */
+  if (problem->number_of_constraints > 0)
+    coco_free_memory(constraints);
+}
+
+/**
+ * @brief Takes care of some final output and frees the logger data
+ */
+static void logger_bbob_free(void *stuff) {
+
+  logger_bbob_data_t *logger = (logger_bbob_data_t *) stuff;
+  coco_observer_t *observer; /* The observer might not exist at this point */
+
+  coco_debug("Started logger_bbob_free()");
+
+  if ((coco_log_level >= COCO_DEBUG) && logger && logger->num_func_evaluations > 0) {
+    coco_debug("best f=%e after %lu fevals (done observing)\n", logger->best_found_value,
+		(unsigned long) logger->num_func_evaluations);
+  }
+  if (logger->info_file != NULL) {
+    fprintf(logger->info_file, ":%lu|%.1e", (unsigned long) logger->num_func_evaluations,
+      logger->best_found_value - logger->optimal_value);
+    fclose(logger->info_file);
+    logger->info_file = NULL;
+  }
+
+  if (logger->dat_file != NULL) {
+    fclose(logger->dat_file);
+    logger->dat_file = NULL;
+  }
+
+  if (logger->tdat_file != NULL) {
+    if (!logger->last_logged_evaluation)
+      logger_bbob_output(logger->tdat_file, logger, logger->best_found_solution, logger->best_found_value, NULL);
+    fclose(logger->tdat_file);
+    logger->tdat_file = NULL;
+  }
+
+  if (logger->rdat_file != NULL) {
+    fclose(logger->rdat_file);
+    logger->rdat_file = NULL;
+  }
+
+  if (logger->mdat_file != NULL) {
+    fclose(logger->mdat_file);
+    logger->mdat_file = NULL;
+  }
+
+  if (logger->best_found_solution != NULL) {
+    coco_free_memory(logger->best_found_solution);
+    logger->best_found_solution = NULL;
+  }
+
+  if (logger->targets != NULL){
+    coco_observer_targets_free(logger->targets);
+    logger->targets = NULL;
+  }
+
+  if (logger->evaluations != NULL){
+    coco_observer_evaluations_free(logger->evaluations);
+    logger->evaluations = NULL;
+  }
+
+  observer = logger->observer;
+  if ((observer != NULL) && (observer->is_active == 1)) {
+    if (observer->data != NULL) {
+      /* If the observer still exists (if it does not, observed_problem does not matter any longer) */
+      ((observer_bbob_data_t *)observer->data)->observed_problem = NULL;
+    }
+  }
+
+  coco_debug("Ended   logger_bbob_free()");
+}
+
+/*
+ * @brief Sets the pointer to the observer to NULL
+ *
+ * Has to be taken care of here due to
+ */
+static void logger_bbob_data_nullify_observer(void *stuff) {
+  logger_bbob_data_t *logger = (logger_bbob_data_t *) stuff;
+  logger->observer = NULL;
+}
+
+/**
+ * @brief Saves the information that the algorithm has restarted
+ */
+static void logger_bbob_signal_restart(coco_problem_t *problem) {
+
+  logger_bbob_data_t *logger = (logger_bbob_data_t *) coco_problem_transformed_get_data(problem);
+  assert(logger);
+
+  if (logger->num_func_evaluations > 0)
+    logger->algorithm_restarted = 1;
+}
+
+static coco_problem_t *logger_bbob(coco_observer_t *observer, coco_problem_t *inner_problem) {
+  coco_problem_t *problem;
+  logger_bbob_data_t *logger_data;
+  observer_bbob_data_t *observer_data;
+  coco_suite_t *suite;
+  size_t i;
+
+  coco_debug("Started logger_bbob()");
+
+  assert(inner_problem);
+  assert(inner_problem->suite);
+  suite = (coco_suite_t *)inner_problem->suite;
+  if (inner_problem->number_of_objectives != 1) {
+    coco_warning("logger_bbob(): The bbob logger shouldn't be used to log a problem with %d objectives",
+        inner_problem->number_of_objectives);
+  }
+
+  assert(observer != NULL);
+  observer_data = (observer_bbob_data_t *) observer->data;
+  assert(observer_data != NULL);
+  if (observer_data->observed_problem != NULL) {
+    coco_error("logger_bbob(): The observed problem must be closed before a new problem can be observed");
+  }
+
+  logger_data = (logger_bbob_data_t *) coco_allocate_memory(sizeof(*logger_data));
+  logger_data->observer = observer;
+  logger_data->suite_name = coco_problem_get_suite(inner_problem)->suite_name;
+  logger_data->is_initialized = 0;
+  logger_data->algorithm_restarted = 0;
+
+  logger_data->info_file = NULL;
+  logger_data->dat_file = NULL;
+  logger_data->tdat_file = NULL;
+  logger_data->rdat_file = NULL;
+  logger_data->mdat_file = NULL;
+
+  logger_data->num_func_evaluations = 0;
+  logger_data->num_cons_evaluations = 0;
+  logger_data->last_logged_evaluation = 0;
+
+  logger_data->best_found_solution = coco_allocate_vector(inner_problem->number_of_variables);
+  logger_data->best_found_value = DBL_MAX;
+  logger_data->optimal_value = *(inner_problem->best_value);
+
+  logger_data->current_value = DBL_MAX;
+
+  logger_data->function = coco_problem_get_suite_dep_function(inner_problem);
+  logger_data->instance = coco_problem_get_suite_dep_instance(inner_problem);
+  logger_data->number_of_variables = inner_problem->number_of_variables;
+  logger_data->number_of_integer_variables = inner_problem->number_of_integer_variables;
+  logger_data->log_discrete_as_int = observer->log_discrete_as_int;
+  logger_data->number_of_constraints = inner_problem->number_of_constraints;
+    
+  /* Initialize triggers performance and evaluation triggers depending on the observer option */
+  logger_data->targets = coco_observer_targets(suite->known_optima, observer->lin_target_precision,
+      observer->number_target_triggers, observer->log_target_precision);
+  logger_data->evaluations = coco_observer_evaluations(observer->base_evaluation_triggers, inner_problem->number_of_variables);
+
+  coco_debug("Ended   logger_bbob()");
+
+  problem = coco_problem_transformed_allocate(inner_problem, logger_data, logger_bbob_free, observer->observer_name);
+  problem->evaluate_function = logger_bbob_evaluate;
+  problem->recommend_solution = logger_bbob_recommend;
+
+  observer_data->observed_problem = problem;
+  return problem;
+}
+#line 535 "coco_observer.c"
+#line 1 "logger_bbob_old.c"
+/**
+ * @file logger_bbob_old.c
+ * @brief Old implementation of the bbob logger.
  *
  * Logs the performance of a single-objective optimizer on noisy or noiseless problems.
  * It produces four kinds of files:
@@ -33185,41 +27037,42 @@ void coco_observer_free(coco_observer_t *observer) {
 #include <math.h>
 #include <errno.h>
 
-#line 23 "code-experiments/src/logger_bbob.c"
+#line 23 "logger_bbob_old.c"
 
-#line 25 "code-experiments/src/logger_bbob.c"
-#line 26 "code-experiments/src/logger_bbob.c"
-#line 27 "code-experiments/src/logger_bbob.c"
-#line 1 "code-experiments/src/observer_bbob.c"
+#line 25 "logger_bbob_old.c"
+#line 26 "logger_bbob_old.c"
+#line 27 "logger_bbob_old.c"
+#line 1 "observer_bbob_old.c"
 /**
- * @file observer_bbob.c
- * @brief Implementation of the bbob observer.
+ * @file observer_bbob_old.c
+ * @brief Old implementation of the bbob observer.
  */
 
-#line 7 "code-experiments/src/observer_bbob.c"
-#line 8 "code-experiments/src/observer_bbob.c"
+#line 7 "observer_bbob_old.c"
+#line 8 "observer_bbob_old.c"
 
-static coco_problem_t *logger_bbob(coco_observer_t *observer, coco_problem_t *problem);
-static void logger_bbob_free(void *logger);
+static coco_problem_t *logger_bbob_old(coco_observer_t *observer, coco_problem_t *problem);
+static void logger_bbob_old_free(void *logger);
 
 /**
- * @brief The bbob observer data type.
+ * @brief The bbob_old observer data type.
  */
 typedef struct {
   /* TODO: Can be used to store variables that need to be accessible during one run (i.e. for multiple
-   * problems). For example, the following global variables from logger_bbob.c could be stored here: */
+   * problems). For example, the following global variables from logger_bbob_old.c could be stored here: */
   size_t current_dim;
   size_t current_fun_id;
   /* ... and others */
-} observer_bbob_data_t;
+} observer_bbob_old_data_t;
 
 /**
- * @brief Initializes the bbob observer.
+ * @brief Initializes the bbob_old observer.
  */
-static void observer_bbob(coco_observer_t *observer, const char *options, coco_option_keys_t **option_keys) {
+static void observer_bbob_old(coco_observer_t *observer, const char *options, coco_option_keys_t **option_keys) {
 
-  observer->logger_allocate_function = logger_bbob;
-  observer->logger_free_function = logger_bbob_free;
+  observer->logger_allocate_function = logger_bbob_old;
+  observer->logger_free_function = logger_bbob_old_free;
+  observer->restart_function = NULL;
   observer->data_free_function = NULL;
   observer->data = NULL;
 
@@ -33227,39 +27080,39 @@ static void observer_bbob(coco_observer_t *observer, const char *options, coco_o
 
   (void) options; /* To silence the compiler */
 }
-#line 28 "code-experiments/src/logger_bbob.c"
+#line 28 "logger_bbob_old.c"
 
 static const double fvalue_logged_for_infinite = 3e21;   /* value used for logging try */
 static const double fvalue_logged_for_nan = 2e21;
 /* static const double fvalue_logged_for_infeasible = 1e21;  only in first evaluation */
 static const double weight_constraints = 1e0;  /* factor used in logged indicator (f-f*)^+ + sum_i g_i^+ in front of the sum */
 
-/*static const size_t bbob_nbpts_nbevals = 20; Wassim: tentative, are now observer options with these default values*/
-/*static const size_t bbob_nbpts_fval = 5;*/
-static size_t bbob_current_dim = 0;
-static size_t bbob_current_funId = 0;
-static size_t bbob_infoFile_firstInstance = 0;
-char *bbob_infoFile_firstInstance_char;
+/*static const size_t bbob_old_nbpts_nbevals = 20; Wassim: tentative, are now observer options with these default values*/
+/*static const size_t bbob_old_nbpts_fval = 5;*/
+static size_t bbob_old_current_dim = 0;
+static size_t bbob_old_current_funId = 0;
+static size_t bbob_old_infoFile_firstInstance = 0;
+char *bbob_old_infoFile_firstInstance_char;
 /* a possible solution: have a list of dims that are already in the file, if the ones we're about to log
- * is != bbob_current_dim and the funId is currend_funId, create a new .info file with as suffix the
+ * is != bbob_old_current_dim and the funId is currend_funId, create a new .info file with as suffix the
  * number of the first instance */
-static const int bbob_number_of_dimensions = 6;
-static size_t bbob_dimensions_in_current_infoFile[6] = { 0, 0, 0, 0, 0, 0 }; /* TODO should use dimensions from the suite */
+static const int bbob_old_number_of_dimensions = 6;
+static size_t bbob_old_dimensions_in_current_infoFile[6] = { 0, 0, 0, 0, 0, 0 }; /* TODO should use dimensions from the suite */
 
 /* The current_... mechanism fails if several problems are open.
  * For the time being this should lead to an error.
  *
- * A possible solution: bbob_logger_is_open becomes a reference
+ * A possible solution: bbob_old_logger_is_open becomes a reference
  * counter and as long as another logger is open, always a new info
  * file is generated.
  * TODO: Shouldn't the new way of handling observers already fix this?
  */
-static int bbob_logger_is_open = 0; /* this could become lock-list of .info files */
+static int bbob_old_logger_is_open = 0; /* this could become lock-list of .info files */
 
 /* TODO: add possibility of adding a prefix to the index files (easy to do through observer options) */
 
 /**
- * @brief The bbob logger data type.
+ * @brief The bbob_old logger data type.
  */
 typedef struct {
   coco_observer_t *observer;
@@ -33288,10 +27141,10 @@ typedef struct {
   double optimal_fvalue;
   char *suite_name;
 
-  coco_observer_targets_t *targets;          /**< @brief Triggers based on target values. */
+  coco_observer_log_targets_t *targets;      /**< @brief Triggers based on target values. */
   coco_observer_evaluations_t *evaluations;  /**< @brief Triggers based on the number of evaluations. */
 
-} logger_bbob_data_t;
+} logger_bbob_old_data_t;
 
 /**
  * @brief Discretized constraint value, ~8 + log10(c), in a single digit.
@@ -33330,7 +27183,7 @@ static int single_digit_constraint_value(const double c) {
     "x1 | "
     "x2...\n";
  */
-static const char *bbob_file_header_str = "%% "
+static const char *bbob_old_file_header_str = "%% "
     "f evaluations | "
     "g evaluations | "
     "best noise-free fitness - Fopt (%13.12e) + sum g_i+ | "
@@ -33339,33 +27192,33 @@ static const char *bbob_file_header_str = "%% "
     "x1 | "
     "x2...\n";
 
-static const char *logger_name = "bbob";
+static const char *logger_name = "bbob_old";
 static const char *data_format = "bbob-new2"; /* back to 5 columns, 5-th column writes single digit constraint values */
 
 /**
  * adds a formated line to a data file
  */
-static void logger_bbob_write_data(FILE *target_file,
-                                   size_t number_of_f_evaluations,
-                                   size_t number_of_cons_evaluations,
-                                   double fvalue,
-                                   double best_fvalue,
-                                   double best_value,
-                                   const double *x,
-                                   size_t number_of_variables,
-                                   size_t number_of_integer_variables,
-                                   const double *constraints,
-                                   size_t number_of_constraints,
-                                   const int log_discrete_as_int) {
+static void logger_bbob_old_write_data(FILE *target_file,
+                                       size_t number_of_f_evaluations,
+                                       size_t number_of_cons_evaluations,
+                                       double fvalue,
+                                       double best_fvalue,
+                                       double best_value,
+                                       const double *x,
+                                       size_t number_of_variables,
+                                       size_t number_of_integer_variables,
+                                       const double *constraints,
+                                       size_t number_of_constraints,
+                                       const int log_discrete_as_int) {
   size_t i;
   /* for some reason, it's %.0f in the old code instead of the 10.9e
    * in the documentation
    */
   fprintf(target_file, "%lu %lu %+10.9e %+10.9e ",
           (unsigned long) number_of_f_evaluations,
-    	  (unsigned long) number_of_cons_evaluations,
+	  (unsigned long) number_of_cons_evaluations,
           best_fvalue - best_value,
-    	  fvalue);
+	  fvalue);
 
   if (number_of_constraints > 0)
     for (i = 0; i < number_of_constraints; ++i)
@@ -33394,7 +27247,7 @@ static void logger_bbob_write_data(FILE *target_file,
 /**
  * Error when trying to create the file "path"
  */
-static void logger_bbob_error_io(FILE *path, int errnum) {
+static void logger_bbob_old_error_io(FILE *path, int errnum) {
   const char *error_format = "Error opening file: %s\n ";
   coco_error(error_format, strerror(errnum), path);
 }
@@ -33405,14 +27258,14 @@ static void logger_bbob_error_io(FILE *path, int errnum) {
 
 /*
  calling sequence:
- logger_bbob_open_dataFile(&(logger->fdata_file), logger->observer->output_folder, dataFile_path,
+ logger_bbob_old_open_dataFile(&(logger->fdata_file), logger->observer->output_folder, dataFile_path,
  ".dat");
  */
 
-static void logger_bbob_open_dataFile(FILE **target_file,
-                                      const char *path,
-                                      const char *dataFile_path,
-                                      const char *file_extension) {
+static void logger_bbob_old_open_dataFile(FILE **target_file,
+                                          const char *path,
+                                          const char *dataFile_path,
+                                          const char *file_extension) {
   char file_path[COCO_PATH_MAX + 2] = { 0 };
   char relative_filePath[COCO_PATH_MAX + 2] = { 0 };
   int errnum;
@@ -33425,16 +27278,16 @@ static void logger_bbob_open_dataFile(FILE **target_file,
     *target_file = fopen(file_path, "a+");
     errnum = errno;
     if (*target_file == NULL) {
-      logger_bbob_error_io(*target_file, errnum);
+      logger_bbob_old_error_io(*target_file, errnum);
     }
   }
 }
 
 /*
-static void logger_bbob_open_dataFile(FILE **target_file,
-                                      const char *path,
-                                      const char *dataFile_path,
-                                      const char *file_extension) {
+static void logger_bbob_old_open_dataFile(FILE **target_file,
+                                          const char *path,
+                                          const char *dataFile_path,
+                                          const char *file_extension) {
   char file_path[COCO_PATH_MAX + 2] = { 0 };
   char relative_filePath[COCO_PATH_MAX + 2] = { 0 };
   int errnum;
@@ -33447,7 +27300,7 @@ static void logger_bbob_open_dataFile(FILE **target_file,
     *target_file = fopen(file_path, "a+");
     errnum = errno;
     if (*target_file == NULL) {
-      _bbob_logger_error_io(*target_file, errnum);
+      _bbob_old_logger_error_io(*target_file, errnum);
     }
   }
 }*/
@@ -33456,12 +27309,12 @@ static void logger_bbob_open_dataFile(FILE **target_file,
  * Creates the index file fileName_prefix+problem_id+file_extension in
  * folder_path
  */
-static void logger_bbob_openIndexFile(logger_bbob_data_t *logger,
-                                      const char *folder_path,
-                                      const char *indexFile_prefix,
-                                      const char *function_id,
-                                      const char *dataFile_path,
-                                      const char *suite_name) {
+static void logger_bbob_old_openIndexFile(logger_bbob_old_data_t *logger,
+                                          const char *folder_path,
+                                          const char *indexFile_prefix,
+                                          const char *function_id,
+                                          const char *dataFile_path,
+                                          const char *suite_name) {
   /* to add the instance number TODO: this should be done outside to avoid redoing this for the .*dat files */
   char used_dataFile_path[COCO_PATH_MAX + 2] = { 0 };
   int errnum, newLine = 0; /* newLine is at 1 if we need a new line in the info file */
@@ -33471,64 +27324,64 @@ static void logger_bbob_openIndexFile(logger_bbob_data_t *logger,
   FILE **target_file;
   FILE *tmp_file;
   strncpy(used_dataFile_path, dataFile_path, COCO_PATH_MAX - strlen(used_dataFile_path) - 1);
-  if (bbob_infoFile_firstInstance == 0) {
-    bbob_infoFile_firstInstance = logger->instance_id;
+  if (bbob_old_infoFile_firstInstance == 0) {
+    bbob_old_infoFile_firstInstance = logger->instance_id;
   }
   function_id_char = coco_strdupf("%lu", (unsigned long) logger->function_id);
-  bbob_infoFile_firstInstance_char = coco_strdupf("%lu", (unsigned long) bbob_infoFile_firstInstance);
+  bbob_old_infoFile_firstInstance_char = coco_strdupf("%lu", (unsigned long) bbob_old_infoFile_firstInstance);
   target_file = &(logger->index_file);
   tmp_file = NULL; /* to check whether the file already exists. Don't want to use target_file */
   strncpy(file_name, indexFile_prefix, COCO_PATH_MAX - strlen(file_name) - 1);
   strncat(file_name, "_f", COCO_PATH_MAX - strlen(file_name) - 1);
   strncat(file_name, function_id_char, COCO_PATH_MAX - strlen(file_name) - 1);
   strncat(file_name, "_i", COCO_PATH_MAX - strlen(file_name) - 1);
-  strncat(file_name, bbob_infoFile_firstInstance_char, COCO_PATH_MAX - strlen(file_name) - 1);
+  strncat(file_name, bbob_old_infoFile_firstInstance_char, COCO_PATH_MAX - strlen(file_name) - 1);
   strncat(file_name, ".info", COCO_PATH_MAX - strlen(file_name) - 1);
   coco_join_path(file_path, sizeof(file_path), folder_path, file_name, NULL);
   if (*target_file == NULL) {
     tmp_file = fopen(file_path, "r"); /* to check for existence */
-    if ((tmp_file) && (bbob_current_dim == logger->number_of_variables)
-        && (bbob_current_funId == logger->function_id)) {
+    if ((tmp_file) && (bbob_old_current_dim == logger->number_of_variables)
+        && (bbob_old_current_funId == logger->function_id)) {
         /* new instance of current funId and current dim */
       *target_file = fopen(file_path, "a+");
       if (*target_file == NULL) {
         errnum = errno;
-        logger_bbob_error_io(*target_file, errnum);
+        logger_bbob_old_error_io(*target_file, errnum);
       }
       fclose(tmp_file);
     } else { /* either file doesn't exist (new funId) or new Dim */
       /* check that the dim was not already present earlier in the file, if so, create a new info file */
-      if (bbob_current_dim != logger->number_of_variables) {
+      if (bbob_old_current_dim != logger->number_of_variables) {
         int i, j;
         for (i = 0;
-            i < bbob_number_of_dimensions && bbob_dimensions_in_current_infoFile[i] != 0
-                && bbob_dimensions_in_current_infoFile[i] != logger->number_of_variables; i++) {
+            i < bbob_old_number_of_dimensions && bbob_old_dimensions_in_current_infoFile[i] != 0
+                && bbob_old_dimensions_in_current_infoFile[i] != logger->number_of_variables; i++) {
           ; /* checks whether dimension already present in the current infoFile */
         }
-        if (i < bbob_number_of_dimensions && bbob_dimensions_in_current_infoFile[i] == 0) {
+        if (i < bbob_old_number_of_dimensions && bbob_old_dimensions_in_current_infoFile[i] == 0) {
           /* new dimension seen for the first time */
-          bbob_dimensions_in_current_infoFile[i] = logger->number_of_variables;
+          bbob_old_dimensions_in_current_infoFile[i] = logger->number_of_variables;
           newLine = 1;
         } else {
-          if (i < bbob_number_of_dimensions) { /* dimension already present, need to create a new file */
+          if (i < bbob_old_number_of_dimensions) { /* dimension already present, need to create a new file */
             newLine = 0;
-            file_path[strlen(file_path) - strlen(bbob_infoFile_firstInstance_char) - 7] = 0; /* truncate the instance part */
-            bbob_infoFile_firstInstance = logger->instance_id;
-            coco_free_memory(bbob_infoFile_firstInstance_char);
-            bbob_infoFile_firstInstance_char = coco_strdupf("%lu", (unsigned long) bbob_infoFile_firstInstance);
+            file_path[strlen(file_path) - strlen(bbob_old_infoFile_firstInstance_char) - 7] = 0; /* truncate the instance part */
+            bbob_old_infoFile_firstInstance = logger->instance_id;
+            coco_free_memory(bbob_old_infoFile_firstInstance_char);
+            bbob_old_infoFile_firstInstance_char = coco_strdupf("%lu", (unsigned long) bbob_old_infoFile_firstInstance);
             strncat(file_path, "_i", COCO_PATH_MAX - strlen(file_name) - 1);
-            strncat(file_path, bbob_infoFile_firstInstance_char, COCO_PATH_MAX - strlen(file_name) - 1);
+            strncat(file_path, bbob_old_infoFile_firstInstance_char, COCO_PATH_MAX - strlen(file_name) - 1);
             strncat(file_path, ".info", COCO_PATH_MAX - strlen(file_name) - 1);
           } else { /* we have all dimensions */
             newLine = 1;
           }
-          for (j = 0; j < bbob_number_of_dimensions; j++) { /* new info file, reinitialize list of dims */
-            bbob_dimensions_in_current_infoFile[j] = 0;
+          for (j = 0; j < bbob_old_number_of_dimensions; j++) { /* new info file, reinitialize list of dims */
+            bbob_old_dimensions_in_current_infoFile[j] = 0;
           }
-          bbob_dimensions_in_current_infoFile[i] = logger->number_of_variables;
+          bbob_old_dimensions_in_current_infoFile[i] = logger->number_of_variables;
         }
       } else {
-        if ( bbob_current_funId != logger->function_id ) {
+        if ( bbob_old_current_funId != logger->function_id ) {
           /*new function in the same file */
           newLine = 1;
         }
@@ -33536,7 +27389,7 @@ static void logger_bbob_openIndexFile(logger_bbob_data_t *logger,
       *target_file = fopen(file_path, "a+"); /* in any case, we append */
       if (*target_file == NULL) {
         errnum = errno;
-        logger_bbob_error_io(*target_file, errnum);
+        logger_bbob_old_error_io(*target_file, errnum);
       }
       if (tmp_file) { /* File already exists, new dim so just a new line. Also, close the tmp_file */
         if (newLine) {
@@ -33558,11 +27411,11 @@ static void logger_bbob_openIndexFile(logger_bbob_data_t *logger,
 
       fprintf(*target_file, "%%\n");
       strncat(used_dataFile_path, "_i", COCO_PATH_MAX - strlen(used_dataFile_path) - 1);
-      strncat(used_dataFile_path, bbob_infoFile_firstInstance_char,
+      strncat(used_dataFile_path, bbob_old_infoFile_firstInstance_char,
       COCO_PATH_MAX - strlen(used_dataFile_path) - 1);
       fprintf(*target_file, "%s.dat", used_dataFile_path); /* dataFile_path does not have the extension */
-      bbob_current_dim = logger->number_of_variables;
-      bbob_current_funId = logger->function_id;
+      bbob_old_current_dim = logger->number_of_variables;
+      bbob_old_current_funId = logger->function_id;
     }
   }
   coco_free_memory(function_id_char);
@@ -33572,7 +27425,7 @@ static void logger_bbob_openIndexFile(logger_bbob_data_t *logger,
  * Generates the different files and folder needed by the logger to store the
  * data if these don't already exist
  */
-static void logger_bbob_initialize(logger_bbob_data_t *logger, coco_problem_t *inner_problem) {
+static void logger_bbob_old_initialize(logger_bbob_old_data_t *logger, coco_problem_t *inner_problem) {
   /*
    Creates/opens the data and index files
    */
@@ -33605,43 +27458,43 @@ static void logger_bbob_initialize(logger_bbob_data_t *logger, coco_problem_t *i
 
   /* index/info file */
   assert(coco_problem_get_suite(inner_problem));
-  logger_bbob_openIndexFile(logger, logger->observer->result_folder, indexFile_prefix, tmpc_funId,
+  logger_bbob_old_openIndexFile(logger, logger->observer->result_folder, indexFile_prefix, tmpc_funId,
       dataFile_path, coco_problem_get_suite(inner_problem)->suite_name);
   fprintf(logger->index_file, ", %lu", (unsigned long) coco_problem_get_suite_dep_instance(inner_problem));
   /* data files */
   /* TODO: definitely improvable but works for now */
   strncat(dataFile_path, "_i", COCO_PATH_MAX - strlen(dataFile_path) - 1);
-  strncat(dataFile_path, bbob_infoFile_firstInstance_char,
+  strncat(dataFile_path, bbob_old_infoFile_firstInstance_char,
   COCO_PATH_MAX - strlen(dataFile_path) - 1);
 
-  logger_bbob_open_dataFile(&(logger->fdata_file), logger->observer->result_folder, dataFile_path, ".dat");
-  fprintf(logger->fdata_file, bbob_file_header_str, logger->optimal_fvalue);
+  logger_bbob_old_open_dataFile(&(logger->fdata_file), logger->observer->result_folder, dataFile_path, ".dat");
+  fprintf(logger->fdata_file, bbob_old_file_header_str, logger->optimal_fvalue);
 
-  logger_bbob_open_dataFile(&(logger->tdata_file), logger->observer->result_folder, dataFile_path, ".tdat");
-  fprintf(logger->tdata_file, bbob_file_header_str, logger->optimal_fvalue);
+  logger_bbob_old_open_dataFile(&(logger->tdata_file), logger->observer->result_folder, dataFile_path, ".tdat");
+  fprintf(logger->tdata_file, bbob_old_file_header_str, logger->optimal_fvalue);
 
-  logger_bbob_open_dataFile(&(logger->rdata_file), logger->observer->result_folder, dataFile_path, ".rdat");
-  fprintf(logger->rdata_file, bbob_file_header_str, logger->optimal_fvalue);
+  logger_bbob_old_open_dataFile(&(logger->rdata_file), logger->observer->result_folder, dataFile_path, ".rdat");
+  fprintf(logger->rdata_file, bbob_old_file_header_str, logger->optimal_fvalue);
   logger->is_initialized = 1;
   coco_free_memory(tmpc_dim);
   coco_free_memory(tmpc_funId);
-  coco_free_memory(bbob_infoFile_firstInstance_char);
+  coco_free_memory(bbob_old_infoFile_firstInstance_char);
 }
 
 /**
  * Layer added to the transformed-problem evaluate_function by the logger
  */
-static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, double *y) {
+static void logger_bbob_old_evaluate(coco_problem_t *problem, const double *x, double *y) {
   size_t i;
   double y_logged, max_fvalue, sum_cons;
   double *cons = NULL;
-  logger_bbob_data_t *logger = (logger_bbob_data_t *) coco_problem_transformed_get_data(problem);
+  logger_bbob_old_data_t *logger = (logger_bbob_old_data_t *) coco_problem_transformed_get_data(problem);
   coco_problem_t *inner_problem = coco_problem_transformed_get_inner_problem(problem);
   const int is_feasible = problem->number_of_constraints <= 0
                             || coco_is_feasible(inner_problem, x, NULL);
 
   if (!logger->is_initialized) {
-    logger_bbob_initialize(logger, inner_problem);
+    logger_bbob_old_initialize(logger, inner_problem);
   }
   if ((coco_log_level >= COCO_DEBUG) && logger->number_of_evaluations == 0) {
     coco_debug("%4lu: ", (unsigned long) inner_problem->suite_dep_index);
@@ -33667,7 +27520,7 @@ static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, doubl
   /* Evaluate the constraints */
   if (problem->number_of_constraints > 0) {
     cons = coco_allocate_vector(problem->number_of_constraints);
-    inner_problem->evaluate_constraint(inner_problem, x, cons);
+    inner_problem->evaluate_constraint(inner_problem, x, cons, 0);
   }
 
   /* Compute the sum of positive constraint values */
@@ -33696,9 +27549,9 @@ static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, doubl
     /* Add a line in the .dat file for each logging target reached
      * by a feasible solution and always at evaluation one
      */
-    if (logger->number_of_evaluations == 1 || coco_observer_targets_trigger(logger->targets,
+    if (logger->number_of_evaluations == 1 || coco_observer_log_targets_trigger(logger->targets,
                                         logger->best_fvalue - logger->optimal_fvalue)) {
-      logger_bbob_write_data(
+      logger_bbob_old_write_data(
           logger->fdata_file,
           logger->number_of_evaluations,
           logger->number_of_evaluations_constraints,
@@ -33717,7 +27570,7 @@ static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, doubl
   /* Add a line in the .tdat file each time an fevals trigger is reached.*/
   if (coco_observer_evaluations_trigger(logger->evaluations,
         logger->number_of_evaluations + logger->number_of_evaluations_constraints)) {
-    logger_bbob_write_data(
+    logger_bbob_old_write_data(
         logger->tdata_file,
         logger->number_of_evaluations,
         logger->number_of_evaluations_constraints,
@@ -33737,7 +27590,7 @@ static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, doubl
   if (problem->number_of_constraints > 0)
     coco_free_memory(cons);
 
-}  /* end logger_bbob_evaluate */
+}  /* end logger_bbob_old_evaluate */
 
 /**
  * Also serves as a finalize run method so. Must be called at the end
@@ -33746,18 +27599,18 @@ static void logger_bbob_evaluate(coco_problem_t *problem, const double *x, doubl
  * TODO: make sure it is called at the end of each run or move the
  * writing into files to another function
  */
-static void logger_bbob_free(void *stuff) {
+static void logger_bbob_old_free(void *stuff) {
   /* TODO: do all the "non simply freeing" stuff in another function
    * that can have problem as input
    */
-  logger_bbob_data_t *logger = (logger_bbob_data_t *) stuff;
-  
+  logger_bbob_old_data_t *logger = (logger_bbob_old_data_t *) stuff;
+
   if (stuff == NULL)
     return;
 
   if ((coco_log_level >= COCO_DEBUG) && logger && logger->number_of_evaluations > 0) {
     coco_debug("best f=%e after %lu fevals (done observing)\n", logger->best_fvalue,
-    		(unsigned long) logger->number_of_evaluations);
+		(unsigned long) logger->number_of_evaluations);
   }
   if (logger->index_file != NULL) {
     fprintf(logger->index_file, ":%lu|%.1e",
@@ -33777,7 +27630,7 @@ static void logger_bbob_free(void *stuff) {
      * "instance" of problem for each restart in the beginning
      */
     if (!logger->written_last_eval) {
-      logger_bbob_write_data(logger->tdata_file, 
+      logger_bbob_old_write_data(logger->tdata_file,
           logger->number_of_evaluations,
           logger->number_of_evaluations_constraints,
           logger->best_fvalue,
@@ -33814,23 +27667,23 @@ static void logger_bbob_free(void *stuff) {
     logger->evaluations = NULL;
   }
 
-  bbob_logger_is_open = 0;
+  bbob_old_logger_is_open = 0;
 }
 
-static coco_problem_t *logger_bbob(coco_observer_t *observer, coco_problem_t *inner_problem) {
-  logger_bbob_data_t *logger_data;
+static coco_problem_t *logger_bbob_old(coco_observer_t *observer, coco_problem_t *inner_problem) {
+  logger_bbob_old_data_t *logger_data;
   coco_problem_t *problem;
 
-  logger_data = (logger_bbob_data_t *) coco_allocate_memory(sizeof(*logger_data));
+  logger_data = (logger_bbob_old_data_t *) coco_allocate_memory(sizeof(*logger_data));
   logger_data->observer = observer;
 
   if (inner_problem->number_of_objectives != 1) {
-    coco_warning("logger_bbob(): The bbob logger shouldn't be used to log a problem with %d objectives",
+    coco_warning("logger_bbob_old(): The bbob_old logger shouldn't be used to log a problem with %d objectives",
         inner_problem->number_of_objectives);
   }
 
-  if (bbob_logger_is_open)
-    coco_error("The current bbob_logger (observer) must be closed before a new one is opened");
+  if (bbob_old_logger_is_open)
+    coco_error("The current bbob_old_logger (observer) must be closed before a new one is opened");
   /* This is the name of the folder which happens to be the algName */
   /*logger->path = coco_strdup(observer->output_folder);*/
   logger_data->index_file = NULL;
@@ -33852,7 +27705,7 @@ static coco_problem_t *logger_bbob(coco_observer_t *observer, coco_problem_t *in
   logger_data->number_of_evaluations_constraints = 0;
   logger_data->best_solution = coco_allocate_vector(inner_problem->number_of_variables);
   /* TODO: the following inits are just to be in the safe side and
-   * should eventually be removed. Some fields of the bbob_logger struct
+   * should eventually be removed. Some fields of the bbob_old_logger struct
    * might be useless
    */
   logger_data->function_id = coco_problem_get_suite_dep_function(inner_problem);
@@ -33861,62 +27714,70 @@ static coco_problem_t *logger_bbob(coco_observer_t *observer, coco_problem_t *in
   logger_data->last_fvalue = DBL_MAX;
   logger_data->is_initialized = 0;
   logger_data->log_discrete_as_int = observer->log_discrete_as_int;
-    
+
   /* Initialize triggers based on target values and number of evaluations */
-  logger_data->targets = coco_observer_targets(observer->number_target_triggers, observer->target_precision);
+  logger_data->targets = coco_observer_log_targets(observer->number_target_triggers, observer->log_target_precision);
   logger_data->evaluations = coco_observer_evaluations(observer->base_evaluation_triggers, inner_problem->number_of_variables);
 
-  problem = coco_problem_transformed_allocate(inner_problem, logger_data, logger_bbob_free, observer->observer_name);
+  problem = coco_problem_transformed_allocate(inner_problem, logger_data, logger_bbob_old_free, observer->observer_name);
 
-  problem->evaluate_function = logger_bbob_evaluate;
-  bbob_logger_is_open = 1;
+  problem->evaluate_function = logger_bbob_old_evaluate;
+  bbob_old_logger_is_open = 1;
   return problem;
 }
-#line 357 "code-experiments/src/coco_observer.c"
-#line 1 "code-experiments/src/logger_biobj.c"
+#line 536 "coco_observer.c"
+#line 1 "logger_biobj.c"
 /**
  * @file logger_biobj.c
  * @brief Implementation of the bbob-biobj logger.
  *
- * Logs the values of the implemented indicators and archives nondominated solutions.
- * Produces four kinds of files:
- * - The "info" files contain high-level information on the performed experiment. One .info file is created
- * for each problem group (and indicator type) and contains information on all the problems in that problem
- * group (and indicator type).
- * - The "dat" files contain function evaluations, indicator values and target hits for every target hit as
- * well as for the last evaluation. One .dat file is created for each problem function and dimension (and
- * indicator type) and contains information for all instances of that problem (and indicator type).
- * - The "tdat" files contain function evaluation and indicator values for every predefined evaluation
- * number as well as for the last evaluation. One .tdat file is created for each problem function and
- * dimension (and indicator type) and contains information for all instances of that problem (and indicator
- * type).
- * - The "adat" files are archive files that contain function evaluations, 2 objectives and dim variables
+ * Logs the performance of an optimizer on bi-objective problems with or without constraints and with or
+ * without knowing their true Pareto front (and set). Uses the hypervolume indicator, but supports
+ * inclusion of other indicators. Archives nondominated solutions.
+ *
+ * In constrained problems only the feasible solutions are logged (except for the first one).
+ *
+ * Produces these files:
+ * - The .info files contain high-level information on the performed experiment.
+ * - The .dat files contain function evaluations, indicator values and target hits for every performance
+ * target hit as well as for the last evaluation. Logarithmic targets are used only if an estimation of the
+ * optimal indicator value is known. If it is not, linear targets are used instead (this is decided on the
+ * suite level and passed to the logger during initialization.
+ * - The .tdat files contain function evaluation and indicator values for every predefined evaluation
+ * number as well as for the last evaluation.
+ * - The .rdat files contain function evaluation and indicator values for each restart of the algorithm.
+ * - The .mdat file contains function evaluation and indicator values for each recommended solution.
+ * - The .adat files are archive files that contain function evaluations, 2 objectives and dim variables
  * for every nondominated solution. Whether these files are created, at what point in time the logger writes
  * nondominated solutions to the archive and whether the decision variables are output or not depends on
  * the values of log_nondom_mode and log_nondom_mode. See the bi-objective observer constructor
- * observer_biobj() for more information. One .adat file is created for each problem function, dimension
- * and instance.
+ * observer_biobj() for more information.
+ *
+ * One .info file is created for each problem group (and indicator type) and contains information on all
+ * the problems in that problem group (and indicator type).
+ * One .dat, .tdat and .rdat file is created for each problem function and dimension (and indicator type)
+ * and contains information for all instances of that problem (and indicator type).
+ * One .mdat file is created for each problem function and dimension and contains information for all
+ * instances of that problem.
+ * One .adat file is created for each problem function, dimension and instance.
  *
  * @note Whenever in this file a ROI is mentioned, it means the (normalized) region of interest in the
  * objective space. The non-normalized ROI is a rectangle with the ideal and nadir points as its two
  * opposite vertices, while the normalized ROI is the square [0, 1]^2. If not specifically mentioned, the
  * normalized ROI is assumed.
- *
- * @note This logger can handle both the original bbob-biobj test suite with 55 and the extended
- * bbob-biobj-ext test suite with 96 functions.
  */
 
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
 
-#line 38 "code-experiments/src/logger_biobj.c"
-#line 39 "code-experiments/src/logger_biobj.c"
+#line 46 "logger_biobj.c"
+#line 47 "logger_biobj.c"
 
-#line 41 "code-experiments/src/logger_biobj.c"
-#line 42 "code-experiments/src/logger_biobj.c"
-#line 43 "code-experiments/src/logger_biobj.c"
-#line 1 "code-experiments/src/mo_avl_tree.c"
+#line 49 "logger_biobj.c"
+#line 50 "logger_biobj.c"
+#line 51 "logger_biobj.c"
+#line 1 "mo_avl_tree.c"
 /*****************************************************************************
 
  avl.c - Source code for libavl
@@ -34929,18 +28790,18 @@ static void avl_rebalance(avl_tree_t *avltree, avl_node_t *avlnode) {
     avlnode = parent;
   }
 }
-#line 44 "code-experiments/src/logger_biobj.c"
-#line 1 "code-experiments/src/observer_biobj.c"
+#line 52 "logger_biobj.c"
+#line 1 "observer_biobj.c"
 /**
  * @file observer_biobj.c
  * @brief Implementation of the bbob-biobj observer.
  */
 
-#line 7 "code-experiments/src/observer_biobj.c"
-#line 8 "code-experiments/src/observer_biobj.c"
+#line 7 "observer_biobj.c"
+#line 8 "observer_biobj.c"
 
-#line 10 "code-experiments/src/observer_biobj.c"
-#line 11 "code-experiments/src/observer_biobj.c"
+#line 10 "observer_biobj.c"
+#line 11 "observer_biobj.c"
 
 /** @brief Enum for denoting the way in which the nondominated solutions are treated. */
 typedef enum {
@@ -34952,10 +28813,21 @@ typedef enum {
   LOG_VARS_NEVER, LOG_VARS_LOW_DIM, LOG_VARS_ALWAYS
 } observer_biobj_log_vars_e;
 
+static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *problem);
+static void logger_biobj_free(void *logger);
+static void logger_biobj_signal_restart(coco_problem_t *problem);
+static void logger_biobj_data_nullify_observer(void *logger_data);
+
 /**
  * @brief The bbob-biobj observer data type.
+ *
+ * There is a cyclic reference between the biobj_logger and the biobj_observer (through the observer's
+ * observed_problem and the logger's data, which points to the observer). This is needed to be able
+ * to free both objects without problems.
  */
 typedef struct {
+  coco_problem_t *observed_problem;            /**< @brief Pointer to the observed problem (NULL if none is observed) */
+
   observer_biobj_log_nondom_e log_nondom_mode; /**< @brief Handling of the nondominated solutions. */
   observer_biobj_log_vars_e log_vars_mode;     /**< @brief When the decision variables are logged. */
 
@@ -34967,8 +28839,27 @@ typedef struct {
 
 } observer_biobj_data_t;
 
-static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *problem);
-static void logger_biobj_free(void *logger);
+/**
+ * @brief  Makes sure the observer_biobj_data_t object is not pointing to any problem.
+ */
+static void observer_biobj_data_free(void *stuff) {
+
+  observer_biobj_data_t *data = (observer_biobj_data_t *) stuff;
+  coco_problem_t *problem;
+
+  coco_debug("Started observer_bbob_data_free()");
+
+  /* Make sure that the observed problem's pointer to the observer points to NULL */
+  if (data->observed_problem != NULL) {
+    problem = (coco_problem_t *) data->observed_problem;
+    if (problem->data != NULL) {
+      logger_biobj_data_nullify_observer(coco_problem_transformed_get_data(problem));
+    }
+    data->observed_problem = NULL;
+  }
+
+  coco_debug("Ended   observer_bbob_data_free()");
+}
 
 /**
  * @brief Initializes the bi-objective observer.
@@ -35046,9 +28937,12 @@ static void observer_biobj(coco_observer_t *observer, const char *options, coco_
     observer_data->previous_dimension = -1;
   }
 
+  observer_data->observed_problem = NULL;
+
   observer->logger_allocate_function = logger_biobj;
   observer->logger_free_function = logger_biobj_free;
-  observer->data_free_function = NULL;
+  observer->restart_function = logger_biobj_signal_restart;
+  observer->data_free_function = observer_biobj_data_free;
   observer->data = observer_data;
 
   if ((observer_data->log_nondom_mode == LOG_NONDOM_NONE) && (!observer_data->compute_indicators)) {
@@ -35056,9 +28950,9 @@ static void observer_biobj(coco_observer_t *observer, const char *options, coco_
     observer->is_active = 0;
   }
 }
-#line 45 "code-experiments/src/logger_biobj.c"
+#line 53 "logger_biobj.c"
 
-#line 47 "code-experiments/src/logger_biobj.c"
+#line 55 "logger_biobj.c"
 
 /** @brief Number of implemented indicators */
 #define LOGGER_BIOBJ_NUMBER_OF_INDICATORS 1
@@ -35087,22 +28981,25 @@ const char *logger_biobj_indicators[LOGGER_BIOBJ_NUMBER_OF_INDICATORS] = { "hyp"
  *
  * overall_value = best_value - current_value + additional_penalty
  *
+ * If the suite does not provide an estimation for the best hypervolume value, best_value is set to 1.0.
+ *
  * @note Other indicators are yet to be implemented.
  */
 typedef struct {
 
   char *name;                /**< @brief Name of the indicator used for identification and the output. */
 
-  FILE *dat_file;            /**< @brief File for logging indicator values at predefined values. */
-  FILE *tdat_file;           /**< @brief File for logging indicator values at predefined evaluations. */
   FILE *info_file;           /**< @brief File for logging summary information on algorithm performance. */
+  FILE *dat_file;            /**< @brief File for logging indicator values at predefined values */
+  FILE *tdat_file;           /**< @brief File for logging indicator values at predefined evaluations. */
+  FILE *rdat_file;           /**< @brief File for logging restart information */
 
-  int target_hit;            /**< @brief Whether the target was hit in the latest evaluation. */
+  int target_hit;            /**< @brief Whether the performance target was hit in the latest evaluation. */
   coco_observer_targets_t *targets;
-                             /**< @brief Triggers based on target values. */
+                             /**< @brief Triggers based on performance target values. */
   int evaluation_logged;     /**< @brief Whether the whether the latest evaluation was logged. */
   coco_observer_evaluations_t *evaluations;
-                             /**< @brief Triggers based on numbers of evaluations. */
+                             /**< @brief Triggers based on the number of evaluations. */
 
   double best_value;         /**< @brief The best known indicator value for this problem. */
   double current_value;      /**< @brief The current indicator value. */
@@ -35120,17 +29017,21 @@ typedef struct {
  * finalization.
  */
 typedef struct {
+  coco_observer_t *observer;          /**< @brief Pointer to the observer (might be NULL at the end) */
+
   observer_biobj_log_nondom_e log_nondom_mode;
                                       /**< @brief Mode for archiving nondominated solutions. */
   FILE *adat_file;                    /**< @brief File for archiving nondominated solutions (all or final). */
+  FILE *mdat_file;                    /**< @brief File for logging recommended solutions */
 
   int log_vars;                       /**< @brief Whether to log the decision values. */
-
   int precision_x;                    /**< @brief Precision for outputting decision values. */
   int precision_f;                    /**< @brief Precision for outputting objective values. */
   int log_discrete_as_int;            /**< @brief Whether to output discrete variables in int or double format. */
+  int algorithm_restarted;            /**< @brief Whether the algorithm has restarted (output information to .rdat file). */
 
-  size_t number_of_evaluations;       /**< @brief The number of evaluations performed so far. */
+  size_t num_func_evaluations;        /**< @brief The number of function evaluations performed so far. */
+  size_t num_cons_evaluations;        /**< @brief The number of evaluations of constraints performed so far. */
   size_t number_of_variables;         /**< @brief Dimension of the problem. */
   size_t number_of_integer_variables; /**< @brief Number of integer variables. */
   size_t number_of_objectives;        /**< @brief Number of objectives (clearly equal to 2). */
@@ -35142,7 +29043,7 @@ typedef struct {
   avl_tree_t *buffer_tree;            /**< @brief The tree with pointers to nondominated solutions that haven't
                                            been logged yet. */
 
-  /* Indicators (TODO: Implement others!) */
+  /* TODO: Implement other indicators */
   int compute_indicators;             /**< @brief Whether to compute the indicators. */
   logger_biobj_indicator_t *indicators[LOGGER_BIOBJ_NUMBER_OF_INDICATORS];
                                       /**< @brief The implemented indicators. */
@@ -35158,6 +29059,7 @@ typedef struct {
 typedef struct {
   double *x;                 /**< @brief The decision values of this solution. */
   double *y;                 /**< @brief The values of objectives of this solution. */
+  int is_feasible;           /**< @brief Whether the solution is feasible. */
   double *normalized_y;      /**< @brief The values of normalized objectives of this solution. */
   size_t evaluation_number;  /**< @brief The evaluation number of when the solution was created. */
 
@@ -35173,11 +29075,14 @@ typedef struct {
 static logger_biobj_avl_item_t* logger_biobj_node_create(const coco_problem_t *problem,
                                                          const double *x,
                                                          const double *y,
+                                                         const double *constraints,
                                                          const size_t evaluation_number,
                                                          const size_t dim,
-                                                         const size_t num_obj) {
+                                                         const size_t num_obj,
+                                                         const size_t num_const) {
 
   size_t i;
+  double sum_constraints = 0;
 
   /* Allocate memory to hold the data structure logger_biobj_node_t */
   logger_biobj_avl_item_t *item = (logger_biobj_avl_item_t*) coco_allocate_memory(sizeof(*item));
@@ -35199,6 +29104,17 @@ static logger_biobj_avl_item_t* logger_biobj_node_create(const coco_problem_t *p
   item->evaluation_number = evaluation_number;
   for (i = 0; i < LOGGER_BIOBJ_NUMBER_OF_INDICATORS; i++)
     item->indicator_contribution[i] = 0;
+
+  /* Determine whether the solution is feasible */
+  item->is_feasible = 1;
+  if (num_const > 0) {
+    assert(constraints != NULL);
+    for (i = 0; i < num_const; i++) {
+      if (constraints[i] > 0)
+        sum_constraints += constraints[i];
+    }
+    item->is_feasible = !(sum_constraints > 0);
+  }
 
   return item;
 }
@@ -35308,6 +29224,10 @@ static int logger_biobj_tree_update(logger_biobj_data_t *logger,
   int dominance;
   size_t i;
   int previous_unavailable = 0;
+
+  /* If the node contains an infeasible solution, exit immediately (do not update the tree) */
+  if (node_item->is_feasible == 0)
+    return 0;
 
   /* Find the first point that is not worse than the new point (NULL if such point does not exist) */
   node = avl_item_search_right(logger->archive_tree, node_item, NULL);
@@ -35443,6 +29363,52 @@ static int logger_biobj_tree_update(logger_biobj_data_t *logger,
 }
 
 /**
+ * @brief Creates and initializes one of the *dat files (.dat, .tdat or .rdat).
+ */
+static void logger_biobj_indicator_initialize_file(const logger_biobj_data_t *logger,
+                                                   const coco_observer_t *observer,
+                                                   const coco_problem_t *problem,
+                                                   const logger_biobj_indicator_t *indicator,
+                                                   FILE **f,
+                                                   const char *file_ending,
+                                                   const int output_targets) {
+  char *prefix, *file_name, *path_name;
+  static const char *header_w_targets = "%%\n"
+      "%% index = %lu, name = %s\n"
+      "%% instance = %lu, reference value = %.*e\n"
+      "%% function evaluation | indicator value | target hit\n";
+  static const char *header_wo_targets = "%%\n"
+      "%% index = %lu, name = %s\n"
+      "%% instance = %lu, reference value = %.*e\n"
+      "%% function evaluation | indicator value\n";
+
+  /* Create and open the file */
+  path_name = coco_allocate_string(COCO_PATH_MAX + 1);
+  memcpy(path_name, observer->result_folder, strlen(observer->result_folder) + 1);
+  coco_join_path(path_name, COCO_PATH_MAX, problem->problem_type, NULL);
+  coco_create_directory(path_name);
+  prefix = coco_remove_from_string(problem->problem_id, "_i", "_d");
+  file_name = coco_strdupf("%s_%s.%s", prefix, indicator->name, file_ending);
+  coco_join_path(path_name, COCO_PATH_MAX, file_name, NULL);
+  *f = fopen(path_name, "a");
+  if (*f == NULL) {
+    coco_error("logger_biobj_indicator_initialize_file() failed to open file '%s'.", path_name);
+  }
+  coco_free_memory(prefix);
+  coco_free_memory(file_name);
+  coco_free_memory(path_name);
+
+  /* Output header */
+  if (output_targets)
+    fprintf(*f, header_w_targets, (unsigned long) problem->suite_dep_index, problem->problem_name,
+        (unsigned long) problem->suite_dep_instance, logger->precision_f, indicator->best_value);
+  else
+    fprintf(*f, header_wo_targets, (unsigned long) problem->suite_dep_index, problem->problem_name,
+        (unsigned long) problem->suite_dep_instance, logger->precision_f, indicator->best_value);
+
+}
+
+/**
  * @brief Initializes the indicator with name indicator_name.
  *
  * Opens files for writing and resets counters.
@@ -35454,8 +29420,11 @@ static logger_biobj_indicator_t *logger_biobj_indicator(const logger_biobj_data_
 
   observer_biobj_data_t *observer_data;
   logger_biobj_indicator_t *indicator;
+  coco_suite_t *suite;
   char *prefix, *file_name, *path_name;
   int info_file_exists = 0;
+
+  coco_debug("Started logger_biobj_indicator()");
 
   indicator = (logger_biobj_indicator_t *) coco_allocate_memory(sizeof(*indicator));
   assert(observer);
@@ -35465,7 +29434,7 @@ static logger_biobj_indicator_t *logger_biobj_indicator(const logger_biobj_data_
   indicator->name = coco_strdup(indicator_name);
 
   assert(problem->suite);
-  indicator->best_value = coco_suite_get_best_indicator_value(problem->suite, problem, indicator->name);
+  suite = (coco_suite_t *)problem->suite;
   indicator->target_hit = 0;
   indicator->evaluation_logged = 0;
   indicator->current_value = 0;
@@ -35473,7 +29442,10 @@ static logger_biobj_indicator_t *logger_biobj_indicator(const logger_biobj_data_
   indicator->overall_value = 0;
   indicator->previous_value = 0;
 
-  indicator->targets = coco_observer_targets(observer->number_target_triggers, observer->target_precision);
+  coco_suite_get_best_indicator_value(suite->known_optima, problem, indicator->name, &(indicator->best_value));
+
+  indicator->targets = coco_observer_targets(suite->known_optima, observer->lin_target_precision,
+      observer->number_target_triggers, observer->log_target_precision);
   indicator->evaluations = coco_observer_evaluations(observer->base_evaluation_triggers, problem->number_of_variables);
 
   /* Prepare the info file */
@@ -35491,36 +29463,8 @@ static logger_biobj_indicator_t *logger_biobj_indicator(const logger_biobj_data_
   coco_free_memory(file_name);
   coco_free_memory(path_name);
 
-  /* Prepare the tdat file */
-  path_name = coco_allocate_string(COCO_PATH_MAX + 1);
-  memcpy(path_name, observer->result_folder, strlen(observer->result_folder) + 1);
-  coco_join_path(path_name, COCO_PATH_MAX, problem->problem_type, NULL);
-  coco_create_directory(path_name);
-  prefix = coco_remove_from_string(problem->problem_id, "_i", "_d");
-  file_name = coco_strdupf("%s_%s.tdat", prefix, indicator_name);
-  coco_join_path(path_name, COCO_PATH_MAX, file_name, NULL);
-  indicator->tdat_file = fopen(path_name, "a");
-  if (indicator->tdat_file == NULL) {
-    coco_error("logger_biobj_indicator() failed to open file '%s'.", path_name);
-    return NULL; /* Never reached */
-  }
-  coco_free_memory(file_name);
-  coco_free_memory(path_name);
-
-  /* Prepare the dat file */
-  path_name = coco_allocate_string(COCO_PATH_MAX + 1);
-  memcpy(path_name, observer->result_folder, strlen(observer->result_folder) + 1);
-  coco_join_path(path_name, COCO_PATH_MAX, problem->problem_type, NULL);
-  coco_create_directory(path_name);
-  file_name = coco_strdupf("%s_%s.dat", prefix, indicator_name);
-  coco_join_path(path_name, COCO_PATH_MAX, file_name, NULL);
-  indicator->dat_file = fopen(path_name, "a");
-  if (indicator->dat_file == NULL) {
-    coco_error("logger_biobj_indicator() failed to open file '%s'.", path_name);
-    return NULL; /* Never reached */
-  }
-
   /* Output header information to the info file */
+  prefix = coco_remove_from_string(problem->problem_id, "_i", "_d");
   if (!info_file_exists) {
     /* Output algorithm name */
     assert(problem->suite);
@@ -35535,26 +29479,16 @@ static logger_biobj_indicator_t *logger_biobj_indicator(const logger_biobj_data_
     || (observer_data->previous_dimension != (long) problem->number_of_variables)) {
     fprintf(indicator->info_file, "\nfunction = %2lu, ", (unsigned long) problem->suite_dep_function);
     fprintf(indicator->info_file, "dim = %2lu, ", (unsigned long) problem->number_of_variables);
-    fprintf(indicator->info_file, "%s", file_name);
+    fprintf(indicator->info_file, "%s_%s.dat", prefix, indicator_name);
   }
-
   coco_free_memory(prefix);
-  coco_free_memory(file_name);
-  coco_free_memory(path_name);
 
-  /* Output header information to the dat file */
-  fprintf(indicator->dat_file, "%%\n%% index = %lu, name = %s\n", (unsigned long) problem->suite_dep_index,
-      problem->problem_name);
-  fprintf(indicator->dat_file, "%% instance = %lu, reference value = %.*e\n",
-      (unsigned long) problem->suite_dep_instance, logger->precision_f, indicator->best_value);
-  fprintf(indicator->dat_file, "%% function evaluation | indicator value | target hit\n");
+  /* Initialize the .dat, .tdat and .rdat files */
+  logger_biobj_indicator_initialize_file(logger, observer, problem, indicator, &(indicator->dat_file), "dat", 1);
+  logger_biobj_indicator_initialize_file(logger, observer, problem, indicator, &(indicator->tdat_file), "tdat", 0);
+  logger_biobj_indicator_initialize_file(logger, observer, problem, indicator, &(indicator->rdat_file), "rdat", 0);
 
-  /* Output header information to the tdat file */
-  fprintf(indicator->tdat_file, "%%\n%% index = %lu, name = %s\n", (unsigned long) problem->suite_dep_index,
-      problem->problem_name);
-  fprintf(indicator->tdat_file, "%% instance = %lu, reference value = %.*e\n",
-      (unsigned long) problem->suite_dep_instance, logger->precision_f, indicator->best_value);
-  fprintf(indicator->tdat_file, "%% function evaluation | indicator value\n");
+  coco_debug("Ended   logger_biobj_indicator()");
 
   return indicator;
 }
@@ -35566,21 +29500,22 @@ static void logger_biobj_indicator_finalize(logger_biobj_indicator_t *indicator,
 
   /* Log the last eval_number in the dat file if wasn't already logged */
   if (!indicator->target_hit) {
-    fprintf(indicator->dat_file, "%lu\t%.*e\t%.*e\n", (unsigned long) logger->number_of_evaluations,
+    fprintf(indicator->dat_file, "%lu\t%.*e\t%.*e\n", (unsigned long) logger->num_func_evaluations,
         logger->precision_f, indicator->overall_value, logger->precision_f,
-        ((coco_observer_targets_t *) indicator->targets)->value);
+        coco_observer_targets_get_last_target(indicator->targets));
   }
 
   /* Log the last eval_number in the tdat file if wasn't already logged */
   if (!indicator->evaluation_logged) {
-    fprintf(indicator->tdat_file, "%lu\t%.*e\n", (unsigned long) logger->number_of_evaluations,
+    fprintf(indicator->tdat_file, "%lu\t%.*e\n", (unsigned long) logger->num_func_evaluations,
         logger->precision_f, indicator->overall_value);
   }
 
   /* Log the information in the info file */
   fprintf(indicator->info_file, ", %lu:%lu|%.1e", (unsigned long) logger->suite_dep_instance,
-      (unsigned long) logger->number_of_evaluations, indicator->overall_value);
+      (unsigned long) logger->num_func_evaluations, indicator->overall_value);
   fflush(indicator->info_file);
+
 }
 
 /**
@@ -35592,6 +29527,8 @@ static void logger_biobj_indicator_free(void *stuff) {
 
   assert(stuff != NULL);
   indicator = (logger_biobj_indicator_t *) stuff;
+
+  coco_debug("Started logger_biobj_indicator_free()");
 
   if (indicator->name != NULL) {
     coco_free_memory(indicator->name);
@@ -35608,13 +29545,18 @@ static void logger_biobj_indicator_free(void *stuff) {
     indicator->tdat_file = NULL;
   }
 
+  if (indicator->rdat_file != NULL) {
+    fclose(indicator->rdat_file);
+    indicator->rdat_file = NULL;
+  }
+
   if (indicator->info_file != NULL) {
     fclose(indicator->info_file);
     indicator->info_file = NULL;
   }
 
   if (indicator->targets != NULL){
-    coco_free_memory(indicator->targets);
+    coco_observer_targets_free(indicator->targets);
     indicator->targets = NULL;
   }
 
@@ -35622,6 +29564,8 @@ static void logger_biobj_indicator_free(void *stuff) {
     coco_observer_evaluations_free(indicator->evaluations);
     indicator->evaluations = NULL;
   }
+
+  coco_debug("Ended   logger_biobj_indicator_free()");
 
   coco_free_memory(stuff);
 
@@ -35645,6 +29589,8 @@ static void logger_biobj_output(logger_biobj_data_t *logger,
 
   size_t i, j;
   logger_biobj_indicator_t *indicator;
+
+  coco_debug("Started logger_biobj_output()");
 
   if (logger->compute_indicators) {
     for (i = 0; i < LOGGER_BIOBJ_NUMBER_OF_INDICATORS; i++) {
@@ -35676,18 +29622,23 @@ static void logger_biobj_output(logger_biobj_data_t *logger,
         /* Check whether a target was hit */
         indicator->target_hit = coco_observer_targets_trigger(indicator->targets, indicator->overall_value);
       }
+      else if ((logger->num_func_evaluations == 1) && (node_item->is_feasible == 0)) {
+        /* Special case if the solution is infeasible and this is the first evaluation */
+        indicator->overall_value = INFINITY_FOR_LOGGING;
+        indicator->target_hit = coco_observer_targets_trigger(indicator->targets, indicator->overall_value);
+      }
 
-      /* Log to the dat file if a target was hit */
+      /* Log to the dat file if a performance target was hit */
       if (indicator->target_hit) {
-        fprintf(indicator->dat_file, "%lu\t%.*e\t%.*e\n", (unsigned long) logger->number_of_evaluations,
+        fprintf(indicator->dat_file, "%lu\t%.*e\t%.*e\n", (unsigned long) logger->num_func_evaluations,
             logger->precision_f, indicator->overall_value, logger->precision_f,
-            ((coco_observer_targets_t *) indicator->targets)->value);
+            coco_observer_targets_get_last_target(indicator->targets));
       }
 
       if (logger->log_nondom_mode == LOG_NONDOM_READ) {
         /* Log to the tdat file the previous indicator value if any evaluation number between the previous and
          * this one matches one of the predefined evaluation numbers. */
-        for (j = logger->previous_evaluations + 1; j < logger->number_of_evaluations; j++) {
+        for (j = logger->previous_evaluations + 1; j < logger->num_func_evaluations; j++) {
           indicator->evaluation_logged = coco_observer_evaluations_trigger(indicator->evaluations, j);
           if (indicator->evaluation_logged) {
             fprintf(indicator->tdat_file, "%lu\t%.*e\n", (unsigned long) j, logger->precision_f,
@@ -35698,14 +29649,25 @@ static void logger_biobj_output(logger_biobj_data_t *logger,
 
       /* Log to the tdat file if the number of evaluations matches one of the predefined numbers */
       indicator->evaluation_logged = coco_observer_evaluations_trigger(indicator->evaluations,
-          logger->number_of_evaluations);
+          logger->num_func_evaluations);
       if (indicator->evaluation_logged) {
-        fprintf(indicator->tdat_file, "%lu\t%.*e\n", (unsigned long) logger->number_of_evaluations,
+        fprintf(indicator->tdat_file, "%lu\t%.*e\n", (unsigned long) logger->num_func_evaluations,
+            logger->precision_f, indicator->overall_value);
+      }
+
+      /* Log to the rdat file if the algorithm was restarted */
+      if (logger->algorithm_restarted) {
+        fprintf(indicator->rdat_file, "%lu\t%.*e\n", (unsigned long) logger->num_func_evaluations,
             logger->precision_f, indicator->overall_value);
       }
 
     }
   }
+
+  if (logger->algorithm_restarted)
+    logger->algorithm_restarted = 0;
+
+  coco_debug("Ended   logger_biobj_output()");
 }
 
 /**
@@ -35718,16 +29680,24 @@ static void logger_biobj_evaluate(coco_problem_t *problem, const double *x, doub
   logger_biobj_avl_item_t *node_item;
   int update_performed;
   coco_problem_t *inner_problem;
+  double *constraints = NULL;
 
   logger = (logger_biobj_data_t *) coco_problem_transformed_get_data(problem);
   inner_problem = coco_problem_transformed_get_inner_problem(problem);
 
-  /* Evaluate function */
+  /* Evaluate the objectives */
   coco_evaluate_function(inner_problem, x, y);
-  logger->number_of_evaluations++;
+  logger->num_func_evaluations++;
 
-  node_item = logger_biobj_node_create(inner_problem, x, y, logger->number_of_evaluations, logger->number_of_variables,
-      logger->number_of_objectives);
+  /* Evaluate the constraints */
+  if (problem->number_of_constraints > 0) {
+    constraints = coco_allocate_vector(problem->number_of_constraints);
+    inner_problem->evaluate_constraint(inner_problem, x, constraints, 0);
+  }
+  logger->num_cons_evaluations = problem->evaluations_constraints;
+
+  node_item = logger_biobj_node_create(inner_problem, x, y, constraints, logger->num_func_evaluations,
+      logger->number_of_variables, logger->number_of_objectives, problem->number_of_constraints);
 
   /* Update the archive with the new solution, if it is not dominated by or equal to existing solutions in
    * the archive */
@@ -35747,6 +29717,56 @@ static void logger_biobj_evaluate(coco_problem_t *problem, const double *x, doub
 
   /* Output according to observer options */
   logger_biobj_output(logger, update_performed, node_item);
+
+  /* Free allocated memory */
+  if (problem->number_of_constraints > 0)
+    coco_free_memory(constraints);
+}
+
+/**
+ * @brief Evaluates the function and outputs information according to observer options to the file with
+ * recommendations. The evaluation result is not returned and the evaluation counter is not increased.
+ */
+static void logger_biobj_recommend(coco_problem_t *problem, const double *x) {
+
+  logger_biobj_data_t *logger;
+  coco_problem_t *inner_problem;
+  size_t i, j;
+  double *y = NULL;
+  double *constraints = NULL;
+
+  logger = (logger_biobj_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  /* Evaluate the objectives */
+  coco_evaluate_function(inner_problem, x, y);
+
+  /* Evaluate the constraints */
+  if (problem->number_of_constraints > 0) {
+    constraints = coco_allocate_vector(problem->number_of_constraints);
+    inner_problem->evaluate_constraint(inner_problem, x, constraints, 0);
+  }
+  logger->num_cons_evaluations = problem->evaluations_constraints;
+
+  /* Log to the mdat file */
+  fprintf(logger->mdat_file, "%lu\t", (unsigned long) logger->num_func_evaluations);
+  for (j = 0; j < problem->number_of_objectives; j++)
+    fprintf(logger->mdat_file, "%.*e\t", logger->precision_f, y[j]);
+  for (j = 0; j < problem->number_of_constraints; j++)
+    fprintf(logger->mdat_file, "%.*e\t", logger->precision_f, constraints[j]);
+  if (logger->log_vars) {
+    for (i = 0; i < logger->number_of_variables; i++)
+      if ((i < logger->number_of_integer_variables) && (logger->log_discrete_as_int))
+        fprintf(logger->mdat_file, "%d\t", coco_double_to_int(x[i]));
+      else
+        fprintf(logger->mdat_file, "%.*e\t", logger->precision_x, x[i]);
+  }
+  fprintf(logger->mdat_file, "\n");
+
+  /* Free allocated memory */
+  coco_free_memory(y);
+  if (problem->number_of_constraints > 0)
+    coco_free_memory(constraints);
 }
 
 /**
@@ -35755,6 +29775,8 @@ static void logger_biobj_evaluate(coco_problem_t *problem, const double *x, doub
  *
  * @note Vector y must point to a correctly sized allocated memory region and the given evaluation number must
  * be larger than the existing one.
+ *
+ * Constraints are not supported.
  *
  * @param problem The given COCO problem.
  * @param evaluation The number of evaluations.
@@ -35776,18 +29798,18 @@ int coco_logger_biobj_feed_solution(coco_problem_t *problem, const size_t evalua
   assert(logger->log_nondom_mode == LOG_NONDOM_READ);
 
   /* Set the number of evaluations */
-  logger->previous_evaluations = logger->number_of_evaluations;
+  logger->previous_evaluations = logger->num_func_evaluations;
   if (logger->previous_evaluations >= evaluation)
     coco_error("coco_logger_biobj_reconstruct(): Evaluation %lu came before evaluation %lu. Note that "
         "the evaluations need to be always increasing.", logger->previous_evaluations, evaluation);
-  logger->number_of_evaluations = evaluation;
+  logger->num_func_evaluations = evaluation;
 
   /* Update the archive with the new solution */
   x = coco_allocate_vector(problem->number_of_variables);
   for (i = 0; i < problem->number_of_variables; i++)
     x[i] = 0;
-  node_item = logger_biobj_node_create(inner_problem, x, y, logger->number_of_evaluations,
-      logger->number_of_variables, logger->number_of_objectives);
+  node_item = logger_biobj_node_create(inner_problem, x, y, NULL, logger->num_func_evaluations,
+      logger->number_of_variables, logger->number_of_objectives, 0);
   coco_free_memory(x);
 
   /* Update the archive */
@@ -35807,6 +29829,8 @@ static void logger_biobj_finalize(logger_biobj_data_t *logger) {
   avl_tree_t *resorted_tree;
   avl_node_t *solution;
 
+  coco_debug("Started logger_biobj_finalize()");
+
   /* Re-sort archive_tree according to time stamp and then output it */
   resorted_tree = avl_tree_construct((avl_compare_t) avl_tree_compare_by_eval_number, NULL);
 
@@ -35824,6 +29848,8 @@ static void logger_biobj_finalize(logger_biobj_data_t *logger) {
       logger->precision_x, logger->precision_f, logger->log_discrete_as_int);
 
   avl_tree_destruct(resorted_tree);
+
+  coco_debug("Ended   logger_biobj_finalize()");
 }
 
 /**
@@ -35832,7 +29858,10 @@ static void logger_biobj_finalize(logger_biobj_data_t *logger) {
 static void logger_biobj_free(void *stuff) {
 
   logger_biobj_data_t *logger;
+  coco_observer_t *observer; /* The observer might not exist at this point */
   size_t i;
+
+  coco_debug("Started logger_biobj_free()");
 
   assert(stuff != NULL);
   logger = (logger_biobj_data_t *) stuff;
@@ -35850,24 +29879,59 @@ static void logger_biobj_free(void *stuff) {
 
   if (((logger->log_nondom_mode == LOG_NONDOM_ALL) || (logger->log_nondom_mode == LOG_NONDOM_FINAL)) &&
       (logger->adat_file != NULL)) {
-    fprintf(logger->adat_file, "%% evaluations = %lu\n", (unsigned long) logger->number_of_evaluations);
+    fprintf(logger->adat_file, "%% evaluations = %lu\n", (unsigned long) logger->num_func_evaluations);
     fclose(logger->adat_file);
     logger->adat_file = NULL;
+  }
+
+  if (logger->mdat_file != NULL) {
+    fclose(logger->mdat_file);
+    logger->mdat_file = NULL;
   }
 
   avl_tree_destruct(logger->archive_tree);
   avl_tree_destruct(logger->buffer_tree);
 
+  observer = logger->observer;
+  if ((observer != NULL) && (observer->is_active == 1)) {
+    if (observer->data != NULL) {
+      /* If the observer still exists (if it does not, observed_problem does not matter any longer) */
+      ((observer_biobj_data_t *)observer->data)->observed_problem = NULL;
+    }
+  }
+
+  coco_debug("Ended   logger_biobj_free()");
+
+}
+
+/*
+ * @brief Sets the pointer to the observer to NULL
+ *
+ * Has to be taken care of here due to
+ */
+static void logger_biobj_data_nullify_observer(void *stuff) {
+  logger_biobj_data_t *logger = (logger_biobj_data_t *) stuff;
+  logger->observer = NULL;
+}
+
+/**
+ * @brief Saves the information that the algorithm has restarted
+ */
+static void logger_biobj_signal_restart(coco_problem_t *problem) {
+
+  logger_biobj_data_t *logger = (logger_biobj_data_t *) coco_problem_transformed_get_data(problem);
+  assert(logger);
+
+  if (logger->num_func_evaluations > 0)
+    logger->algorithm_restarted = 1;
 }
 
 /**
  * @brief Initializes the biobjective logger.
  *
- * Copies all observer field values that are needed after initialization into logger field values for two
- * reasons:
- * - If the observer is deleted before the suite, the observer is not available anymore when the logger
- * is finalized.
- * - This reduces function calls.
+ * Copies all observer field values that are needed after initialization into logger field values
+ * because if the observer is deleted before the suite, the observer is not available anymore when
+ * the logger is finalized.
  */
 static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *inner_problem) {
 
@@ -35875,8 +29939,10 @@ static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *i
   logger_biobj_data_t *logger_data;
   observer_biobj_data_t *observer_data;
   const char nondom_folder_name[] = "archive";
-  char *path_name, *file_name = NULL;
+  char *path_name, *prefix, *file_name = NULL;
   size_t i;
+
+  coco_debug("Started logger_biobj()");
 
   if (inner_problem->number_of_objectives != 2) {
     coco_error("logger_biobj(): The bi-objective logger cannot log a problem with %d objective(s)",
@@ -35884,17 +29950,27 @@ static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *i
     return NULL; /* Never reached. */
   }
 
+  assert(observer != NULL);
+  observer_data = (observer_biobj_data_t *) observer->data;
+  assert(observer_data != NULL);
+
+  if (observer_data->observed_problem != NULL) {
+    coco_error("logger_biobj(): The observed problem must be closed before a new problem can be observed");
+  }
+
   logger_data = (logger_biobj_data_t *) coco_allocate_memory(sizeof(*logger_data));
 
-  logger_data->number_of_evaluations = 0;
+  logger_data->observer = observer;
+  logger_data->num_func_evaluations = 0;
+  logger_data->num_cons_evaluations = 0;
   logger_data->previous_evaluations = 0;
   logger_data->number_of_variables = inner_problem->number_of_variables;
   logger_data->number_of_integer_variables = inner_problem->number_of_integer_variables;
   logger_data->number_of_objectives = inner_problem->number_of_objectives;
   logger_data->suite_dep_instance = inner_problem->suite_dep_instance;
+  logger_data->algorithm_restarted = 0;
 
-  observer_data = (observer_biobj_data_t *) observer->data;
-  /* Copy values from the observes that you might need even if they do not exist any more */
+  /* Copy values from the observer that you might need even if it does not exist any more */
   logger_data->log_nondom_mode = observer_data->log_nondom_mode;
   logger_data->compute_indicators = observer_data->compute_indicators;
   logger_data->precision_x = observer->precision_x;
@@ -35962,11 +30038,392 @@ static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *i
 
   problem = coco_problem_transformed_allocate(inner_problem, logger_data, logger_biobj_free, observer->observer_name);
   problem->evaluate_function = logger_biobj_evaluate;
+  problem->recommend_solution = logger_biobj_recommend;
+
+  /* Initialize the file with recommendations */
+
+  /* Create the path to the file */
+  path_name = coco_allocate_string(COCO_PATH_MAX + 1);
+  memcpy(path_name, observer->result_folder, strlen(observer->result_folder) + 1);
+  coco_join_path(path_name, COCO_PATH_MAX, problem->problem_type, NULL);
+  coco_create_directory(path_name);
+
+  /* Construct file name */
+  prefix = coco_remove_from_string(problem->problem_id, "_i", "_d");
+  file_name = coco_strdupf("%s.mdat", prefix);
+  coco_join_path(path_name, COCO_PATH_MAX, file_name, NULL);
+  coco_free_memory(file_name);
+  coco_free_memory(prefix);
+
+  /* Open and initialize the recommendation file */
+  logger_data->mdat_file = fopen(path_name, "a");
+  if (logger_data->mdat_file == NULL) {
+    coco_error("logger_biobj() failed to open file '%s'.", path_name);
+    return NULL; /* Never reached */
+  }
+  coco_free_memory(path_name);
+
+  /* Output header information */
+  fprintf(logger_data->mdat_file, "%% instance = %lu, name = %s\n%% function evaluation | %lu objectives",
+      (unsigned long) inner_problem->suite_dep_instance,
+      inner_problem->problem_name,
+      (unsigned long) inner_problem->number_of_objectives);
+  if (inner_problem->number_of_constraints > 0)
+    fprintf(logger_data->mdat_file, " | %lu constraints", (unsigned long) inner_problem->number_of_constraints);
+  if (logger_data->log_vars)
+    fprintf(logger_data->mdat_file, " | %lu variables", (unsigned long) inner_problem->number_of_variables);
+  fprintf(logger_data->mdat_file, "\n");
+
+  coco_debug("Ended   logger_biobj()");
+
+  observer_data->observed_problem = problem;
+  return problem;
+}
+#line 537 "coco_observer.c"
+#line 1 "logger_rw.c"
+/**
+ * @file logger_rw.c
+ * @brief Implementation of the real-world logger.
+ *
+ * Can be used to log all (or just those that are better than the preceding) solutions with information
+ * about objectives, decision variables (optional) and constraints (optional). See observer_rw() for
+ * more information on the options. Produces one "txt" file for each problem function, dimension and
+ * instance.
+ *
+ * @note This logger can be used with single- and multi-objective problems, but in the multi-objective
+ * case, all solutions are always logged.
+ */
+
+#include <stdio.h>
+#include <string.h>
+#include <assert.h>
+
+#line 19 "logger_rw.c"
+#line 20 "logger_rw.c"
+
+#line 22 "logger_rw.c"
+#line 23 "logger_rw.c"
+#line 24 "logger_rw.c"
+#line 1 "observer_rw.c"
+/**
+ * @file observer_rw.c
+ * @brief Implementation of an observer for real-world problems.
+ */
+
+#line 7 "observer_rw.c"
+#line 8 "observer_rw.c"
+
+#line 10 "observer_rw.c"
+
+/** @brief Enum for denoting when the decision variables and constraints are logged. */
+typedef enum {
+  LOG_NEVER, LOG_LOW_DIM, LOG_ALWAYS
+} observer_rw_log_e;
+
+/**
+ * @brief The real-world observer data type.
+ */
+typedef struct {
+  observer_rw_log_e log_vars_mode;   /**< @brief When the decision variables are logged. */
+  observer_rw_log_e log_cons_mode;   /**< @brief When the constraints are logged. */
+  size_t low_dim_vars;               /**< @brief "Low dimension" for decision variables. */
+  size_t low_dim_cons;               /**< @brief "Low dimension" for constraints. */
+  int log_only_better;               /**< @brief Whether to log only solutions that are better than previous
+                                                 ones (only for the single-objective problems). */
+  int log_time;                      /**< @brief Whether to log time. */
+} observer_rw_data_t;
+
+static coco_problem_t *logger_rw(coco_observer_t *observer, coco_problem_t *problem);
+static void logger_rw_free(void *logger);
+
+/**
+ * @brief Initializes the observer for real-world problems.
+ *
+ * Possible options:
+ *
+ * - "log_variables: STRING" determines whether the decision variables are to be logged. STRING can take on
+ * the values "none" (don't output decision variables), "low_dim"(output decision variables only for
+ * dimensions lower or equal to low_dim_vars) and "all" (output all decision variables). The default value
+ * is "all".
+ *
+ * - "log_constraints: STRING" determines whether the constraints are to be logged. STRING can take on the
+ * values "none" (don't output constraints), "low_dim"(output constraints only for dimensions lower or equal
+ * to low_dim_cons) and "all" (output all constraints). The default value is "all".
+ *
+ * - "low_dim_vars: VALUE" determines the value used to define "low_dim" for decision variables. The default
+ * value is 10.
+ *
+ * - "low_dim_cons: VALUE" determines the value used to define "low_dim" for constraints. The default value
+ * is 10.
+ *
+ * - "log_only_better: 0/1" determines whether all solutions are logged (0, default) or only the ones that
+ * are better than previous ones (1). This is applicable only for the single-objective problems, where the
+ * default value is 0. For multi-objective problems, all solutions are always logged.
+ *
+ * - "log_time: 0/1" determines whether the time needed to evaluate each solution is logged (0) or not (1).
+ * The default value is 0.
+ */
+static void observer_rw(coco_observer_t *observer, const char *options, coco_option_keys_t **option_keys) {
+
+  observer_rw_data_t *observer_data;
+  char string_value[COCO_PATH_MAX + 1];
+
+  /* Sets the valid keys for rw observer options
+   * IMPORTANT: This list should be up-to-date with the code and the documentation */
+  const char *known_keys[] = { "log_variables", "log_constraints", "low_dim_vars", "low_dim_cons",
+      "log_only_better", "log_time" };
+  *option_keys = coco_option_keys_allocate(sizeof(known_keys) / sizeof(char *), known_keys);
+
+  observer_data = (observer_rw_data_t *) coco_allocate_memory(sizeof(*observer_data));
+
+  observer_data->log_vars_mode = LOG_ALWAYS;
+  if (coco_options_read_string(options, "log_variables", string_value) > 0) {
+    if (strcmp(string_value, "none") == 0)
+      observer_data->log_vars_mode = LOG_NEVER;
+    else if (strcmp(string_value, "all") == 0)
+      observer_data->log_vars_mode = LOG_ALWAYS;
+    else if (strcmp(string_value, "low_dim") == 0)
+      observer_data->log_vars_mode = LOG_LOW_DIM;
+  }
+
+  observer_data->log_cons_mode = LOG_ALWAYS;
+  if (coco_options_read_string(options, "log_constraints", string_value) > 0) {
+    if (strcmp(string_value, "none") == 0)
+      observer_data->log_cons_mode = LOG_NEVER;
+    else if (strcmp(string_value, "all") == 0)
+      observer_data->log_cons_mode = LOG_ALWAYS;
+    else if (strcmp(string_value, "low_dim") == 0)
+      observer_data->log_cons_mode = LOG_LOW_DIM;
+  }
+
+  if (coco_options_read_size_t(options, "low_dim_vars", &(observer_data->low_dim_vars)) == 0)
+    observer_data->low_dim_vars = 10;
+
+  if (coco_options_read_size_t(options, "low_dim_cons", &(observer_data->low_dim_cons)) == 0)
+    observer_data->low_dim_cons = 10;
+
+  if (coco_options_read_int(options, "log_only_better", &(observer_data->log_only_better)) == 0)
+    observer_data->log_only_better = 0;
+
+  if (coco_options_read_int(options, "log_time", &(observer_data->log_time)) == 0)
+    observer_data->log_time = 0;
+
+  observer->logger_allocate_function = logger_rw;
+  observer->logger_free_function = logger_rw_free;
+  observer->restart_function = NULL;
+  observer->data_free_function = NULL;
+  observer->data = observer_data;
+}
+#line 25 "logger_rw.c"
+
+/**
+ * @brief The rw logger data type.
+ *
+ * @note Some fields from the observers (coco_observer as well as observer_rw) need to be copied here
+ * because the observers can be deleted before the logger is finalized and we need these fields for
+ * finalization.
+ */
+typedef struct {
+  FILE *out_file;                /**< @brief File for logging. */
+  size_t num_func_evaluations;   /**< @brief The number of function evaluations performed so far. */
+  size_t num_cons_evaluations;   /**< @brief The number of evaluations of constraints performed so far. */
+
+  double best_value;             /**< @brief The best-so-far value. */
+  double current_value;          /**< @brief The current value. */
+
+  int log_vars;                  /**< @brief Whether to log the decision values. */
+  int log_cons;                  /**< @brief Whether to log the constraints. */
+  int log_only_better;           /**< @brief Whether to log only solutions that are better than previous ones. */
+  int log_time;                  /**< @brief Whether to log evaluation time. */
+
+  int precision_x;               /**< @brief Precision for outputting decision values. */
+  int precision_f;               /**< @brief Precision for outputting objective values. */
+  int precision_g;               /**< @brief Precision for outputting constraint values. */
+  int log_discrete_as_int;       /**< @brief Whether to output discrete variables in int or double format. */
+} logger_rw_data_t;
+
+/**
+ * @brief Evaluates the function and constraints and outputs the information according to the
+ * observer options.
+ */
+static void logger_rw_evaluate(coco_problem_t *problem, const double *x, double *y) {
+
+  logger_rw_data_t *logger;
+  coco_problem_t *inner_problem;
+  double *constraints = NULL;
+  size_t i;
+  int log_this_time = 1;
+  time_t start, end;
+
+  logger = (logger_rw_data_t *) coco_problem_transformed_get_data(problem);
+  inner_problem = coco_problem_transformed_get_inner_problem(problem);
+
+  /* Time the evaluations */
+  if (logger->log_time)
+    time(&start);
+
+  /* Evaluate the objective(s) */
+  coco_evaluate_function(inner_problem, x, y);
+  logger->num_func_evaluations++;
+
+  if (problem->number_of_objectives == 1)
+    logger->current_value = y[0];
+
+  /* Evaluate the constraints */
+  if (problem->number_of_constraints > 0) {
+    constraints = coco_allocate_vector(problem->number_of_constraints);
+    inner_problem->evaluate_constraint(inner_problem, x, constraints, 0);
+  }
+  logger->num_cons_evaluations = problem->evaluations_constraints;
+
+  /* Time the evaluations */
+  if (logger->log_time)
+    time(&end);
+
+  /* Log to the output file */
+  if ((problem->number_of_objectives == 1) && (logger->current_value < logger->best_value))
+    logger->best_value = logger->current_value;
+  else if (problem->number_of_objectives == 1)
+    log_this_time = !logger->log_only_better;
+  if ((logger->num_func_evaluations == 1) || log_this_time) {
+    fprintf(logger->out_file, "%lu\t", (unsigned long) logger->num_func_evaluations);
+    fprintf(logger->out_file, "%lu\t", (unsigned long) logger->num_cons_evaluations);
+    for (i = 0; i < problem->number_of_objectives; i++)
+      fprintf(logger->out_file, "%+.*e\t", logger->precision_f, y[i]);
+    if (logger->log_vars) {
+      for (i = 0; i < problem->number_of_variables; i++) {
+        if ((i < problem->number_of_integer_variables) && (logger->log_discrete_as_int))
+          fprintf(logger->out_file, "%d\t", coco_double_to_int(x[i]));
+        else
+          fprintf(logger->out_file, "%+.*e\t", logger->precision_x, x[i]);
+      }
+    }
+    if (logger->log_cons) {
+      for (i = 0; i < problem->number_of_constraints; i++)
+        fprintf(logger->out_file, "%+.*e\t", logger->precision_g, constraints[i]);
+    }
+    /* Log time in seconds */
+    if (logger->log_time)
+      fprintf(logger->out_file, "%.0f\t", difftime(end, start));
+    fprintf(logger->out_file, "\n");
+  }
+  fflush(logger->out_file);
+
+  if (problem->number_of_constraints > 0)
+    coco_free_memory(constraints);
+
+}
+
+/**
+ * @brief Frees the memory of the given rw logger.
+ */
+static void logger_rw_free(void *stuff) {
+
+  logger_rw_data_t *logger;
+
+  assert(stuff != NULL);
+  logger = (logger_rw_data_t *) stuff;
+
+  if (logger->out_file != NULL) {
+    fclose(logger->out_file);
+    logger->out_file = NULL;
+  }
+}
+
+/**
+ * @brief Initializes the rw logger.
+ *
+ * Copies all observer field values that are needed after initialization into logger field values for two
+ * reasons:
+ * - If the observer is deleted before the suite, the observer is not available anymore when the logger
+ * is finalized.
+ * - This reduces function calls.
+ */
+static coco_problem_t *logger_rw(coco_observer_t *observer, coco_problem_t *inner_problem) {
+
+  coco_problem_t *problem;
+  logger_rw_data_t *logger_data;
+  observer_rw_data_t *observer_data;
+  char *path_name, *file_name = NULL;
+
+  logger_data = (logger_rw_data_t *) coco_allocate_memory(sizeof(*logger_data));
+  logger_data->num_func_evaluations = 0;
+  logger_data->num_cons_evaluations = 0;
+
+  observer_data = (observer_rw_data_t *) observer->data;
+  /* Copy values from the observes that you might need even if they do not exist any more */
+  logger_data->precision_x = observer->precision_x;
+  logger_data->precision_f = observer->precision_f;
+  logger_data->precision_g = observer->precision_g;
+  logger_data->log_discrete_as_int = observer->log_discrete_as_int;
+
+  if (((observer_data->log_vars_mode == LOG_LOW_DIM) &&
+      (inner_problem->number_of_variables > observer_data->low_dim_vars))
+      || (observer_data->log_vars_mode == LOG_NEVER))
+    logger_data->log_vars = 0;
+  else
+    logger_data->log_vars = 1;
+
+  if (((observer_data->log_cons_mode == LOG_LOW_DIM) &&
+      (inner_problem->number_of_constraints > observer_data->low_dim_cons))
+      || (observer_data->log_cons_mode == LOG_NEVER)
+      || (inner_problem->number_of_constraints == 0))
+    logger_data->log_cons = 0;
+  else
+    logger_data->log_cons = 1;
+
+  logger_data->log_only_better = (observer_data->log_only_better) &&
+      (inner_problem->number_of_objectives == 1);
+  logger_data->log_time = observer_data->log_time;
+
+  logger_data->best_value = DBL_MAX;
+  logger_data->current_value = DBL_MAX;
+
+  /* Construct file name */
+  path_name = coco_allocate_string(COCO_PATH_MAX + 1);
+  memcpy(path_name, observer->result_folder, strlen(observer->result_folder) + 1);
+  coco_create_directory(path_name);
+  file_name = coco_strdupf("%s_rw.txt", coco_problem_get_id(inner_problem));
+  coco_join_path(path_name, COCO_PATH_MAX, file_name, NULL);
+
+  /* Open and initialize the output file */
+  logger_data->out_file = fopen(path_name, "a");
+  if (logger_data->out_file == NULL) {
+    coco_error("logger_rw() failed to open file '%s'.", path_name);
+    return NULL; /* Never reached */
+  }
+  coco_free_memory(path_name);
+  coco_free_memory(file_name);
+
+  /* Output header information */
+  fprintf(logger_data->out_file, "\n%% suite = '%s', problem_id = '%s', problem_name = '%s', coco_version = '%s'\n",
+          coco_problem_get_suite(inner_problem)->suite_name, coco_problem_get_id(inner_problem),
+          coco_problem_get_name(inner_problem), coco_version);
+  fprintf(logger_data->out_file, "%% f-evaluations | g-evaluations | %lu objective",
+      (unsigned long) inner_problem->number_of_objectives);
+  if (inner_problem->number_of_objectives > 1)
+    fprintf(logger_data->out_file, "s");
+  if (logger_data->log_vars)
+    fprintf(logger_data->out_file, " | %lu variable",
+        (unsigned long) inner_problem->number_of_variables);
+  if (inner_problem->number_of_variables > 1)
+    fprintf(logger_data->out_file, "s");
+  if (logger_data->log_cons)
+    fprintf(logger_data->out_file, " | %lu constraint",
+        (unsigned long) inner_problem->number_of_constraints);
+  if (inner_problem->number_of_constraints > 1)
+    fprintf(logger_data->out_file, "s");
+  if (logger_data->log_time)
+    fprintf(logger_data->out_file, " | evaluation time (s)");
+  fprintf(logger_data->out_file, "\n");
+
+  problem = coco_problem_transformed_allocate(inner_problem, logger_data, logger_rw_free, observer->observer_name);
+  problem->evaluate_function = logger_rw_evaluate;
 
   return problem;
 }
-#line 358 "code-experiments/src/coco_observer.c"
-#line 1 "code-experiments/src/logger_toy.c"
+#line 538 "coco_observer.c"
+#line 1 "logger_toy.c"
 /**
  * @file logger_toy.c
  * @brief Implementation of the toy logger.
@@ -35978,19 +30435,19 @@ static coco_problem_t *logger_biobj(coco_observer_t *observer, coco_problem_t *i
 #include <stdio.h>
 #include <assert.h>
 
-#line 13 "code-experiments/src/logger_toy.c"
+#line 13 "logger_toy.c"
 
-#line 15 "code-experiments/src/logger_toy.c"
-#line 16 "code-experiments/src/logger_toy.c"
-#line 17 "code-experiments/src/logger_toy.c"
-#line 1 "code-experiments/src/observer_toy.c"
+#line 15 "logger_toy.c"
+#line 16 "logger_toy.c"
+#line 17 "logger_toy.c"
+#line 1 "observer_toy.c"
 /**
  * @file observer_toy.c
  * @brief Implementation of the toy observer.
  */
 
-#line 7 "code-experiments/src/observer_toy.c"
-#line 8 "code-experiments/src/observer_toy.c"
+#line 7 "observer_toy.c"
+#line 8 "observer_toy.c"
 
 static coco_problem_t *logger_toy(coco_observer_t *observer, coco_problem_t *problem);
 static void logger_toy_free(void *logger);
@@ -36061,20 +30518,21 @@ static void observer_toy(coco_observer_t *observer, const char *options, coco_op
 
   observer->logger_allocate_function = logger_toy;
   observer->logger_free_function = logger_toy_free;
+  observer->restart_function = NULL;
   observer->data_free_function = observer_toy_free;
   observer->data = observer_data;
 }
-#line 18 "code-experiments/src/logger_toy.c"
+#line 18 "logger_toy.c"
 
 /**
  * @brief The toy logger data type.
  */
 typedef struct {
-  FILE *log_file;                    /**< @brief Pointer to the file already prepared for logging. */
-  coco_observer_targets_t *targets;  /**< @brief Triggers based on target values. */
-  size_t number_of_evaluations;      /**< @brief The number of evaluations performed so far. */
-  int precision_x;                   /**< @brief Precision for outputting decision values. */
-  int precision_f;                   /**< @brief Precision for outputting objective values. */
+  FILE *log_file;                        /**< @brief Pointer to the file already prepared for logging. */
+  coco_observer_log_targets_t *targets;  /**< @brief Triggers based on logarithmic target values. */
+  size_t number_of_evaluations;          /**< @brief The number of evaluations performed so far. */
+  int precision_x;                       /**< @brief Precision for outputting decision values. */
+  int precision_f;                       /**< @brief Precision for outputting objective values. */
 } logger_toy_data_t;
 
 /**
@@ -36107,7 +30565,7 @@ static void logger_toy_evaluate(coco_problem_t *problem, const double *x, double
   logger->number_of_evaluations++;
 
   /* Output the solution when a new target that has been hit */
-  if (coco_observer_targets_trigger(logger->targets, y[0])) {
+  if (coco_observer_log_targets_trigger(logger->targets, y[0])) {
     fprintf(logger->log_file, "%lu\t%.*e\t%.*e", (unsigned long) logger->number_of_evaluations,
     		logger->precision_f, y[0], logger->precision_f, logger->targets->value);
     for (i = 0; i < problem->number_of_variables; i++) {
@@ -36136,7 +30594,7 @@ static coco_problem_t *logger_toy(coco_observer_t *observer, coco_problem_t *inn
   /* Initialize the logger_toy_data_t object instance */
   logger_data = (logger_toy_data_t *) coco_allocate_memory(sizeof(*logger_data));
   logger_data->number_of_evaluations = 0;
-  logger_data->targets = coco_observer_targets(observer->number_target_triggers, observer->target_precision);
+  logger_data->targets = coco_observer_log_targets(observer->number_target_triggers, observer->log_target_precision);
   logger_data->log_file = ((observer_toy_data_t *) observer->data)->log_file;
   logger_data->precision_x = observer->precision_x;
   logger_data->precision_f = observer->precision_f;
@@ -36155,503 +30613,265 @@ static coco_problem_t *logger_toy(coco_observer_t *observer, coco_problem_t *inn
 
   return problem;
 }
-#line 359 "code-experiments/src/coco_observer.c"
-#line 1 "code-experiments/src/logger_rw.c"
-/**
- * @file logger_rw.c
- * @brief Implementation of the real-world logger.
- *
- * Can be used to log all (or just those that are better than the preceding) solutions with information
- * about objectives, decision variables (optional) and constraints (optional). See observer_rw() for
- * more information on the options. Produces one "txt" file for each problem function, dimension and
- * instance.
- *
- * @note This logger can be used with single- and multi-objective problems, but in the multi-objective
- * case, all solutions are always logged.
- */
-
-#include <stdio.h>
-#include <string.h>
-#include <assert.h>
-
-#line 19 "code-experiments/src/logger_rw.c"
-#line 20 "code-experiments/src/logger_rw.c"
-
-#line 22 "code-experiments/src/logger_rw.c"
-#line 23 "code-experiments/src/logger_rw.c"
-#line 24 "code-experiments/src/logger_rw.c"
-#line 1 "code-experiments/src/observer_rw.c"
-/**
- * @file observer_rw.c
- * @brief Implementation of an observer for real-world problems.
- */
-
-#line 7 "code-experiments/src/observer_rw.c"
-#line 8 "code-experiments/src/observer_rw.c"
-
-#line 10 "code-experiments/src/observer_rw.c"
-
-/** @brief Enum for denoting when the decision variables and constraints are logged. */
-typedef enum {
-  LOG_NEVER, LOG_LOW_DIM, LOG_ALWAYS
-} observer_rw_log_e;
+#line 539 "coco_observer.c"
 
 /**
- * @brief The real-world observer data type.
- */
-typedef struct {
-  observer_rw_log_e log_vars_mode;   /**< @brief When the decision variables are logged. */
-  observer_rw_log_e log_cons_mode;   /**< @brief When the constraints are logged. */
-  size_t low_dim_vars;               /**< @brief "Low dimension" for decision variables. */
-  size_t low_dim_cons;               /**< @brief "Low dimension" for constraints. */
-  int log_only_better;               /**< @brief Whether to log only solutions that are better than previous
-                                                 ones (only for the single-objective problems). */
-  int log_time;                      /**< @brief Whether to log time. */
-} observer_rw_data_t;
-
-static coco_problem_t *logger_rw(coco_observer_t *observer, coco_problem_t *problem);
-static void logger_rw_free(void *logger);
-
-/**
- * @brief Initializes the observer for real-world problems.
- *
- * Possible options:
- *
- * - "log_variables: STRING" determines whether the decision variables are to be logged. STRING can take on
- * the values "none" (don't output decision variables), "low_dim"(output decision variables only for
- * dimensions lower or equal to low_dim_vars) and "all" (output all decision variables). The default value
- * is "all".
- *
- * - "log_constraints: STRING" determines whether the constraints are to be logged. STRING can take on the
- * values "none" (don't output constraints), "low_dim"(output constraints only for dimensions lower or equal
- * to low_dim_cons) and "all" (output all constraints). The default value is "all".
- *
- * - "low_dim_vars: VALUE" determines the value used to define "low_dim" for decision variables. The default
- * value is 10.
- *
- * - "low_dim_cons: VALUE" determines the value used to define "low_dim" for constraints. The default value
- * is 10.
- *
- * - "log_only_better: 0/1" determines whether all solutions are logged (0) or only the ones that are better
- * than previous ones (1). This is applicable only for the single-objective problems, where the default value
- * is 0. For multi-objective problems, all solutions are always logged.
- *
- * - "log_time: 0/1" determines whether the time needed to evaluate each solution is logged (0) or not (1).
- * The default value is 0.
- */
-static void observer_rw(coco_observer_t *observer, const char *options, coco_option_keys_t **option_keys) {
-
-  observer_rw_data_t *observer_data;
-  char string_value[COCO_PATH_MAX + 1];
-
-  /* Sets the valid keys for rw observer options
-   * IMPORTANT: This list should be up-to-date with the code and the documentation */
-  const char *known_keys[] = { "log_variables", "log_constraints", "low_dim_vars", "low_dim_cons",
-      "log_only_better", "log_time" };
-  *option_keys = coco_option_keys_allocate(sizeof(known_keys) / sizeof(char *), known_keys);
-
-  observer_data = (observer_rw_data_t *) coco_allocate_memory(sizeof(*observer_data));
-
-  observer_data->log_vars_mode = LOG_ALWAYS;
-  if (coco_options_read_string(options, "log_variables", string_value) > 0) {
-    if (strcmp(string_value, "none") == 0)
-      observer_data->log_vars_mode = LOG_NEVER;
-    else if (strcmp(string_value, "all") == 0)
-      observer_data->log_vars_mode = LOG_ALWAYS;
-    else if (strcmp(string_value, "low_dim") == 0)
-      observer_data->log_vars_mode = LOG_LOW_DIM;
-  }
-
-  observer_data->log_cons_mode = LOG_ALWAYS;
-  if (coco_options_read_string(options, "log_constraints", string_value) > 0) {
-    if (strcmp(string_value, "none") == 0)
-      observer_data->log_cons_mode = LOG_NEVER;
-    else if (strcmp(string_value, "all") == 0)
-      observer_data->log_cons_mode = LOG_ALWAYS;
-    else if (strcmp(string_value, "low_dim") == 0)
-      observer_data->log_cons_mode = LOG_LOW_DIM;
-  }
-
-  if (coco_options_read_size_t(options, "low_dim_vars", &(observer_data->low_dim_vars)) == 0)
-    observer_data->low_dim_vars = 10;
-
-  if (coco_options_read_size_t(options, "low_dim_cons", &(observer_data->low_dim_cons)) == 0)
-    observer_data->low_dim_cons = 10;
-
-  if (coco_options_read_int(options, "log_only_better", &(observer_data->log_only_better)) == 0)
-    observer_data->log_only_better = 0;
-
-  if (coco_options_read_int(options, "log_time", &(observer_data->log_time)) == 0)
-    observer_data->log_time = 0;
-
-  observer->logger_allocate_function = logger_rw;
-  observer->logger_free_function = logger_rw_free;
-  observer->data_free_function = NULL;
-  observer->data = observer_data;
-}
-#line 25 "code-experiments/src/logger_rw.c"
-
-/**
- * @brief The rw logger data type.
- *
- * @note Some fields from the observers (coco_observer as well as observer_rw) need to be copied here
- * because the observers can be deleted before the logger is finalized and we need these fields for
- * finalization.
- */
-typedef struct {
-  FILE *out_file;                /**< @brief File for logging. */
-  size_t number_of_evaluations;  /**< @brief The number of evaluations performed so far. */
-
-  double best_value;             /**< @brief The best-so-far value. */
-  double current_value;          /**< @brief The current value. */
-
-  int log_vars;                  /**< @brief Whether to log the decision values. */
-  int log_cons;                  /**< @brief Whether to log the constraints. */
-  int log_only_better;           /**< @brief Whether to log only solutions that are better than previous ones. */
-  int log_time;                  /**< @brief Whether to log evaluation time. */
-
-  int precision_x;               /**< @brief Precision for outputting decision values. */
-  int precision_f;               /**< @brief Precision for outputting objective values. */
-  int precision_g;               /**< @brief Precision for outputting constraint values. */
-  int log_discrete_as_int;       /**< @brief Whether to output discrete variables in int or double format. */
-} logger_rw_data_t;
-
-/**
- * @brief Evaluates the function and constraints and outputs the information according to the
- * observer options.
- */
-static void logger_rw_evaluate(coco_problem_t *problem, const double *x, double *y) {
-
-  logger_rw_data_t *logger;
-  coco_problem_t *inner_problem;
-  double *constraints = NULL;
-  size_t i;
-  int log_this_time = 1;
-  time_t start, end;
-
-  logger = (logger_rw_data_t *) coco_problem_transformed_get_data(problem);
-  inner_problem = coco_problem_transformed_get_inner_problem(problem);
-
-  /* Time the evaluations */
-  if (logger->log_time)
-    time(&start);
-
-  /* Evaluate the objective(s) */
-  coco_evaluate_function(inner_problem, x, y);
-  logger->number_of_evaluations++;
-  if (problem->number_of_objectives == 1)
-    logger->current_value = y[0];
-
-  /* Evaluate the constraints */
-  if (problem->number_of_constraints > 0) {
-    constraints = coco_allocate_vector(problem->number_of_constraints);
-    inner_problem->evaluate_constraint(inner_problem, x, constraints);
-  }
-
-  /* Time the evaluations */
-  if (logger->log_time)
-    time(&end);
-
-  /* Log to the output file */
-  if ((problem->number_of_objectives == 1) && (logger->current_value < logger->best_value))
-    logger->best_value = logger->current_value;
-  else
-    log_this_time = !logger->log_only_better;
-  if (log_this_time) {
-    fprintf(logger->out_file, "%lu\t", (unsigned long) logger->number_of_evaluations);
-    for (i = 0; i < problem->number_of_objectives; i++)
-      fprintf(logger->out_file, "%.*e\t", logger->precision_f, y[i]);
-    if (logger->log_vars) {
-      for (i = 0; i < problem->number_of_variables; i++) {
-        if ((i < problem->number_of_integer_variables) && (logger->log_discrete_as_int))
-          fprintf(logger->out_file, " %d", coco_double_to_int(x[i]));
-        fprintf(logger->out_file, "%.*e\t", logger->precision_x, x[i]);
-      }
-    }
-    if (logger->log_cons) {
-      for (i = 0; i < problem->number_of_constraints; i++)
-        fprintf(logger->out_file, "%.*e\t", logger->precision_g, constraints[i]);
-    }
-    /* Log time in seconds */
-    if (logger->log_time)
-      fprintf(logger->out_file, "%.0f\t", difftime(end, start));
-    fprintf(logger->out_file, "\n");
-  }
-  fflush(logger->out_file);
-
-  if (problem->number_of_constraints > 0)
-    coco_free_memory(constraints);
-}
-
-/**
- * @brief Frees the memory of the given rw logger.
- */
-static void logger_rw_free(void *stuff) {
-
-  logger_rw_data_t *logger;
-
-  assert(stuff != NULL);
-  logger = (logger_rw_data_t *) stuff;
-
-  if (logger->out_file != NULL) {
-    fclose(logger->out_file);
-    logger->out_file = NULL;
-  }
-}
-
-/**
- * @brief Initializes the rw logger.
- *
- * Copies all observer field values that are needed after initialization into logger field values for two
- * reasons:
- * - If the observer is deleted before the suite, the observer is not available anymore when the logger
- * is finalized.
- * - This reduces function calls.
- */
-static coco_problem_t *logger_rw(coco_observer_t *observer, coco_problem_t *inner_problem) {
-
-  coco_problem_t *problem;
-  logger_rw_data_t *logger_data;
-  observer_rw_data_t *observer_data;
-  char *path_name, *file_name = NULL;
-
-  logger_data = (logger_rw_data_t *) coco_allocate_memory(sizeof(*logger_data));
-  logger_data->number_of_evaluations = 0;
-
-  observer_data = (observer_rw_data_t *) observer->data;
-  /* Copy values from the observes that you might need even if they do not exist any more */
-  logger_data->precision_x = observer->precision_x;
-  logger_data->precision_f = observer->precision_f;
-  logger_data->precision_g = observer->precision_g;
-  logger_data->log_discrete_as_int = observer->log_discrete_as_int;
-
-  if (((observer_data->log_vars_mode == LOG_LOW_DIM) &&
-      (inner_problem->number_of_variables > observer_data->low_dim_vars))
-      || (observer_data->log_vars_mode == LOG_NEVER))
-    logger_data->log_vars = 0;
-  else
-    logger_data->log_vars = 1;
-
-  if (((observer_data->log_cons_mode == LOG_LOW_DIM) &&
-      (inner_problem->number_of_constraints > observer_data->low_dim_cons))
-      || (observer_data->log_cons_mode == LOG_NEVER)
-      || (inner_problem->number_of_constraints == 0))
-    logger_data->log_cons = 0;
-  else
-    logger_data->log_cons = 1;
-
-  logger_data->log_only_better = (observer_data->log_only_better) &&
-      (inner_problem->number_of_objectives == 1);
-  logger_data->log_time = observer_data->log_time;
-
-  logger_data->best_value = DBL_MAX;
-  logger_data->current_value = DBL_MAX;
-
-  /* Construct file name */
-  path_name = coco_allocate_string(COCO_PATH_MAX + 1);
-  memcpy(path_name, observer->result_folder, strlen(observer->result_folder) + 1);
-  coco_create_directory(path_name);
-  file_name = coco_strdupf("%s_rw.txt", coco_problem_get_id(inner_problem));
-  coco_join_path(path_name, COCO_PATH_MAX, file_name, NULL);
-
-  /* Open and initialize the output file */
-  logger_data->out_file = fopen(path_name, "a");
-  if (logger_data->out_file == NULL) {
-    coco_error("logger_rw() failed to open file '%s'.", path_name);
-    return NULL; /* Never reached */
-  }
-  coco_free_memory(path_name);
-  coco_free_memory(file_name);
-
-  /* Output header information */
-  fprintf(logger_data->out_file, "\n%% suite = '%s', problem_id = '%s', problem_name = '%s', coco_version = '%s'\n",
-          coco_problem_get_suite(inner_problem)->suite_name, coco_problem_get_id(inner_problem),
-          coco_problem_get_name(inner_problem), coco_version);
-  fprintf(logger_data->out_file, "%% evaluation | %lu objective",
-      (unsigned long) inner_problem->number_of_objectives);
-  if (inner_problem->number_of_objectives > 1)
-    fprintf(logger_data->out_file, "s");
-  if (logger_data->log_vars)
-    fprintf(logger_data->out_file, " | %lu variable",
-        (unsigned long) inner_problem->number_of_variables);
-  if (inner_problem->number_of_variables > 1)
-    fprintf(logger_data->out_file, "s");
-  if (logger_data->log_cons)
-    fprintf(logger_data->out_file, " | %lu constraint",
-        (unsigned long) inner_problem->number_of_constraints);
-  if (inner_problem->number_of_constraints > 1)
-    fprintf(logger_data->out_file, "s");
-  if (logger_data->log_time)
-    fprintf(logger_data->out_file, " | evaluation time (s)");
-  fprintf(logger_data->out_file, "\n");
-
-  problem = coco_problem_transformed_allocate(inner_problem, logger_data, logger_rw_free, observer->observer_name);
-  problem->evaluate_function = logger_rw_evaluate;
-
-  return problem;
-}
-#line 360 "code-experiments/src/coco_observer.c"
-
-/**
- * Currently, three observers are supported:
- * - "bbob" is the observer for single-objective (both noisy and noiseless) problems with known optima, which
- * creates *.info, *.dat, *.tdat and *.rdat files and logs the distance to the optimum.
- * - "bbob-biobj" is the observer for bi-objective problems, which creates *.info, *.dat and *.tdat files for
- * the given indicators, as well as an archive folder with *.adat files containing nondominated solutions.
+ * Currently, four observers are supported:
+ * - "bbob" is the observer for single-objective (both noisy and noiseless)
+ * problems with known optima, which creates *.info, *.dat, *.tdat and *.rdat
+ * files and logs the distance to the optimum.
+ * - "bbob-biobj" is the observer for bi-objective problems, which creates
+ * *.info, *.dat and *.tdat files for the given indicators, as well as an
+ * archive folder with *.adat files containing nondominated solutions.
+ * - "rw" is an observer for single- and bi-objective real-world problems that
+ * logs all information (can be configured to long only some information) and
+ * produces *.txt files (not readable by post-processing).
  * - "toy" is a simple observer that logs when a target has been hit.
  *
- * @param observer_name A string containing the name of the observer. Currently supported observer names are
- * "bbob", "bbob-biobj", "toy". Strings "no_observer", "" or NULL return NULL.
- * @param observer_options A string of pairs "key: value" used to pass the options to the observer. Some
- * observer options are general, while others are specific to some observers. Here we list only the general
- * options, see observer_bbob, observer_biobj and observer_toy for options of the specific observers.
- * - "result_folder: NAME" determines the folder within the "exdata" folder into which the results will be
- * output. If the folder with the given name already exists, first NAME_001 will be tried, then NAME_002 and
- * so on. The default value is "default".
- * - "algorithm_name: NAME", where NAME is a short name of the algorithm that will be used in plots (no
- * spaces are allowed). The default value is "ALG".
- * - "algorithm_info: STRING" stores the description of the algorithm. If it contains spaces, it must be
- * surrounded by double quotes. The default value is "" (no description).
- * - "number_target_triggers: VALUE" defines the number of targets between each 10**i and 10**(i+1)
- * (equally spaced in the logarithmic scale) that trigger logging. The default value is 100.
- * - "target_precision: VALUE" defines the precision used for targets (there are no targets for
- * abs(values) < target_precision). The default value is 1e-8.
- * - "number_evaluation_triggers: VALUE" defines the number of evaluations to be logged between each 10**i
- * and 10**(i+1). The default value is 20.
- * - "base_evaluation_triggers: VALUES" defines the base evaluations used to produce an additional
- * evaluation-based logging. The numbers of evaluations that trigger logging are every
- * base_evaluation * dimension * (10**i). For example, if base_evaluation_triggers = "1,2,5", the logger will
- * be triggered by evaluations dim*1, dim*2, dim*5, 10*dim*1, 10*dim*2, 10*dim*5, 100*dim*1, 100*dim*2,
- * 100*dim*5, ... The default value is "1,2,5".
- * - "precision_x: VALUE" defines the precision used when outputting variables and corresponds to the number
- * of digits to be printed after the decimal point. The default value is 8.
- * - "precision_f: VALUE" defines the precision used when outputting f values and corresponds to the number of
- * digits to be printed after the decimal point. The default value is 15.
- * - "precision_g: VALUE" defines the precision used when outputting constraints and corresponds to the number
- * of digits to be printed after the decimal point. The default value is 3.
- * - "log_discrete_as_int: VALUE" determines whether the values of integer variables (in mixed-integer problems)
- * are logged as integers (1) or not (0 - in this case they are logged as doubles). The default value is 0.
+ * @param observer_name A string containing the name of the observer. Currently
+ * supported observer names are "bbob", "bbob-biobj", "toy". Strings
+ * "no_observer", "" or NULL return NULL.
+ * @param observer_options A string of pairs "key: value" used to pass the
+ * options to the observer. Some observer options are general, while others are
+ * specific to some observers. Here we list only the general options, see
+ * observer_bbob, observer_biobj and observer_toy for options of the specific
+ * observers.
+ * - "outer_folder: NAME" determines the outer folder for the experiment. The
+ * default value is "exdata" (relative to the current folder). Absolute paths
+ * are also allowed.
+ * - "result_folder: NAME" determines the folder within the "exdata" folder into
+ * which the results will be output. If the folder with the given name already
+ * exists, first NAME_001 will be tried, then NAME_002 and so on. The default
+ * value is "default".
+ * - "algorithm_name: NAME", where NAME is a short name of the algorithm that
+ * will be used in plots (no spaces are allowed). The default value is "ALG".
+ * - "algorithm_info: STRING" stores the description of the algorithm. If it
+ * contains spaces, it must be surrounded by double quotes. The default value is
+ * "" (no description).
+ * - "number_target_triggers: VALUE" defines the number of targets between each
+ * 10**i and 10**(i+1) (equally spaced in the logarithmic scale) that trigger
+ * logging. The default value is 10.
+ * - "log_target_precision: VALUE" defines the precision used for logarithmic
+ * targets (there are no targets for abs(values) < log_target_precision). The
+ * default value is 1e-8.
+ * - "lin_target_precision: VALUE" defines the precision used for linear
+ * targets. The default value is 1e-5.
+ * - "number_evaluation_triggers: VALUE" defines the number of evaluations to be
+ * logged between each 10**i and 10**(i+1). The default value is 20.
+ * - "base_evaluation_triggers: VALUES" defines the base evaluations used to
+ * produce an additional evaluation-based logging. The numbers of evaluations
+ * that trigger logging are every base_evaluation * dimension * (10**i). For
+ * example, if base_evaluation_triggers = "1,2,5", the logger will be triggered
+ * by evaluations dim*1, dim*2, dim*5, 10*dim*1, 10*dim*2, 10*dim*5, 100*dim*1,
+ * 100*dim*2, 100*dim*5, ... The default value is "1,2,5".
+ * - "precision_x: VALUE" defines the precision used when outputting variables
+ * and corresponds to the number of digits to be printed after the decimal
+ * point. The default value is 8.
+ * - "precision_f: VALUE" defines the precision used when outputting f values
+ * and corresponds to the number of digits to be printed after the decimal
+ * point. The default value is 15.
+ * - "precision_g: VALUE" defines the precision used when outputting constraints
+ * and corresponds to the number of digits to be printed after the decimal
+ * point. The default value is 3.
+ * - "log_discrete_as_int: VALUE" determines whether the values of integer
+ * variables (in mixed-integer problems) are logged as integers (1) or not (0 -
+ * in this case they are logged as doubles). The default value is 0.
  *
- * @return The constructed observer object or NULL if observer_name equals NULL, "" or "no_observer".
+ * @return The constructed observer object or NULL if observer_name equals NULL,
+ * "" or "no_observer".
  */
-coco_observer_t *coco_observer(const char *observer_name, const char *observer_options) {
+coco_observer_t *coco_observer(const char *observer_name,
+                               const char *observer_options) {
 
   coco_observer_t *observer;
-  char *path, *result_folder, *algorithm_name, *algorithm_info;
-  const char *outer_folder_name = "exdata";
+  char *path, *outer_folder, *result_folder, *algorithm_name, *algorithm_info;
   int precision_x, precision_f, precision_g, log_discrete_as_int;
 
   size_t number_target_triggers;
   size_t number_evaluation_triggers;
-  double target_precision;
+  double log_target_precision, lin_target_precision;
   char *base_evaluation_triggers;
 
-  coco_option_keys_t *known_option_keys, *given_option_keys, *additional_option_keys, *redundant_option_keys;
+  coco_option_keys_t *known_option_keys, *given_option_keys,
+      *additional_option_keys, *redundant_option_keys;
 
   /* Sets the valid keys for observer options
-   * IMPORTANT: This list should be up-to-date with the code and the documentation */
-  const char *known_keys[] = { "result_folder", "algorithm_name", "algorithm_info",
-      "number_target_triggers", "target_precision", "number_evaluation_triggers", "base_evaluation_triggers",
-      "precision_x", "precision_f", "precision_g", "log_discrete_as_int" };
+   * IMPORTANT: This list should be up-to-date with the code and the
+   * documentation */
+  const char *known_keys[] = {"outer_folder",
+                              "result_folder",
+                              "algorithm_name",
+                              "algorithm_info",
+                              "number_target_triggers",
+                              "log_target_precision",
+                              "lin_target_precision",
+                              "number_evaluation_triggers",
+                              "base_evaluation_triggers",
+                              "precision_x",
+                              "precision_f",
+                              "precision_g",
+                              "log_discrete_as_int"};
   additional_option_keys = NULL; /* To be set by the chosen observer */
 
   if (0 == strcmp(observer_name, "no_observer")) {
     return NULL;
   } else if (strlen(observer_name) == 0) {
-    coco_warning("Empty observer_name has no effect. To prevent this warning use 'no_observer' instead");
+    coco_warning("coco_observer(): An empty observer_name has no effect. To "
+                 "prevent this warning use 'no_observer' instead");
     return NULL;
   }
 
+  outer_folder = coco_allocate_string(COCO_PATH_MAX + 1);
   result_folder = coco_allocate_string(COCO_PATH_MAX + 1);
   algorithm_name = coco_allocate_string(COCO_PATH_MAX + 1);
   algorithm_info = coco_allocate_string(5 * COCO_PATH_MAX);
-  /* Read result_folder, algorithm_name and algorithm_info from the observer_options and use
-   * them to initialize the observer */
-  if (coco_options_read_string(observer_options, "result_folder", result_folder) == 0) {
+
+  if (coco_options_read_string(observer_options, "outer_folder",
+                               outer_folder) == 0) {
+    strcpy(outer_folder, "exdata");
+  }
+  if (coco_options_read_string(observer_options, "result_folder",
+                               result_folder) == 0) {
     strcpy(result_folder, "default");
   }
-  /* Create the result_folder inside the "exdata" folder */
+
+  /* Create the result_folder inside the outer folder */
   path = coco_allocate_string(COCO_PATH_MAX + 1);
-  memcpy(path, outer_folder_name, strlen(outer_folder_name) + 1);
+  memcpy(path, outer_folder, strlen(outer_folder) + 1);
   coco_join_path(path, COCO_PATH_MAX, result_folder, NULL);
   coco_create_unique_directory(&path);
   coco_info("Results will be output to folder %s", path);
+  coco_free_memory(outer_folder);
+  coco_free_memory(result_folder);
 
-  if (coco_options_read_string(observer_options, "algorithm_name", algorithm_name) == 0) {
+  if (coco_options_read_string(observer_options, "algorithm_name",
+                               algorithm_name) == 0) {
     strcpy(algorithm_name, "ALG");
   }
 
-  if (coco_options_read_string(observer_options, "algorithm_info", algorithm_info) == 0) {
+  if (coco_options_read_string(observer_options, "algorithm_info",
+                               algorithm_info) == 0) {
     strcpy(algorithm_info, "");
   }
 
   number_target_triggers = 100;
-  if (coco_options_read_size_t(observer_options, "number_target_triggers", &number_target_triggers) != 0) {
-    if (number_target_triggers == 0)
+  if (coco_options_read_size_t(observer_options, "number_target_triggers",
+                               &number_target_triggers) != 0) {
+    if (number_target_triggers < 0) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(number_target_triggers: %lu) ignored",
+                   number_target_triggers);
       number_target_triggers = 100;
+    }
   }
 
-  target_precision = 1e-8;
-  if (coco_options_read_double(observer_options, "target_precision", &target_precision) != 0) {
-    if ((target_precision > 1) || (target_precision <= 0))
-      target_precision = 1e-8;
+  log_target_precision = 1e-8;
+  if (coco_options_read_double(observer_options, "log_target_precision",
+                               &log_target_precision) != 0) {
+    if (log_target_precision <= 0) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(log_target_precision: %f) ignored",
+                   log_target_precision);
+      log_target_precision = 1e-8;
+    }
+  }
+
+  lin_target_precision = 1e-5;
+  if (coco_options_read_double(observer_options, "lin_target_precision",
+                               &lin_target_precision) != 0) {
+    if (lin_target_precision <= 0) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(lin_target_precision: %f) ignored",
+                   lin_target_precision);
+      lin_target_precision = 1e-5;
+    }
   }
 
   number_evaluation_triggers = 20;
-  if (coco_options_read_size_t(observer_options, "number_evaluation_triggers", &number_evaluation_triggers) != 0) {
-    if (number_evaluation_triggers < 4)
+  if (coco_options_read_size_t(observer_options, "number_evaluation_triggers",
+                               &number_evaluation_triggers) != 0) {
+    if (number_evaluation_triggers < 4) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(number_evaluation_triggers: %lu) ignored",
+                   number_evaluation_triggers);
       number_evaluation_triggers = 20;
+    }
   }
 
-  base_evaluation_triggers = coco_allocate_string(COCO_PATH_MAX);
-  if (coco_options_read_string(observer_options, "base_evaluation_triggers", base_evaluation_triggers) == 0) {
+  base_evaluation_triggers = coco_allocate_string(COCO_PATH_MAX + 1);
+  if (coco_options_read_string(observer_options, "base_evaluation_triggers",
+                               base_evaluation_triggers) == 0) {
     strcpy(base_evaluation_triggers, "1,2,5");
   }
 
   precision_x = 8;
-  if (coco_options_read_int(observer_options, "precision_x", &precision_x) != 0) {
-    if ((precision_x < 1) || (precision_x > 32))
+  if (coco_options_read_int(observer_options, "precision_x", &precision_x) !=
+      0) {
+    if ((precision_x < 1) || (precision_x > 32)) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(precision_x: %d) ignored",
+                   precision_x);
       precision_x = 8;
+    }
   }
 
   precision_f = 15;
-  if (coco_options_read_int(observer_options, "precision_f", &precision_f) != 0) {
-    if ((precision_f < 1) || (precision_f > 32))
+  if (coco_options_read_int(observer_options, "precision_f", &precision_f) !=
+      0) {
+    if ((precision_f < 1) || (precision_f > 32)) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(precision_f: %d) ignored",
+                   precision_f);
       precision_f = 15;
+    }
   }
 
   precision_g = 3;
-  if (coco_options_read_int(observer_options, "precision_g", &precision_g) != 0) {
-    if ((precision_g < 1) || (precision_g > 32))
+  if (coco_options_read_int(observer_options, "precision_g", &precision_g) !=
+      0) {
+    if ((precision_g < 1) || (precision_g > 32)) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(precision_g: %d) ignored",
+                   precision_g);
       precision_g = 3;
+    }
   }
 
   log_discrete_as_int = 0;
-  if (coco_options_read_int(observer_options, "log_discrete_as_int", &log_discrete_as_int) != 0) {
-    if ((log_discrete_as_int < 0) || (log_discrete_as_int > 1))
+  if (coco_options_read_int(observer_options, "log_discrete_as_int",
+                            &log_discrete_as_int) != 0) {
+    if ((log_discrete_as_int < 0) || (log_discrete_as_int > 1)) {
+      coco_warning("coco_observer(): Unsuitable observer option value "
+                   "(log_discrete_as_int: %d) ignored",
+                   log_discrete_as_int);
       log_discrete_as_int = 0;
+    }
   }
 
-  observer = coco_observer_allocate(path, observer_name, algorithm_name, algorithm_info,
-      number_target_triggers, target_precision, number_evaluation_triggers, base_evaluation_triggers,
-      precision_x, precision_f, precision_g, log_discrete_as_int);
+  observer = coco_observer_allocate(
+      path, observer_name, algorithm_name, algorithm_info,
+      number_target_triggers, log_target_precision, lin_target_precision,
+      number_evaluation_triggers, base_evaluation_triggers, precision_x,
+      precision_f, precision_g, log_discrete_as_int);
 
   coco_free_memory(path);
-  coco_free_memory(result_folder);
   coco_free_memory(algorithm_name);
   coco_free_memory(algorithm_info);
   coco_free_memory(base_evaluation_triggers);
 
-  /* Here each observer must have an entry - a call to a specific function that sets the additional_option_keys
-   * and the following observer fields:
+  /* Here each observer must have an entry - a call to a specific function that
+   * sets the additional_option_keys and the following observer fields:
    * - logger_allocate_function
    * - logger_free_function
+   * - restart_function
    * - data_free_function
    * - data */
   if (0 == strcmp(observer_name, "toy")) {
     observer_toy(observer, observer_options, &additional_option_keys);
   } else if (0 == strcmp(observer_name, "bbob")) {
     observer_bbob(observer, observer_options, &additional_option_keys);
+  } else if (0 == strcmp(observer_name, "bbob-old")) {
+    observer_bbob_old(observer, observer_options, &additional_option_keys);
   } else if (0 == strcmp(observer_name, "bbob-biobj")) {
     observer_biobj(observer, observer_options, &additional_option_keys);
   } else if (0 == strcmp(observer_name, "bbob-biobj-ext")) {
@@ -36666,26 +30886,32 @@ coco_observer_t *coco_observer(const char *observer_name, const char *observer_o
     observer_biobj(observer, observer_options, &additional_option_keys);
   } else if (0 == strcmp(observer_name, "rw")) {
     observer_rw(observer, observer_options, &additional_option_keys);
+  } else if (0 == strcmp(observer_name, "bbob-noisy")) {
+    observer_bbob(observer, observer_options, &additional_option_keys);
   } else {
     coco_observer_free(observer);
-    coco_warning("Unknown observer!");
+    coco_warning("coco_observer(): Unknown observer %s!", observer_name);
     return NULL;
   }
 
   /* Check for redundant option keys */
-  known_option_keys = coco_option_keys_allocate(sizeof(known_keys) / sizeof(char *), known_keys);
+  known_option_keys = coco_option_keys_allocate(
+      sizeof(known_keys) / sizeof(char *), known_keys);
   coco_option_keys_add(&known_option_keys, additional_option_keys);
   given_option_keys = coco_option_keys(observer_options);
 
   if (given_option_keys) {
-    redundant_option_keys = coco_option_keys_get_redundant(known_option_keys, given_option_keys);
+    redundant_option_keys =
+        coco_option_keys_get_redundant(known_option_keys, given_option_keys);
 
     if ((redundant_option_keys != NULL) && (redundant_option_keys->count > 0)) {
-      /* Warn the user that some of given options are being ignored and output the valid options */
-      char *output_redundant = coco_option_keys_get_output_string(redundant_option_keys,
+      /* Warn the user that some of given options are being ignored and output
+       * the valid options */
+      char *output_redundant = coco_option_keys_get_output_string(
+          redundant_option_keys,
           "coco_observer(): Some keys in observer options were ignored:\n");
-      char *output_valid = coco_option_keys_get_output_string(known_option_keys,
-          "Valid keys for observer options are:\n");
+      char *output_valid = coco_option_keys_get_output_string(
+          known_option_keys, "Valid keys for observer options are:\n");
       coco_warning("%s%s", output_redundant, output_valid);
       coco_free_memory(output_redundant);
       coco_free_memory(output_valid);
@@ -36701,22 +30927,24 @@ coco_observer_t *coco_observer(const char *observer_name, const char *observer_o
 }
 
 /**
- * Wraps the observer's logger around the problem if the observer is not NULL and invokes the initialization
- * of this logger.
+ * Wraps the observer's logger around the problem if the observer is not NULL
+ * and invokes the initialization of this logger.
  *
  * @param problem The given COCO problem.
  * @param observer The COCO observer, whose logger will wrap the problem.
  *
- * @return The observed problem in the form of a new COCO problem instance or the same problem if the
- * observer is NULL.
+ * @return The observed problem in the form of a new COCO problem instance or
+ * the same problem if the observer is NULL.
  */
-coco_problem_t *coco_problem_add_observer(coco_problem_t *problem, coco_observer_t *observer) {
+coco_problem_t *coco_problem_add_observer(coco_problem_t *problem,
+                                          coco_observer_t *observer) {
 
   if (problem == NULL)
-	  return NULL;
+    return NULL;
 
   if ((observer == NULL) || (observer->is_active == 0)) {
-    coco_warning("The problem will not be observed. %s",
+    coco_warning(
+        "coco_problem_add_observer(): The problem will not be observed. %s",
         observer == NULL ? "(observer == NULL)" : "(observer not active)");
     return problem;
   }
@@ -36731,28 +30959,33 @@ coco_problem_t *coco_problem_add_observer(coco_problem_t *problem, coco_observer
  * @param problem The observed COCO problem.
  * @param observer The COCO observer, whose logger was wrapping the problem.
  *
- * @return The unobserved problem as a pointer to the inner problem or the same problem if the problem
- * was not observed.
+ * @return The unobserved problem as a pointer to the inner problem or the same
+ * problem if the problem was not observed.
  */
-coco_problem_t *coco_problem_remove_observer(coco_problem_t *problem, coco_observer_t *observer) {
+coco_problem_t *coco_problem_remove_observer(coco_problem_t *problem,
+                                             coco_observer_t *observer) {
 
   coco_problem_t *problem_unobserved;
   char *prefix;
 
   if ((observer == NULL) || (observer->is_active == 0)) {
-    coco_warning("The problem was not observed. %s",
+    coco_warning(
+        "coco_problem_remove_observer(): The problem was not observed. %s",
         observer == NULL ? "(observer == NULL)" : "(observer not active)");
     return problem;
   }
 
-  /* Check that we are removing the observer that is actually wrapping the problem.
+  /* Check that we are removing the observer that is actually wrapping the
+   * problem.
    *
-   * This is a hack - it assumes that the name of the problem is formatted as "observer_name(problem_name)".
-   * While not elegant, it does the job and is better than nothing. */
+   * This is a hack - it assumes that the name of the problem is formatted as
+   * "observer_name(problem_name)". While not elegant, it does the job and is
+   * better than nothing. */
   prefix = coco_remove_from_string(problem->problem_name, "(", "");
   if (strcmp(prefix, observer->observer_name) != 0) {
-    coco_error("coco_problem_remove_observer(): trying to remove observer %s instead of %s",
-        observer->observer_name, prefix);
+    coco_error("coco_problem_remove_observer(): trying to remove observer %s "
+               "instead of %s",
+               observer->observer_name, prefix);
   }
   coco_free_memory(prefix);
 
@@ -36774,17 +31007,42 @@ coco_problem_t *coco_problem_remove_observer(coco_problem_t *problem, coco_obser
  */
 const char *coco_observer_get_result_folder(const coco_observer_t *observer) {
   if (observer == NULL) {
-    coco_warning("coco_observer_get_result_folder: no observer to get result_folder from");
+    coco_warning("coco_observer_get_result_folder(): no observer to get "
+                 "result_folder from");
     return "";
-  }
-  else if (observer->is_active == 0) {
-    coco_warning("coco_observer_get_result_folder: observer is not active, returning empty string");
+  } else if (observer->is_active == 0) {
+    coco_warning("coco_observer_get_result_folder(): observer is not active, "
+                 "returning empty string");
     return "";
   }
   return observer->result_folder;
 }
 
-#line 1 "code-experiments/src/coco_archive.c"
+/**
+ * Invokes the logger function that stores the information about restarting the
+ * algorithm (if such a function exists).
+ *
+ * @param problem The observed COCO problem.
+ * @param observer The COCO observer that will record the restart information.
+ */
+void coco_observer_signal_restart(coco_observer_t *observer,
+                                  coco_problem_t *problem) {
+
+  if ((observer == NULL) || (observer->is_active == 0)) {
+    coco_warning(
+        "coco_observer_signal_restart(): The problem is not being observed. %s",
+        observer == NULL ? "(observer == NULL)" : "(observer not active)");
+    return;
+  }
+
+  if (observer->restart_function == NULL)
+    coco_info("coco_observer_signal_restart(): Restart signaling not supported "
+              "for observer %s",
+              observer->observer_name);
+  else
+    observer->restart_function(problem);
+}
+#line 1 "coco_archive.c"
 /**
  * @file coco_archive.c
  * @brief Definitions of functions regarding COCO archives.
@@ -36793,10 +31051,10 @@ const char *coco_observer_get_result_folder(const coco_observer_t *observer) {
  * wrapper written in Python, these functions are used to merge archives and compute their hypervolumes.
  */
 
-#line 10 "code-experiments/src/coco_archive.c"
-#line 11 "code-experiments/src/coco_archive.c"
-#line 12 "code-experiments/src/coco_archive.c"
-#line 13 "code-experiments/src/coco_archive.c"
+#line 10 "coco_archive.c"
+#line 11 "coco_archive.c"
+#line 12 "coco_archive.c"
+#line 13 "coco_archive.c"
 
 /**
  * @brief The COCO archive structure.
@@ -37138,7 +31396,13 @@ void coco_archive_free(coco_archive_t *archive) {
   coco_free_memory(archive);
 
 }
-#line 1 "code-experiments/src/coco_runtime_c.c"
+#line 1 "coco_version.c"
+/* file generated by fabricate.py
+ * don't change, don't track in version control!
+ */
+
+const char *coco_version = "2.6.100-dev36+g0a7b447f";
+#line 1 "coco_runtime_c.c"
 /**
  * @file coco_runtime_c.c
  * @brief Generic COCO runtime implementation for the C language.
@@ -37151,8 +31415,8 @@ void coco_archive_free(coco_archive_t *archive) {
 #include <stdlib.h>
 #include <stdarg.h>
 
-#line 14 "code-experiments/src/coco_runtime_c.c"
-#line 15 "code-experiments/src/coco_runtime_c.c"
+#line 14 "coco_runtime_c.c"
+#line 15 "coco_runtime_c.c"
 
 void coco_error(const char *message, ...) {
   va_list args;

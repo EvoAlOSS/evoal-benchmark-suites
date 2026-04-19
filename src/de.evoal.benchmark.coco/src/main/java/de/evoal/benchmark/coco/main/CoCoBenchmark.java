@@ -6,12 +6,11 @@ import de.evoal.core.api.board.CoreBlackboardEntries;
 import de.evoal.core.api.cdi.Application;
 import de.evoal.core.api.cdi.BlackboardValue;
 import de.evoal.core.api.cdi.MainClass;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Produces;
+import jakarta.inject.Inject;
+import jakarta.inject.Named;
 import lombok.extern.slf4j.Slf4j;
-
-import javax.enterprise.context.ApplicationScoped;
-import javax.enterprise.inject.Produces;
-import javax.inject.Inject;
-import javax.inject.Named;
 
 @Slf4j
 @ApplicationScoped
@@ -20,7 +19,8 @@ import javax.inject.Named;
         documentation = "Runs the CoCo benchmark using a given algorithm."
 )
 public class CoCoBenchmark implements MainClass {
-    @Inject @BlackboardValue(CoCoBlackboardEntries.BUDGET_MULTIPLIER)
+    @Inject
+    @BlackboardValue(CoCoBlackboardEntries.BUDGET_MULTIPLIER)
     private int budgetMultiplier;
 
     @Inject @BlackboardValue(CoCoBlackboardEntries.COCO_SUITES)
@@ -111,7 +111,8 @@ public class CoCoBenchmark implements MainClass {
         }
     }
 
-    @Produces @ApplicationScoped @Named("coco-benchmark")
+    @Produces
+    @ApplicationScoped @Named("coco-benchmark")
     public Problem create() {
         return currentProblem;
     }
