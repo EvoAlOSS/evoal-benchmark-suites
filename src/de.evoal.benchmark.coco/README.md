@@ -105,6 +105,11 @@ The pipeline does this with the data of the integration test (job `benchmarks:co
 - [`coco-experiment`](src/main/examples/coco-experiment/README.md): random search and an
   evolutionary algorithm on the BBOB suite in dimensions 2, 3 and 5, compared with `cocopp`.
   The integration tests run its configurations on one problem.
+- [`coco-cma-es`](src/main/examples/coco-cma-es/README.md): EvoAl's CMA-ES (BIPOP, IPOP, and
+  IPOP with a diagonal covariance matrix) on the BBOB suite in dimensions 2, 3, 5 and 10,
+  compared with the archived CMA-ES entries of COCO; the README documents the result and the
+  causes of the differences (evoal-core#317). The integration tests run its configurations on
+  one problem.
 
 A release contains the examples in `examples/`.
 

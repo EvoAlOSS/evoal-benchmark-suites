@@ -1,0 +1,148 @@
+# COCO experiment: EvoAl's CMA-ES compared with the COCO archive
+
+## What it shows
+
+EvoAl's CMA-ES (`'cma-es'`, plugin `optimisation.cma_es`) follows N. Hansen's tutorial. Its
+update agrees with pycma, the reference implementation, for the same samples. This example
+checks the whole optimiser statistically. It runs three CMA-ES variants on the 24 noiseless BBOB
+functions with COCO's 15 default instances in the dimensions 2, 3, 5 and 10. It compares each
+variant with the archived entry of the same variant:
+
+| Variant (`exdata/…`) | Covariance matrix | Restarts | Archived entry |
+| --- | --- | --- | --- |
+| `cma-es-bipop` | full | BIPOP, at most 9 | `bbob/2009/BIPOP-CMA-ES_hansen` |
+| `cma-es-ipop` | full | IPOP, at most 9 | `bbob/2010/IPOP-CMA-ES_ros` |
+| `sep-cma-es-ipop` | diagonal (sep-CMA-ES) | IPOP, at most 8 | `bbob/2009/IPOP-SEP-CMA-ES_ros` |
+
+Every configuration uses:
+- sigma_0 = 2, as the archived entries do;
+- the default population size, learning rates and termination criteria;
+- a budget of 10^4 * D evaluations per problem (`'evaluation-budget'` with cut-off).
+
+## Files
+
+- `cma-es-bipop-d{2,3,5,10}.ol`, `cma-es-ipop-d…`, `sep-cma-es-ipop-d…`: one configuration per
+  variant and dimension.
+- `01-run-experiments.sh`: runs the three experiments (`bin/evoal-coco-experiment.sh`), about 15
+  minutes in total. Further arguments go to all of them, e.g.
+  `"-Bcoco:suite-options=function_indices: 1-5"`.
+- `02-post-process.sh`: runs `cocopp` for every variant together with its archived entry
+  (`ppdata/<variant>`), and for all of them (`ppdata/all`). `cocopp` downloads the archived data
+  on first use.
+- `03-compare.py`: prints, per variant, dimension and function, the ratio of the expected running
+  times (ERT) of EvoAl and the archive for the targets f - f_opt = 10 … 1e-8. It marks the
+  differences that `cocopp`'s rank-sum test finds significant at p < 0.05 / 24 (Bonferroni over
+  the functions of a dimension): `+` EvoAl better, `-` worse. A summary per function group
+  follows.
+- `04-pycma-checks.py`: checks with pycma where the differences come from (see the result).
+
+## Run
+
+```sh
+EVOAL_SEED=42 ./01-run-experiments.sh
+pip install cocopp
+./02-post-process.sh
+python3 03-compare.py
+pip install cma
+python3 04-pycma-checks.py
+```
+
+COCO writes the data to `exdata/<variant>`. Delete `exdata/` before running again, or a second
+run gets `exdata/<variant>_001`.
+
+## Differences from the archived runs
+
+- **Budget:** 10^4 * D evaluations. The archived runs used far more (BIPOP-CMA-ES up to 10^7 * D
+  per run). The comparison is restricted to what both reached; `cocopp` compares runtimes
+  where both reached a target and the function values at the smaller budget otherwise.
+- **Initial mean:** EvoAl's `'random-population'` draws it in the bounds [-5, 5]^D of the
+  BBOB problem modules; the archived runs drew it in [-4, 4]^D.
+- **Bounds:** EvoAl maps samples into [-5, 5]^D (pycma's `BoundTransform`), while the archived
+  runs were unbounded. The mapping is the identity in [-4.75, 4.75]. It matters where the
+  optimum lies on the boundary, i.e. f5, the linear slope.
+- **MaxIter:** the archived runs ended every CMA-ES run after at most
+  100 + 50 (n + 3)^2 / sqrt(lambda) iterations, or 100 + 300 n sqrt(n / lambda) for sep-CMA-ES.
+  EvoAl's CMA-ES does not have this criterion yet (evoal-core#324), so its runs can last
+  longer before a restart.
+- **Implementations:**
+  - The archived entries used cmaes.m 3.30 (BIPOP) and 3.40 (IPOP), whose default parameters
+    differ in details from the tutorial (2023) that EvoAl follows.
+  - IPOP-SEP-CMA-ES (sepcmaesmod 3.23) used "mixed strategies" in its first restart, and had
+    a budget of 10^4 * D.
+- **Instances:** BIPOP-CMA-ES 2009 ran three trials on each of the instances 1-5. The others
+  and EvoAl ran COCO's instances of their year.
+
+## Result
+
+Run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with CMA-ES, 16 minutes on a
+laptop). `03-compare.py` counts per function group and dimension the functions with a
+significant difference at some target (`+` EvoAl better, `-` worse):
+
+| BIPOP vs. BIPOP-CMA-ES 2009 | D = 2 | D = 3 | D = 5 | D = 10 |
+|---|---|---|---|---|
+| separable (f1-f5) | 0+ 1- | 0+ 1- | 0+ 1- | 0+ 2- |
+| moderate (f6-f9) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 0- |
+| ill-conditioned (f10-f14) | 0+ 0- | 0+ 0- | 1+ 1- | 1+ 3- |
+| multi-modal (f15-f19) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
+| weakly structured (f20-f24) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
+
+| IPOP vs. IPOP-CMA-ES 2010 | D = 2 | D = 3 | D = 5 | D = 10 |
+|---|---|---|---|---|
+| separable (f1-f5) | 0+ 1- | 0+ 1- | 0+ 2- | 0+ 2- |
+| moderate (f6-f9) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 0- |
+| ill-conditioned (f10-f14) | 0+ 0- | 0+ 0- | 1+ 1- | 0+ 4- |
+| multi-modal (f15-f19) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 3- |
+| weakly structured (f20-f24) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
+
+| sep-CMA-ES vs. IPOP-SEP-CMA-ES 2009 | D = 2 | D = 3 | D = 5 | D = 10 |
+|---|---|---|---|---|
+| separable (f1-f5) | 0+ 1- | 1+ 2- | 0+ 1- | 0+ 2- |
+| moderate (f6-f9) | 0+ 3- | 0+ 2- | 0+ 3- | 0+ 3- |
+| ill-conditioned (f10-f14) | 0+ 4- | 0+ 5- | 0+ 5- | 0+ 5- |
+| multi-modal (f15-f19) | 0+ 2- | 0+ 3- | 0+ 4- | 0+ 5- |
+| weakly structured (f20-f24) | 0+ 1- | 0+ 1- | 0+ 1- | 0+ 1- |
+
+**BIPOP and IPOP agree with the archive on most functions up to D = 5.** The significant
+differences have identified causes:
+
+- **f5 (linear slope), all dimensions, 3 to 16 times slower:** the optimum lies on the boundary
+  of [-5, 5]^D, which EvoAl's bound mapping approaches quadratically; the archived runs were
+  unbounded.
+- **f10 and f11 (ellipsoid, discus), D >= 5, 1.3 to 1.9 times slower:** the bounds as well.
+  `04-pycma-checks.py bounds` shows it with pycma on these functions in D = 10 (median
+  evaluations to 1e-8, 15 instances):
+
+  | setting | f10 | f11 |
+  |---|---|---|
+  | unbounded, x0 in [-4, 4]^D (as the archive: 5985, 5684) | 5860 | 5400 |
+  | bounds [-5, 5], x0 in [-5, 5]^D (as EvoAl: 7115, 8582) | 6590 | 8890 |
+  | unbounded, step-size parameters of the tutorial | 5860 | 5470 |
+
+  With the same bounds, pycma is as slow as EvoAl; the tutorial's c_sigma and d_sigma, in
+  which EvoAl differs from pycma, change nothing.
+- **f1 (sphere), D = 10, 1.1 to 1.4 times slower:** the initial mean drawn in [-5, 5]^D.
+
+**Open for the rerun with MaxIter (evoal-core#324):** IPOP in D = 10 is slower on the
+multi-modal f15 (about 4 times) and f19, and on f12, f14, f18 and f20 at single targets;
+BIPOP is not. IPOP depends on how soon a run ends and restarts with a larger population, and
+the archived runs ended every run after MaxIter.
+
+**sep-CMA-ES cannot be compared with IPOP-SEP-CMA-ES 2009 on non-separable functions:** that
+entry used "mixed strategies" in its first run, a diagonal covariance matrix for
+1 + 100 n / sqrt(lambda) iterations and then a full one (the form of pycma's option
+`CMA_diagonal`). `04-pycma-checks.py mixed` shows the effect with pycma (instances reaching
+1e-8 out of 15, median evaluations; budget 10^4 * D):
+
+| D | f | diagonal only | diagonal, then full |
+|---|---|---|---|
+| 2 | f1 | 15, 282 | 15, 282 |
+| 2 | f10 | 0 | 15, 1008 |
+| 2 | f12 | 6, 741 | 15, 948 |
+| 10 | f1 | 15, 1350 | 15, 1350 |
+| 10 | f10 | 0 | 15, 9350 |
+| 10 | f12 | 0 | 15, 13730 |
+
+A purely diagonal CMA-ES does not solve rotated ill-conditioned functions, the archived entry
+does. On the separable functions f1-f5, where both strategies are the same, EvoAl's
+sep-CMA-ES agrees with the archive except f5 (bounds, see above) and f1 in D = 3 at one
+target (and is better on f2 in D = 3).
