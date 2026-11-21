@@ -61,6 +61,13 @@
 		<!-- the algorithms of the integration tests, which run EvoAl with the plugin -->
 		<dependency>
 			<groupId>de.evoal</groupId>
+			<artifactId>optimisation.cma_es</artifactId>
+			<version>${project.parent.version}</version>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>de.evoal</groupId>
 			<artifactId>optimisation.ea</artifactId>
 			<version>${project.parent.version}</version>
 			<scope>test</scope>

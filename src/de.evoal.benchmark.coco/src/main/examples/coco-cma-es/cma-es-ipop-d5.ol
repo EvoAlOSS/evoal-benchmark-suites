@@ -1,0 +1,25 @@
+// IPOP-CMA-ES (full covariance matrix, IPOP restarts) for every BBOB problem in dimension 5 (budget 10^4 * D = 50000 evaluations), compared
+// with bbob/2010/IPOP-CMA-ES_ros of COCO's archive, see README.md.
+import "definitions" from 'de.evoal.core.math';
+import "definitions" from 'de.evoal.optimisation.core';
+import "definitions" from 'de.evoal.optimisation.cma_es.optimisation';
+
+import "data" from 'de.evoal.benchmark.coco.bbob.d5';
+
+import "optimisation" from 'de.evoal.benchmark.coco.bbob.d5';
+
+module 'cma-es-ipop-d5' {
+    configure 'cma-es' for de.evoal.benchmark.coco.bbob.d5.'bbob-d5' {
+        'initial-step-size' := 2.0;
+        'covariance-model' := 'full-covariance' {};
+        'restart-strategy' := 'ipop-restart' { 'population-factor' := 2.0; 'maximum-restarts' := 9; };
+        termination := 'cma-es-termination' {};
+        'initialisation' := 'random-population' {};
+        'comparator' := 'numeric-comparator' {};
+        'optimisation-function' := 'problem-function' {};
+        'stopping-criteria' := [
+            'evaluation-budget' { 'maximum-evaluations' := 50000; 'exhaustion' := 'budget-exhaustion.cut-off'; },
+            'iteration-count' { 'maximum-iterations' := 100000000; }
+        ];
+    }
+}
