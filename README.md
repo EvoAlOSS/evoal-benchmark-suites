@@ -72,9 +72,10 @@ Docker) and macOS arm64 (`binding:native-macos`, on a Mac runner; if it fails, t
 the binding is used, see its README), compiles the modules and runs their
 tests and the integration tests (`benchmarks:verify`), checks that COCO's post-processing reads the
 data of the COCO experiment of the tests (`benchmarks:cocopp`) and assembles the plugins
-(`benchmarks:package`). It runs on pushes, merge requests and manual runs, and when evoal-core
-triggers it after a change of its `develop` branch, so that a change in EvoAl that breaks the plugins
-shows up.
+(`benchmarks:package`). It runs on pushes, merge requests and manual runs, and every night (pipeline
+schedule on `main`) against the snapshot of evoal-core's `develop` deployed last, so that a change in
+EvoAl that breaks the plugins shows up by the next morning. Maven checks for newer snapshots of EvoAl in
+every run (`-U`).
 
 ## Licences
 

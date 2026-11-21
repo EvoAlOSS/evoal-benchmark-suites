@@ -1,7 +1,8 @@
 variables:
   # Quieter Maven output with timestamps; the local repository is cached between jobs.
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=WARN -Dorg.slf4j.simpleLogger.showDateTime=true -Djava.awt.headless=true"
-  MAVEN_CLI_OPTS: "-s ci/settings.xml --batch-mode --errors --fail-at-end --show-version $MAVEN_OPTS"
+  # -U: checks for newer snapshots of EvoAl in every run, although the local repository is cached
+  MAVEN_CLI_OPTS: "-s ci/settings.xml --batch-mode --errors --fail-at-end --show-version -U $MAVEN_OPTS"
 
   # Java 25 like evoal-core; with glibc (not Alpine's musl), as the native library of the COCO binding
   #   needs it
@@ -17,11 +18,12 @@ variables:
   # the aggregator of all plugins
   BENCHMARKS_POM: "src/pom.xml"
 
-# Runs on pushes, merge requests, manual runs and when evoal-core triggers this pipeline after a change of its
-#   develop branch (multi-project pipeline), so a change in core that breaks the plugins shows up there.
+# Runs on pushes, merge requests, manual runs and every night (pipeline schedule on main), which builds
+#   against the snapshot of evoal-core's develop deployed last, so a change in core that breaks the
+#   plugins shows up by the next morning (evoal/source/evoal-core#323).
 workflow:
   rules:
-    - if: $CI_PIPELINE_SOURCE == "pipeline"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
     - if: $CI_PIPELINE_SOURCE == "web"
     # a branch with an open merge request runs the merge request pipeline only
