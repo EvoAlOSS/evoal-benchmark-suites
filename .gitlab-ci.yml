@@ -1,112 +1,147 @@
 variables:
-  # This will supress any download for dependencies and plugins or upload messages which would clutter the console log.
-  # `showDateTime` will show the passed time in milliseconds. You need to specify `--batch-mode` to make this work.
+  # Quieter Maven output with timestamps; the local repository is cached between jobs.
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=WARN -Dorg.slf4j.simpleLogger.showDateTime=true -Djava.awt.headless=true"
-  # As of Maven 3.3.0 instead of this you may define these options in `.mvn/maven.config` so the same config is used
-  # when running from the command line.
-  # `installAtEnd` and `deployAtEnd` are only effective with recent version of the corresponding plugins.
-  MAVEN_CLI_OPTS: "-s ci/settings.xml --batch-mode --errors --fail-at-end --show-version -DinstallAtEnd=true -DdeployAtEnd=true $MAVEN_OPTS"
+  MAVEN_CLI_OPTS: "-s ci/settings.xml --batch-mode --errors --fail-at-end --show-version $MAVEN_OPTS"
 
-  # custom docker image for building our Java stuff
-  EVOAL_IMAGE: library/maven:3.9.12-eclipse-temurin-25-alpine
+  # Java 25 like evoal-core; with glibc (not Alpine's musl), as the native library of the COCO binding
+  #   needs it
+  EVOAL_IMAGE: library/maven:3.9.12-eclipse-temurin-25
 
-  ######################
-  # pom.xml to build
-  COCO_POM: "src/pom.xml"
+  # builds the native library of the COCO binding for Linux x86_64 on Ubuntu 22.04, so it needs
+  #   glibc 2.33 only and runs on most distributions
+  NATIVE_IMAGE: library/eclipse-temurin:25-jdk-jammy
 
-#before_script:
-#  # docker login asks for the password to be passed through stdin for security
-#  # we use $CI_REGISTRY_PASSWORD here which is a special variable provided by GitLab
-#  # https://docs.gitlab.com/ce/ci/variables/predefined_variables.html
-#  - mkdir $HOME/.docker
-#  - echo $DOCKER_AUTH_CONFIG > $HOME/.docker/config.json
-#  - echo "Log in to $CI_REGISTRY with $CI_REGISTRY_USER and -- $CI_REGISTRY_IMAGE"
-#  - docker login --username $CI_REGISTRY_USER --password $CI_REGISTRY_PASSWORD $CI_REGISTRY 
+  # COCO's post-processing (cocopp) reads the data of the COCO experiment of the integration tests
+  PYTHON_IMAGE: library/python:3.12-slim
 
+  # the aggregator of all plugins
+  BENCHMARKS_POM: "src/pom.xml"
 
-# Cache downloaded dependencies and plugins between builds.
-# To keep cache across branches add 'key: "$CI_JOB_REF_NAME"'
+# Runs on pushes, merge requests, manual runs and when evoal-core triggers this pipeline after a change of its
+#   develop branch (multi-project pipeline), so a change in core that breaks the plugins shows up there.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "pipeline"
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    # a branch with an open merge request runs the merge request pipeline only
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
 cache:
   paths:
     - .m2/repository
 
 stages:
-  - compile
-  - test
+  - native
+  - verify
   - release
 
-
-#############################################################
-## Remaining compile steps
-coco:compile:
-  stage: compile
+# Builds the native library of the COCO binding for Linux x86_64.
+binding:native-linux:
+  stage: native
   tags:
     - docker
-  image: $EVOAL_IMAGE
+  image: $NATIVE_IMAGE
   script:
-    - mvn $MAVEN_CLI_OPTS -f $COCO_POM -DskipTests=true install
+    - apt-get update -qq && apt-get install -y -qq gcc
+    - bash src/de.evoal.benchmark.coco.binding/native/build-native.sh
   artifacts:
-    untracked: false
-    when: on_success
     expire_in: "30 days"
     paths:
-      - src/*/target/*
+      - src/de.evoal.benchmark.coco.binding/src/main/resources/de/evoal/benchmark/coco/binding/lib/linux-x86_64
 
+# Builds the native library of the COCO binding for macOS arm64 on a Mac runner (shell executor),
+#   which needs a JDK 25 and a C compiler (Xcode command line tools); the job prints them first. It may
+#   fail (e.g. if the Mac runners cannot prepare their shell): benchmarks:verify then uses the committed
+#   library of native/prebuilt if it was built from the current sources (native/use-prebuilt.sh).
+binding:native-macos:
+  stage: native
+  allow_failure: true
+  tags:
+    - darwin
+    - macos
+  variables:
+    # the job does not need the data of the LSGO plugin
+    GIT_LFS_SKIP_SMUDGE: "1"
+  script:
+    - uname -sm
+    - /usr/libexec/java_home -V || true
+    - cc --version
+    - bash src/de.evoal.benchmark.coco.binding/native/build-native.sh
+  artifacts:
+    expire_in: "30 days"
+    paths:
+      - src/de.evoal.benchmark.coco.binding/src/main/resources/de/evoal/benchmark/coco/binding/lib/macos-aarch64
 
-#############################################################
-## Remaining unit tests
-
-coco:unit:
-  stage: test
+# Compiles the plugins and runs their tests (including the credits check of the plugins) and the
+#   integration tests, which run EvoAl with the plugins (e.g. the generated LSGO problem modules).
+benchmarks:verify:
+  stage: verify
+  needs:
+    - job: "binding:native-linux"
+      artifacts: true
+    # optional: without its library, the committed one is used
+    - job: "binding:native-macos"
+      artifacts: true
+      optional: true
   tags:
     - docker
   image: $EVOAL_IMAGE
   script:
-    - mvn $MAVEN_CLI_OPTS -f $COCO_POM -DskipTests=true install
+    - bash src/de.evoal.benchmark.coco.binding/native/use-prebuilt.sh
+    - mvn $MAVEN_CLI_OPTS -f $BENCHMARKS_POM verify
   artifacts:
     when: always
+    expire_in: "30 days"
     reports:
-       junit: src/*/target/surefire-reports/TEST-*.xml
+      junit:
+        - src/*/target/surefire-reports/TEST-*.xml
+        - src/*/target/failsafe-reports/TEST-*.xml
+    # the test reports, the logs and outputs of the EvoAl runs, the plugin folders and EvoAl's licence
+    #   texts (for benchmarks:package); not the EvoAl runtime of the integration tests
     paths:
-      - src/*/target/surefire-reports/*
+      - src/*/target/surefire-reports
+      - src/*/target/failsafe-reports
+      - src/*/target/evoal-runs
+      - src/*/target/benchmark.*
+      - src/target/evoal-licenses
 
-#############################################################
-## Remaining release steps
-
-coco:package:
+# Checks that COCO's post-processing reads the data of the COCO experiment of the integration tests
+#   (CocoExperimentIT) and keeps its output.
+benchmarks:cocopp:
   stage: release
   needs:
-    - job: "coco:compile"
+    - job: "benchmarks:verify"
+      artifacts: true
+  tags:
+    - docker
+  image: $PYTHON_IMAGE
+  variables:
+    MPLBACKEND: Agg
+  script:
+    - pip install --quiet cocopp
+    - python -m cocopp -o ppdata src/de.evoal.benchmark.coco/target/evoal-runs/coco-experiment/exdata/evoal-test
+    - test -f ppdata/index.html
+  artifacts:
+    expire_in: "30 days"
+    paths:
+      - ppdata
+
+# Assembles the plugins in the layout of an EvoAl release (folder evoal/).
+benchmarks:package:
+  stage: release
+  needs:
+    - job: "benchmarks:verify"
       artifacts: true
   tags:
     - docker
   image: $EVOAL_IMAGE
   script:
-    - ci/create-release.sh "$CI_JOB_NAME"
+    - bash ci/create-release.sh
   artifacts:
-    name: "coco-$CI_COMMIT_REF_NAME-$CI_COMMIT_SHORT_SHA-release"
+    name: "benchmarks-$CI_COMMIT_REF_NAME-$CI_COMMIT_SHORT_SHA-release"
     when: on_success
     paths:
       - evoal
-
-
-
-#release:
-#  stage: Release
-#  needs:
-#    - job: "dsl:deploy"
-#      artifacts: true
-#    - job: "evoal:deploy"
-#      artifacts: true
-#  image: registry.gitlab.com/gitlab-org/release-cli:latest
-#  rules:
-#    - if: $CI_COMMIT_TAG
-#  script:
-#    - echo "running release_job for $TAG"
-#  release:                                         # See https://docs.gitlab.com/ee/ci/yaml/#release for available properties
-#    name: 'Release $CI_COMMIT_TAG'
-#    tag_name: 'v0.$CI_PIPELINE_IID'                # The version is incremented per pipeline.
-#    description: 'v0.$CI_PIPELINE_IID'
-#    ref: '$CI_COMMIT_TAG'                          # The tag is created from the pipeline SHA.
-
-

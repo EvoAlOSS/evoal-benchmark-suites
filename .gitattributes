@@ -1,0 +1,4 @@
+src/de.evoal.benchmark.lsgo/src/main/resources/de/evoal/benchmark/lsgo/data/** filter=lfs diff=lfs merge=lfs -text
+
+# the committed macOS arm64 library of the COCO binding, the fallback if the CI cannot build it
+src/de.evoal.benchmark.coco.binding/native/prebuilt/**/*.dylib filter=lfs diff=lfs merge=lfs -text

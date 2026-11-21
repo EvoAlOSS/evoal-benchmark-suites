@@ -1,9 +1,47 @@
-import "definitions" from de.evoal.optimisation.core;
+import "definitions" from 'de.evoal.core.constraints';
+import "definitions" from 'de.evoal.optimisation.core';
 
 module de.evoal.benchmark.coco.optimisation {
-    type 'coco-fitness' extends 'optimisation-function' {
-        'suite-name' : string;
-        'suite-year' : string;
-        'suite-options' : string;
+    /**
+     * A problem of a suite of the COCO platform (N. Hansen, A. Auger, R. Ros, O. Mersmann,
+     *   T. Tušar, D. Brockhoff: COCO: a platform for comparing continuous optimizers in a
+     *   black-box setting, Optimization Methods and Software 36(1), 2021) as the optimisation
+     *   function of a problem, evaluated by COCO's C code.
+     *
+     * The problem searches for the variables x_1 to x_D of the function in this order and
+     *   minimises one objective, the value of the function; the number D of search features is
+     *   the dimension of the COCO problem (BBOB: 2, 3, 5, 10, 20, 40). The function does not check
+     *   the bounds of the variables; the search space states them (BBOB: [-5, 5]). It writes no
+     *   COCO data; the experiment 'coco-experiment' does. COCO's C code is not thread-safe, so
+     *   the evaluations run one after another.
+     */
+    type 'coco-function' extends 'optimisation-function' {
+        /**
+         * The name of the COCO suite.
+         */
+        suite : string := "bbob";
+
+        /**
+         * The number of the function in the suite (BBOB: 1 to 24).
+         */
+        @LowerBoundary { boundary := 1; }
+        function : int;
+
+        /**
+         * The number of the instance of the function; an instance shifts and rotates the
+         *   function.
+         */
+        @LowerBoundary { boundary := 1; }
+        'instance' : int;
     }
+
+    /**
+     * The problem that the COCO experiment ('coco-experiment') currently runs: the experiment runs
+     *   an algorithm configuration for every problem of a suite in one dimension, and this
+     *   function evaluates the current one, observed by COCO, so COCO's post-processing (cocopp)
+     *   can compare the results. The problem modules of the BBOB dimensions
+     *   (de.evoal.benchmark.coco.bbob.d<D>) use it. The search features are the variables x_1 to
+     *   x_D in their order. It fails outside the experiment.
+     */
+    type 'coco-experiment-problem' extends 'optimisation-function' {}
 }

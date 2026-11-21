@@ -1,0 +1,23 @@
+{
+    "citations": ["hansen2021coco", "hansen2009bbob"],
+    "bundled": [
+        {
+            "name": "COCO 2.6.3, C code in coco.binding",
+            "licenses": ["BSD-3-Clause"],
+            "url": "https://github.com/numbbo/coco",
+            "copyright": "Copyright (c) 2013-2018 by the NumBBO/CoCO team"
+        },
+        {
+            "name": "Brent's method of SciPy (brentq), part of COCO's C code",
+            "licenses": ["BSD-3-Clause"],
+            "url": "https://github.com/scipy/scipy",
+            "copyright": "Copyright (c) 2001-2002 Enthought, Inc. 2003-2022, SciPy Developers."
+        },
+        {
+            "name": "libavl, AVL tree in COCO's C code",
+            "licenses": ["LGPL-3.0-or-later"],
+            "copyright": "Copyright (c) 1998 Michael H. Buselli, Copyright (c) 2000-2009 Wessel Dankers"
+        }
+    ],
+    "libraries": []
+}
