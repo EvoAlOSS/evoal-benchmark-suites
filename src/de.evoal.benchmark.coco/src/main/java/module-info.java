@@ -1,23 +1,33 @@
+/**
+ * The BBOB functions of the COCO platform as optimisation functions of EvoAl ('coco-function',
+ *   'coco-experiment-problem') and the problem modules of the BBOB dimensions.
+ */
 module de.evoal.benchmark.coco {
-    requires jakarta.inject;
-
-    requires lombok;
-    requires org.slf4j;
-
-    requires org.eclipse.emf.common;
-    requires org.eclipse.emf.ecore;
-    requires org.eclipse.xtext;
-
+    // declare dependencies to EvoAl
     requires de.evoal.core.main;
-    requires deltaspike.cdictrl.api;
-
-    requires de.evoal.benchmark.coco.binding;
-    requires de.evoal.languages.model.base;
+    requires de.evoal.languages.models;
     requires de.evoal.optimisation.api;
+
+    // COCO
+    requires de.evoal.benchmark.coco.binding;
+
+    // CDI related dependencies
+    requires jakarta.inject;
     requires jakarta.cdi;
 
+    // logging
+    requires org.slf4j;
+    requires static lombok;
+    requires org.eclipse.emf.ecore;
+
+    // template engine of the problem-module generator, only needed at build time
+    requires static com.samskivert.jmustache;
+
+    // the DL file
     opens de.evoal.benchmark.coco;
-    opens de.evoal.benchmark.coco.cdi to weld.core.impl;
-    opens de.evoal.benchmark.coco.fitness to weld.core.impl;
+    // the generated problem modules
+    opens de.evoal.benchmark.coco.bbob;
+    // CDI creates the optimisation functions and the experiment by reflection
     opens de.evoal.benchmark.coco.main to weld.core.impl;
+    opens de.evoal.benchmark.coco.experiment to weld.core.impl;
 }

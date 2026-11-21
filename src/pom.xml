@@ -3,15 +3,19 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>de.evoal.benchmark</groupId>
-    <artifactId>coco.releng.parent</artifactId>
-    <version>2026.10.0-SNAPSHOT</version>
+    <artifactId>benchmark.releng.parent</artifactId>
+    <!-- the version of evoal-core the plugins are built against -->
+    <version>2026.10.0-rc1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
-    <name>EvoAl - Benchmark - Coco Parent</name>
+    <name>EvoAl - Benchmark Suites</name>
+    <description>
+        Builds the benchmark-suite plugins of EvoAl: the plugins for CEC 2013 LSGO and for the COCO
+        platform (BBOB) and the Java binding of COCO.
+    </description>
 
     <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.release>25</maven.compiler.release>
 
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
@@ -19,6 +23,60 @@
 
     <modules>
         <module>de.evoal.benchmark.coco.binding</module>
+        <module>de.evoal.benchmark.lsgo</module>
         <module>de.evoal.benchmark.coco</module>
     </modules>
+
+    <build>
+        <plugins>
+            <plugin>
+                <!--
+                  The licence texts of EvoAl (META-INF/evoal/licenses of core.main) in
+                  target/evoal-licenses; ci/create-release.sh puts them into the release, so it carries
+                  the texts of the licences of the plugins' third-party code (e.g. the LGPL 3.0 of
+                  libavl in the COCO binding).
+                -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.8.1</version>
+                <inherited>false</inherited>
+                <executions>
+                    <execution>
+                        <id>evoal-licenses</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>de.evoal</groupId>
+                                    <artifactId>core.main</artifactId>
+                                    <version>${project.version}</version>
+                                    <type>jar</type>
+                                    <includes>META-INF/evoal/licenses/*.txt</includes>
+                                    <outputDirectory>${project.build.directory}/evoal-licenses</outputDirectory>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <!-- EvoAl's artifacts of the develop branch (core.main for its licence texts) -->
+    <repositories>
+        <repository>
+            <id>evoal-artifacts</id>
+            <name>EvoAl - Artifacts</name>
+            <url>https://gitlab.informatik.uni-bremen.de/api/v4/projects/30380/packages/maven/develop/</url>
+            <releases>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>true</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
 </project>

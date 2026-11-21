@@ -1,0 +1,32 @@
+import "definitions" from 'de.evoal.core.constraints';
+import "definitions" from 'de.evoal.optimisation.core';
+
+module de.evoal.benchmark.lsgo.optimisation {
+    /**
+     * A function of the CEC 2013 benchmark for large-scale global optimisation (LSGO) as the
+     *   optimisation function of a problem: X. Li, K. Tang, M. N. Omidvar, Z. Yang, K. Qin,
+     *   Benchmark Functions for the CEC'2013 Special Session and Competition on Large-Scale
+     *   Global Optimization, RMIT University, 2013.
+     *
+     * The problem searches for the variables x_1 to x_D of the function in this order (D = 1000,
+     *   905 for f13 and f14) and minimises one objective, the value of the function (0 at the
+     *   optimum). The function does not check the bounds of the variables; the search space
+     *   states them (f2, f5, f9: [-5, 5], f3, f6, f10: [-32, 32], all others: [-100, 100]).
+     */
+    type 'lsgo-function' extends 'optimisation-function' {
+        /**
+         * The number of the function:
+         *   1-3 fully separable (elliptic, Rastrigin, Ackley),
+         *   4-7 partially separable with a separable subcomponent (elliptic, Rastrigin, Ackley,
+         *       Schwefel),
+         *   8-11 partially separable without a separable subcomponent (elliptic, Rastrigin,
+         *       Ackley, Schwefel),
+         *   12-14 overlapping (Rosenbrock, Schwefel with conforming and with conflicting
+         *       subcomponents),
+         *   15 fully non-separable (Schwefel).
+         */
+        @LowerBoundary { boundary := 1; }
+        @UpperBoundary { boundary := 15; }
+        function : int;
+    }
+}

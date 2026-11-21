@@ -1,0 +1,2 @@
+# the COCO binding loads its native library
+JVM_OPTS=( --enable-native-access=de.evoal.benchmark.coco.binding )

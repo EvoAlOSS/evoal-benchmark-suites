@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+	<modelVersion>4.0.0</modelVersion>
+
+	<!--
+	  A plugin inherits from core.plugin (packaging into target/<artifactId>, credits check), so
+	  it cannot inherit from the aggregator src/pom.xml; its versions follow the aggregator's.
+	-->
+	<parent>
+		<groupId>de.evoal</groupId>
+		<artifactId>core.plugin</artifactId>
+		<version>2026.10.0-rc1-SNAPSHOT</version>
+	</parent>
+
+	<groupId>de.evoal.benchmark</groupId>
+	<artifactId>benchmark.lsgo</artifactId>
+	<version>2026.10.0-rc1-SNAPSHOT</version>
+	<name>EvoAl - Benchmark - CEC 2013 LSGO</name>
+
+	<dependencies>
+		<dependency>
+			<groupId>de.evoal</groupId>
+			<artifactId>optimisation.api</artifactId>
+			<version>${project.parent.version}</version>
+			<scope>provided</scope>
+		</dependency>
+
+		<!-- template engine of the problem-module generator; build time only, so not shipped -->
+		<dependency>
+			<groupId>com.samskivert</groupId>
+			<artifactId>jmustache</artifactId>
+			<version>1.16</version>
+			<scope>provided</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>org.junit.jupiter</groupId>
+			<artifactId>junit-jupiter</artifactId>
+		</dependency>
+
+		<!--
+		  EvoAl's merge of org.eclipse.xtext and org.eclipse.xtext.util, which core.main ships (the
+		  original jars split the package org.eclipse.xtext.util). core.plugin declares the original
+		  2.41.0, so the runtime of the integration tests would get both original jars.
+		-->
+		<dependency>
+			<groupId>org.eclipse.xtext</groupId>
+			<artifactId>org.eclipse.xtext</artifactId>
+			<version>2.41.1</version>
+			<scope>provided</scope>
+		</dependency>
+
+		<!-- the algorithms of the integration tests, which run EvoAl with the plugin -->
+		<dependency>
+			<groupId>de.evoal</groupId>
+			<artifactId>optimisation.ea</artifactId>
+			<version>${project.parent.version}</version>
+			<scope>test</scope>
+		</dependency>
+
+		<dependency>
+			<groupId>de.evoal</groupId>
+			<artifactId>optimisation.random_search</artifactId>
+			<version>${project.parent.version}</version>
+			<scope>test</scope>
+		</dependency>
+	</dependencies>
+
+	<build>
+		<plugins>
+			<plugin>
+				<!--
+				  Writes the problem modules of the functions (de/evoal/benchmark/lsgo/f<n>.ddl and
+				  f<n>.ol) into the classes, so they are part of the jar and the tests can read them.
+				-->
+				<groupId>org.codehaus.mojo</groupId>
+				<artifactId>exec-maven-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>generate-problem-modules</id>
+						<phase>process-classes</phase>
+						<goals>
+							<goal>java</goal>
+						</goals>
+						<configuration>
+							<mainClass>de.evoal.benchmark.lsgo.modules.ProblemModuleGenerator</mainClass>
+							<classpathScope>compile</classpathScope>
+							<arguments>
+								<argument>${project.basedir}/src/main/templates</argument>
+								<argument>${project.build.outputDirectory}/de/evoal/benchmark/lsgo</argument>
+							</arguments>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
+			<plugin>
+				<!--
+				  The module path of the EvoAl runs of the integration tests: EvoAl and the plugins of
+				  the tests with their libraries (the plugin itself is target/<artifactId>).
+				-->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-dependency-plugin</artifactId>
+				<executions>
+					<execution>
+						<id>evoal-runtime</id>
+						<phase>pre-integration-test</phase>
+						<goals>
+							<goal>copy-dependencies</goal>
+						</goals>
+						<configuration>
+							<outputDirectory>${project.build.directory}/evoal-runtime</outputDirectory>
+							<includeScope>test</includeScope>
+							<excludeGroupIds>org.junit,org.junit.jupiter,org.junit.platform,org.opentest4j,org.apiguardian,com.samskivert</excludeGroupIds>
+							<!-- as core.main, which does not ship these (split packages, old API jars) -->
+							<excludeArtifactIds>lombok,org.eclipse.xtext.util,jboss-annotations-api_1.3_spec,jboss-el-api_3.0_spec,jboss-interceptors-api_1.2_spec,javax.annotation-api,jsr305,javax.inject</excludeArtifactIds>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+
+			<plugin>
+				<!-- runs the *IT tests with EvoAl after the plugin is packaged -->
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-failsafe-plugin</artifactId>
+				<version>3.2.2</version>
+				<configuration>
+					<systemPropertyVariables>
+						<evoal.runtime>${project.build.directory}/evoal-runtime</evoal.runtime>
+						<evoal.plugin>${project.build.directory}/${project.artifactId}</evoal.plugin>
+						<evoal.regressions>${project.basedir}/src/main/examples</evoal.regressions>
+						<evoal.work>${project.build.directory}/evoal-runs</evoal.work>
+					</systemPropertyVariables>
+				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+
+	<!-- EvoAl's artifacts of the develop branch -->
+	<repositories>
+		<repository>
+			<id>evoal-artifacts</id>
+			<name>EvoAl - Artifacts</name>
+			<url>https://gitlab.informatik.uni-bremen.de/api/v4/projects/30380/packages/maven/develop/</url>
+			<releases>
+				<enabled>true</enabled>
+			</releases>
+			<snapshots>
+				<enabled>true</enabled>
+			</snapshots>
+		</repository>
+	</repositories>
+</project>

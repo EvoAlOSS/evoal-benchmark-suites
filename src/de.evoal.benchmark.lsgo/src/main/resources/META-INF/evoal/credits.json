@@ -1,0 +1,12 @@
+{
+    "citations": ["li2013benchmark"],
+    "bundled": [
+        {
+            "name": "CEC 2013 LSGO benchmark, port of the code and data",
+            "licenses": ["BSD-2-Clause"],
+            "url": "http://web.archive.org/web/20170913003118/http://goanna.cs.rmit.edu.au/~xiaodong/cec13-lsgo/competition/",
+            "copyright": "Copyright 2013, Mohammad N. Omidvar and Xiaodong Li"
+        }
+    ],
+    "libraries": []
+}
