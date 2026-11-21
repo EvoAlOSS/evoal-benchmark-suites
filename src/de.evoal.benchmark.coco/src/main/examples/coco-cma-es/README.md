@@ -17,6 +17,9 @@ variant with the archived entry of the same variant:
 Every configuration uses:
 - sigma_0 = 2, as the archived entries do;
 - the default population size, learning rates and termination criteria;
+- the iteration limit of its archived entry (`'maximum-iterations'`, evoal-core#324):
+  100 + 50 (n + 3)^2 / sqrt(lambda) for BIPOP and IPOP, 100 + 300 n sqrt(n / lambda) for
+  sep-CMA-ES, computed for every CMA-ES run with its population size;
 - a budget of 10^4 * D evaluations per problem (`'evaluation-budget'` with cut-off).
 
 ## Files
@@ -62,8 +65,7 @@ run gets `exdata/<variant>_001`.
   optimum lies on the boundary, i.e. f5, the linear slope.
 - **MaxIter:** the archived runs ended every CMA-ES run after at most
   100 + 50 (n + 3)^2 / sqrt(lambda) iterations, or 100 + 300 n sqrt(n / lambda) for sep-CMA-ES.
-  EvoAl's CMA-ES does not have this criterion yet (evoal-core#324), so its runs can last
-  longer before a restart.
+  Since #3 the configurations use the same limits (see "Rerun with the iteration limits").
 - **Implementations:**
   - The archived entries used cmaes.m 3.30 (BIPOP) and 3.40 (IPOP), whose default parameters
     differ in details from the tutorial (2023) that EvoAl follows.
@@ -74,8 +76,8 @@ run gets `exdata/<variant>_001`.
 
 ## Result
 
-Run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with CMA-ES, 16 minutes on a
-laptop). `03-compare.py` counts per function group and dimension the functions with a
+First run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with CMA-ES, without the
+iteration limits, 16 minutes on a laptop). `03-compare.py` counts per function group and dimension the functions with a
 significant difference at some target (`+` EvoAl better, `-` worse):
 
 | BIPOP vs. BIPOP-CMA-ES 2009 | D = 2 | D = 3 | D = 5 | D = 10 |
@@ -122,10 +124,9 @@ differences have identified causes:
   which EvoAl differs from pycma, change nothing.
 - **f1 (sphere), D = 10, 1.1 to 1.4 times slower:** the initial mean drawn in [-5, 5]^D.
 
-**Open for the rerun with MaxIter (evoal-core#324):** IPOP in D = 10 is slower on the
-multi-modal f15 (about 4 times) and f19, and on f12, f14, f18 and f20 at single targets;
-BIPOP is not. IPOP depends on how soon a run ends and restarts with a larger population, and
-the archived runs ended every run after MaxIter.
+**Open: IPOP in D = 10** is slower on the multi-modal f15 (about 4 times) and f19, and on
+f12, f14, f18 and f20 at single targets; BIPOP is not. The iteration limit of the archived runs
+does not explain it (see the rerun below); the cause is investigated in evoal-core#317.
 
 **sep-CMA-ES cannot be compared with IPOP-SEP-CMA-ES 2009 on non-separable functions:** that
 entry used "mixed strategies" in its first run, a diagonal covariance matrix for
@@ -146,3 +147,25 @@ A purely diagonal CMA-ES does not solve rotated ill-conditioned functions, the a
 does. On the separable functions f1-f5, where both strategies are the same, EvoAl's
 sep-CMA-ES agrees with the archive except f5 (bounds, see above) and f1 in D = 3 at one
 target (and is better on f2 in D = 3).
+
+### Rerun with the iteration limits
+
+Run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with `'maximum-iterations'`, 15
+minutes on a laptop). **The significant differences are the same as in the first run**, for
+all three variants, groups and dimensions: the tables above hold unchanged.
+
+- BIPOP and IPOP: the limit ended runs only on f12 and f19; all other data are identical.
+- sep-CMA-ES: the limit ends many more runs (f8-f12, f14, f16-f19, f21-f23), because
+  100 + 300 n sqrt(n / lambda) is smaller; the counts do not change either.
+
+The IPOP runs on f15 in D = 10 end by `tol-fun` long before the limit (instance 1):
+
+| CMA-ES run | lambda | ends after (updates) | by | limit |
+|---|---|---|---|---|
+| 0 | 10 | 441 | `tol-fun` | 2773 |
+| 1 | 20 | 315 | `tol-fun` | 1990 |
+| 2 | 40 | 329 | `tol-fun` | 1437 |
+| 3 | 80 | 228 | `tol-fun` | 1045 |
+| 4 | 160 | 215 | `tol-fun` | 769 |
+
+So MaxIter is not the cause of the IPOP differences in D = 10.

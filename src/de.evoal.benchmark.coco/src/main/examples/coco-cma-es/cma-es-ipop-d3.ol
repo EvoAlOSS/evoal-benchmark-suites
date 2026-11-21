@@ -13,7 +13,9 @@ module 'cma-es-ipop-d3' {
         'initial-step-size' := 2.0;
         'covariance-model' := 'full-covariance' {};
         'restart-strategy' := 'ipop-restart' { 'population-factor' := 2.0; 'maximum-restarts' := 9; };
-        termination := 'cma-es-termination' {};
+        termination := 'cma-es-termination' {
+            'maximum-iterations' := 'quadratic-iteration-limit' { 'a' := 100.0; 'b' := 50.0; };
+        };
         'initialisation' := 'random-population' {};
         'comparator' := 'numeric-comparator' {};
         'optimisation-function' := 'problem-function' {};
