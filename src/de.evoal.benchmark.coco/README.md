@@ -100,6 +100,13 @@ python -m cocopp exdata/random-search
 
 The pipeline does this with the data of the integration test (job `benchmarks:cocopp`).
 
+[IOHanalyzer](https://iohprofiler.github.io/IOHanalyzer/) (R package or web app) reads the same
+folder as COCO/BBOB data and shows fixed-target and fixed-budget views, ERT and ECDFs. Its reader
+recognises COCO data by the first line of the `.dat` files (`% f evaluations …`), which the files
+written here have. It reads only the first five columns, so the search points are not shown, and
+the COCO data carries no algorithm parameters for IOHanalyzer's parameter views. This is checked
+against IOHanalyzer's documentation and reader code, not with an import of this plugin's data.
+
 ## Examples
 
 - [`coco-experiment`](src/main/examples/coco-experiment/README.md): random search and an
