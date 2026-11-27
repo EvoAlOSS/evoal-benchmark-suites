@@ -137,7 +137,8 @@ working folder is in `target/evoal-runs`.
   the function at its features.
 - Every example in `src/main/examples` (a folder with `search.ol`) must give the output in its
   `expected` folder. `mvn verify -Devoal.regressions.update=true` writes the output of the runs as the
-  new references.
+  new references. The `provenance` folder of a run (environment, hashes, configuration copies) is
+  neither compared nor written as a reference, since it changes with every build and execution.
 
 ## Licence
 
