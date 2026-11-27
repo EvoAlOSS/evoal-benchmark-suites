@@ -21,6 +21,7 @@ import de.evoal.core.api.cdi.MainClass;
 import de.evoal.models.core.ecore.Space;
 import de.evoal.models.v202704.optimisation.model.OptimisationModule;
 import de.evoal.optimisation.api.board.OptimisationBlackboardEntries;
+import de.evoal.optimisation.api.run.RunParameters;
 import de.evoal.optimisation.api.run.SearchRunner;
 
 import lombok.extern.slf4j.Slf4j;
@@ -93,7 +94,9 @@ public class CocoExperiment implements MainClass {
     }
 
     /**
-     * Runs the configuration for every problem of the suite in its dimension.
+     * Runs the configuration for every problem of the suite in its dimension. The runs of a
+     *   configuration form one evaluation whose output folder is the folder of the
+     *   configuration; every run writes into the folder of its problem.
      *
      * @return the run counter after the runs
      */
@@ -113,27 +116,26 @@ public class CocoExperiment implements MainClass {
         final Suite suite = new Suite(suiteName, suiteInstance, ("dimensions: " + dimension + " " + suiteOptions).trim());
         final Benchmark benchmark = new Benchmark(suite, observer);
 
-        long run = firstRun;
-        for (Problem problem = benchmark.getNextProblem(); problem != null; problem = benchmark.getNextProblem()) {
-            log.info("Running problem {} ({}), run {}.", problem.getId(), problem.getName(), run);
+        final long[] run = { firstRun };
+        runner.evaluate(configurationFolder, () -> {
+            for (Problem problem = benchmark.getNextProblem(); problem != null; problem = benchmark.getNextProblem()) {
+                log.info("Running problem {} ({}), run {}.", problem.getId(), problem.getName(), run[0]);
 
-            state.setCurrent(problem);
-            board.bind(OptimisationBlackboardEntries.EVALUATION_OUTPUT_FOLDER, new File(configurationFolder, problem.getId()));
-            board.bind(OptimisationBlackboardEntries.EVALUATION_RUN, Long.toString(run));
+                state.setCurrent(problem);
+                runner.run(configuration, RunParameters.single(run[0]++, new File(configurationFolder, problem.getId())));
 
-            runner.run(configuration, run++, null);
-
-            log.info("Problem {}: {} evaluations, final target {}.", problem.getId(), problem.getEvaluations(),
-                     problem.isFinalTargetHit() ? "hit" : "not hit");
-        }
+                log.info("Problem {}: {} evaluations, final target {}.", problem.getId(), problem.getEvaluations(),
+                         problem.isFinalTargetHit() ? "hit" : "not hit");
+            }
+        });
         state.setCurrent(null);
 
-        if (run == firstRun) {
+        if (run[0] == firstRun) {
             log.warn("The COCO suite '{}' has no problems in dimension {} ({}): {} did not run.", suiteName, dimension, suiteOptions, configurationFile);
         }
 
         suite.finalizeSuite();
-        return run;
+        return run[0];
     }
 
     private String valueOr(final String entry, final String defaultValue) {
