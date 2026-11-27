@@ -137,12 +137,32 @@ public class ProblemModulesIT {
     }
 
     /**
-     * @return the files below the folder, relative to it, sorted.
+     * The name of the folders with the provenance of a run (environment, hashes, configuration
+     * copies), which are neither compared nor written as references: they change with every
+     * build and every execution.
+     */
+    private static final String PROVENANCE = "provenance";
+
+    /**
+     * @return the files below the folder, relative to it, sorted, without those in a
+     *   {@value #PROVENANCE} folder.
      */
     private static List<Path> files(final Path folder) throws IOException {
         try (Stream<Path> paths = Files.walk(folder)) {
-            return paths.filter(Files::isRegularFile).map(folder::relativize).sorted().toList();
+            return paths.filter(Files::isRegularFile).map(folder::relativize).filter(file -> !isProvenance(file)).sorted().toList();
         }
+    }
+
+    /**
+     * @return {@code true} if one of the folders of the relative path is {@value #PROVENANCE}.
+     */
+    private static boolean isProvenance(final Path file) {
+        for (int i = 0; i < file.getNameCount() - 1; i++) {
+            if (PROVENANCE.equals(file.getName(i).toString())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void copyRecursively(final Path from, final Path to) throws IOException {
