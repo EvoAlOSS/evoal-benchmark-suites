@@ -5,7 +5,7 @@
     <groupId>de.evoal.benchmark</groupId>
     <artifactId>benchmark.releng.parent</artifactId>
     <!-- the version of evoal-core the plugins are built against -->
-    <version>2026.10.0-rc1-SNAPSHOT</version>
+    <version>2027.4.0-rc1-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>EvoAl - Benchmark Suites</name>

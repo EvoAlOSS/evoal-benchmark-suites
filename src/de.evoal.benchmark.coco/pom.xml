@@ -10,12 +10,12 @@
 	<parent>
 		<groupId>de.evoal</groupId>
 		<artifactId>core.plugin</artifactId>
-		<version>2026.10.0-rc1-SNAPSHOT</version>
+		<version>2027.4.0-rc1-SNAPSHOT</version>
 	</parent>
 
 	<groupId>de.evoal.benchmark</groupId>
 	<artifactId>benchmark.coco</artifactId>
-	<version>2026.10.0-rc1-SNAPSHOT</version>
+	<version>2027.4.0-rc1-SNAPSHOT</version>
 	<name>EvoAl - Benchmark - COCO (BBOB)</name>
 
 	<dependencies>
