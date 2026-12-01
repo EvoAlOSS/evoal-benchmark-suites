@@ -17,7 +17,8 @@ module de.evoal.benchmark.coco.optimisation {
      */
     type 'coco-function' extends 'optimisation-function' {
         /**
-         * The name of the COCO suite.
+         * The name of the COCO suite. The plugin supports only "bbob", the suite of its problem
+         *   modules, and rejects other suites before COCO gets them.
          */
         suite : string := "bbob";
 

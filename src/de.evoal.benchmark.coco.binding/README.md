@@ -1,7 +1,7 @@
 # COCO binding
 
 The Java binding of the [COCO platform](https://github.com/numbbo/coco): COCO's Java example classes
-(`Suite`, `Problem`, `Observer`, `Benchmark`, `Timing`, `CocoJNI`) and a native library with COCO's C code
+(`Suite`, `Problem`, `Observer`, `Benchmark`, `CocoJNI`) and a native library with COCO's C code
 and its JNI code. The plugin `benchmark.coco` ships it.
 
 ## COCO's sources
@@ -25,7 +25,17 @@ native/update-coco.sh v2.6.3
 (`de/evoal/benchmark/coco/binding/lib/<platform>/libCocoJNI.<so|dylib>`). The supported platforms are
 Linux x86_64 (`linux-x86_64`; the library needs glibc 2.33 or newer, e.g. Debian 12, Ubuntu 22.04,
 RHEL 9) and macOS arm64 (`macos-aarch64`, macOS 11 or newer). On other platforms, loading fails with a
-message that names the platform.
+message that names the platform. `CocoJNI` copies the library into `java.io.tmpdir` before loading it,
+because the JVM loads libraries from files only.
+
+The system property `evoal.coco.library` names a library file instead, as an absolute path. `CocoJNI`
+loads it as it is, without a copy and without the library of the jar, and logs its path. This uses a
+library built with `native/build-native.sh` on another platform, or avoids the copy if `java.io.tmpdir`
+does not allow executable files (`noexec`). EvoAl's scripts pass JVM options from `EVOAL_VM`:
+
+```shell
+EVOAL_VM="-Devoal.coco.library=$PWD/libCocoJNI.so" bin/evoal-coco-experiment.sh ...
+```
 
 `native/build-native.sh` builds the library for the platform it runs on (needs bash, a C compiler and a
 JDK). The pipeline builds both libraries (`binding:native-linux` on Ubuntu 22.04,
@@ -65,7 +75,9 @@ libavl is compiled into the native library, so the jar carries what is needed to
 as the GNU LGPL 3.0 asks for: `META-INF/native-sources/` holds the sources of the library in the layout
 of this module (`src/main/c`, `CocoJNI.java` for the JNI header, `native/build-native.sh`, `LICENSE` and
 this README). To use a changed libavl, extract the folder, change the AVL tree in `src/main/c/coco.c`
-(the section "avl.c - Source code for libavl"), rebuild the library and replace it in the jar:
+(the section "avl.c - Source code for libavl") and rebuild the library. The simpler way to use it is
+the system property `evoal.coco.library` (see "Native library"). Alternatively, replace the library in
+the jar:
 
 ```shell
 mkdir sources && cd sources

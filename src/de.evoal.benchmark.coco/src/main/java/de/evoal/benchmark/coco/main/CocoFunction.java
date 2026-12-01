@@ -54,6 +54,10 @@ public class CocoFunction extends OptimisationFunctionImpl {
         objective = CocoProblems.singleObjective(optimisationSpace);
 
         final int dimension = variables.size();
+        // COCO ends the process for other suites and dimensions
+        CocoSuites.checkSuite("'suite' of 'coco-function'", suiteName);
+        CocoSuites.checkDimension(dimension, "the number of search features of the problem");
+
         try {
             final Suite suite = new Suite(suiteName, "instances: " + instance, "dimensions: " + dimension + " function_indices: " + function);
             problem = suite.getProblemByFuncDimInst(function, dimension, instance);
@@ -62,8 +66,7 @@ public class CocoFunction extends OptimisationFunctionImpl {
         }
         if (problem == null) {
             throw new IllegalStateException("The COCO suite '" + suiteName + "' has no function " + function + " with instance "
-                    + instance + " in dimension " + dimension + " (the number of search features); BBOB has the functions 1 to 24 "
-                    + "in the dimensions 2, 3, 5, 10, 20 and 40.");
+                    + instance + " in dimension " + dimension + ". BBOB has the functions 1 to 24.");
         }
 
         log.info("Using COCO problem {} ({}) as optimisation function", problem.getId(), problem.getName());

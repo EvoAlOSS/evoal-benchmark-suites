@@ -45,7 +45,7 @@ public class Problem {
 
 			this.pointer = pointer;
 		} catch (Exception e) {
-			throw new Exception("Problem constructor failed.\n" + e.toString());
+			throw new Exception("Problem constructor failed.", e);
 		}
 	}
 

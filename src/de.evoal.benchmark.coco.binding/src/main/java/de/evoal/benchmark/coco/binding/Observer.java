@@ -20,7 +20,7 @@ public class Observer {
 			this.pointer = CocoJNI.cocoGetObserver(observerName, observerOptions);
 			this.name = observerName;
 		} catch (Exception e) {
-			throw new Exception("Observer constructor failed.\n" + e.toString());
+			throw new Exception("Observer constructor failed.", e);
 		}
 	}
 
@@ -32,7 +32,7 @@ public class Observer {
 		try {
 			CocoJNI.cocoFinalizeObserver(this.pointer);
 		} catch (Exception e) {
-			throw new Exception("Observer finalization failed.\n" + e.toString());
+			throw new Exception("Observer finalization failed.", e);
 		}
 	}
 

@@ -44,6 +44,9 @@ module 'search' {
 known to be thread-safe, so EvoAl evaluates the problem one candidate after another. A single problem
 writes no COCO data; that is what the experiment is for.
 
+The suite has to be `bbob`, and the number of search features one of the BBOB dimensions. EvoAl checks
+both before COCO gets them, because COCO would end the process without EvoAl's log.
+
 ## The COCO experiment
 
 The experiment (`bin/evoal-coco-experiment.sh`, main `coco-experiment`) runs one algorithm configuration
@@ -80,17 +83,28 @@ bin/evoal-coco-experiment.sh <folder> d2.ol,d3.ol,d5.ol,d10.ol output -Bcoco:res
 ```
 
 Every problem gets one run with its own random numbers (run 0, 1, 2, …); there are no restarts.
-COCO writes its data to `exdata/<result folder>` in the folder (an existing folder gets `_001`,
-`_002`, …), EvoAl's statistics go to `output/<configuration>/<problem id>`. The parameters:
+COCO writes its data to `exdata/<result folder>` in the folder (an existing folder gets `-001`,
+`-002`, … up to `-998`), EvoAl's statistics go to `output/<configuration>/<problem id>`. The folder of a
+configuration is its file name without `.ol` (`ea.v2.d2.ol` gets `ea.v2.d2`), and two configurations
+with the same folder are rejected. The parameters:
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `-Bcoco:result-folder` | folder below `exdata/` | `evoal` |
-| `-Bcoco:algorithm-name` | name of the algorithm in COCO's data and `cocopp`'s figures | `EvoAl` |
-| `-Bcoco:algorithm-info` | description of the algorithm | empty |
-| `-Bcoco:suite` | COCO suite | `bbob` |
-| `-Bcoco:suite-instance` | instances, e.g. `instances: 1-15` or `year: 2009` | COCO's default |
-| `-Bcoco:suite-options` | further suite options, e.g. `function_indices: 1-5` | none |
+| `-Bcoco:result-folder` | folder below `exdata/`, a name of letters, digits, `.`, `_` and `-` | `evoal` |
+| `-Bcoco:algorithm-name` | name of the algorithm in COCO's data and `cocopp`'s figures, without `"` and `:` | `EvoAl` |
+| `-Bcoco:algorithm-info` | description of the algorithm, without `"` and `:` | empty |
+| `-Bcoco:suite` | COCO suite, only `bbob` | `bbob` |
+| `-Bcoco:suite-instance` | `instances: <numbers>` with fewer than 1000 numbers (e.g. `instances: 1-15`) or `year: <year>` from 2009 | COCO's default |
+| `-Bcoco:suite-options` | `function_indices: <numbers>` and `instance_indices: <numbers>`, each with fewer than 1000 numbers, e.g. `function_indices: 1-5 instance_indices: 1-3` (the experiment sets the dimension) | none |
+
+COCO's C code ends the process on many invalid inputs, without EvoAl's log, and copies the parameters
+into buffers of fixed size. It also finds its option keys anywhere in its option strings, so a value
+must not contain a key of COCO's observer, e.g. `precision_x` or `result_folder`. The experiment
+therefore checks these parameters, the dimensions and folders of all configurations and COCO's data
+folder `exdata` before COCO starts, and fails with a message that names the parameter. If a run fails, the
+experiment still finalises the suite and the observer, so COCO writes the data of the problems that ran.
+The data of the failed problem ends with its last evaluation, so the data of a failed experiment is
+incomplete. Input and output errors of COCO during the runs, e.g. a full disk, still end the process.
 
 `cocopp` (Python, `pip install cocopp`) post-processes the data:
 
@@ -125,7 +139,10 @@ A release contains the examples in `examples/`.
 `mvn verify` runs, after `package`, EvoAl with the plugin (as for the LSGO plugin): random search on BBOB
 problems from 2 to 40 dimensions with `'coco-function'`, whose values must be those of COCO at the
 candidates, and an experiment in dimensions 2 and 3 (functions 1 and 2, instances 1 and 2) whose COCO
-data must contain every problem with the budget of evaluations.
+data must contain every problem with the budget of evaluations. Further tests check that invalid inputs
+fail with EvoAl's message instead of COCO's "COCO FATAL ERROR", and that COCO's data contains the
+problem of a run that failed (`CocoExperimentCleanUpIT`, with COCO's C code and a run that fails after
+some evaluations).
 
 ## Licence
 

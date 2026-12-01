@@ -13,6 +13,8 @@ import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Runs the COCO experiment with the problem modules of two dimensions and checks COCO's data:
@@ -110,5 +112,99 @@ public class CocoExperimentIT {
             Assertions.assertEquals(List.of(2 * BUDGET_MULTIPLIER, 2 * BUDGET_MULTIPLIER, 3 * BUDGET_MULTIPLIER, 3 * BUDGET_MULTIPLIER),
                                     evaluations, "evaluations of f" + function + ":\n" + text);
         }
+    }
+
+    @Test
+    public void unknownSuiteFailsWithAMessage() throws Exception {
+        final Path folder = work("coco-experiment-unknown-suite");
+        Files.writeString(folder.resolve("d2.ol"), configuration(2), StandardCharsets.UTF_8);
+
+        final int exitCode = EvoalRun.run(folder,
+                "-Bcore:main=coco-experiment",
+                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                "-Bcoco:configurations=d2.ol",
+                "-Bcoco:suite=BBOB");
+
+        // COCO itself would end the process with "COCO FATAL ERROR" and without EvoAl's log
+        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
+        Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
+        Assertions.assertTrue(log.contains("The COCO suite 'BBOB' (coco:suite) is not supported"), EvoalRun.logEnd(folder));
+        Assertions.assertFalse(log.contains("COCO FATAL ERROR"), EvoalRun.logEnd(folder));
+        Assertions.assertFalse(Files.exists(folder.resolve("exdata")), "no COCO data");
+    }
+
+    /**
+     * Inputs that pass COCO's own checks but end the process later: COCO finds the key
+     *   'base_evaluation_triggers' in the result folder and crashes on the value it reads there,
+     *   and the suite options '5' turn the dimension 2 into 25.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "-Bcoco:result-folder=base_evaluation_triggers | coco:result-folder",
+            "-Bcoco:suite-options=5                        | coco:suite-options"})
+    public void inputThatCocoMisreadsFailsWithAMessage(final String argument, final String parameter) throws Exception {
+        final String name = parameter.substring(parameter.indexOf(':') + 1);
+        final Path folder = work("coco-experiment-misread-" + name);
+        Files.writeString(folder.resolve("d2.ol"), configuration(2), StandardCharsets.UTF_8);
+
+        final int exitCode = EvoalRun.run(folder,
+                "-Bcore:main=coco-experiment",
+                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                "-Bcoco:configurations=d2.ol",
+                argument);
+
+        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
+        Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
+        Assertions.assertTrue(log.contains("(" + parameter + ")"), EvoalRun.logEnd(folder));
+        Assertions.assertFalse(log.contains("COCO FATAL ERROR"), EvoalRun.logEnd(folder));
+        Assertions.assertFalse(Files.exists(folder.resolve("exdata")), "no COCO data");
+    }
+
+    @Test
+    public void configurationWithoutExperimentProblemIsReported() throws Exception {
+        final Path folder = work("coco-experiment-without-experiment-problem");
+        Files.writeString(folder.resolve("d2.ol"), """
+                import "definitions" from 'de.evoal.core.math';
+                import "definitions" from 'de.evoal.optimisation.core';
+                import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+
+                import "data" from 'de.evoal.benchmark.coco.bbob.d2';
+
+                module 'd2' {
+                    specify problem 'bbob' {
+                        search for data 'x:0', data 'x:1'
+
+                        map with 'coco-function' {
+                            function := 1;
+                            'instance' := 1;
+                        }
+
+                        and minimise data 'y:0'
+                    }
+
+                    configure 'random-search' for 'bbob' {
+                        'samples-per-iteration' := 3;
+                        'initialisation' := 'random-population' {};
+                        'comparator' := 'numeric-comparator' {};
+                        'optimisation-function' := 'problem-function' {};
+                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+
+        final int exitCode = EvoalRun.run(folder,
+                "-Bcore:main=coco-experiment",
+                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                "-Bcoco:configurations=d2.ol",
+                "-Bcoco:suite-options=function_indices: 1-2 instance_indices: 1");
+        Assertions.assertEquals(0, exitCode, EvoalRun.logEnd(folder));
+
+        // one warning for the configuration, not one per problem
+        final List<String> warnings = Files.readAllLines(EvoalRun.log(folder), StandardCharsets.UTF_8).stream()
+                .filter(line -> line.contains("does not evaluate 'coco-experiment-problem'"))
+                .toList();
+        Assertions.assertEquals(1, warnings.size(), EvoalRun.logEnd(folder));
+        Assertions.assertTrue(warnings.getFirst().contains("2 problems"), warnings.getFirst());
     }
 }
