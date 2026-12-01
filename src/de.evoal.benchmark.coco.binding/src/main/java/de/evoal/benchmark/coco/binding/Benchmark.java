@@ -32,22 +32,23 @@ public class Benchmark {
 
 			return new Problem(problemPointer);
 		} catch (Exception e) {
-			throw new Exception("Fetching of next problem failed.\n" + e.toString());
+			throw new Exception("Fetching of next problem failed.", e);
 		}
 	}
 
 	/**
-	 * Finalizes the observer and suite. This method needs to be explicitly called in order to log 
-	 * the last results.
+	 * Finalizes the suite and then the observer. This method needs to be explicitly called in order
+	 * to log the last results. The suite is finalized first: freeing it frees its last problem,
+	 * whose logger writes into the observer's data.
 	 * @throws Exception
 	 */
 	public void finalizeBenchmark() throws Exception {
 
 		try {
-			observer.finalizeObserver();
 			suite.finalizeSuite();
+			observer.finalizeObserver();
 		} catch (Exception e) {
-			throw new Exception("Benchmark finalization failed.\n" + e.toString());
+			throw new Exception("Benchmark finalization failed.", e);
 		}
 	}
 }

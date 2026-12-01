@@ -14,6 +14,8 @@ import java.util.stream.IntStream;
 import com.samskivert.mustache.Mustache;
 import com.samskivert.mustache.Template;
 
+import de.evoal.benchmark.coco.main.CocoSuites;
+
 /**
  * Writes the problem modules of the BBOB suite, one per dimension D: the DDL module
  *   {@code d<D>.ddl} with the variables 'x:0' to 'x:<D-1>' in [-5, 5] and the value 'y:0', and
@@ -25,11 +27,6 @@ import com.samskivert.mustache.Template;
  *   the folder of the package {@code de.evoal.benchmark.coco.bbob}.
  */
 public final class ProblemModuleGenerator {
-    /**
-     * The dimensions of the BBOB suite.
-     */
-    public static final List<Integer> DIMENSIONS = List.of(2, 3, 5, 10, 20, 40);
-
     /**
      * The bounds of the variables of the BBOB functions (COCO's region of interest).
      */
@@ -59,7 +56,7 @@ public final class ProblemModuleGenerator {
         final Template ol = compiler.compile(Files.readString(templates.resolve("bbob-dimension.ol.mustache"), StandardCharsets.UTF_8));
 
         Files.createDirectories(output);
-        for (final int dimension : DIMENSIONS) {
+        for (final int dimension : CocoSuites.DIMENSIONS) {
             final Map<String, Object> context = context(dimension);
             Files.writeString(output.resolve("d" + dimension + ".ddl"), ddl.execute(context), StandardCharsets.UTF_8);
             Files.writeString(output.resolve("d" + dimension + ".ol"), ol.execute(context), StandardCharsets.UTF_8);

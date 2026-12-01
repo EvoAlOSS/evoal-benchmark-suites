@@ -37,7 +37,7 @@ pip install cocopp
 ```
 
 COCO writes the data to `exdata/random-search` and `exdata/ea` (a second run gets
-`exdata/random-search_001` etc.; delete `exdata/` before running again, or the post-processing
+`exdata/random-search-001` etc. Delete `exdata/` before running again, or the post-processing
 reads the first run). Further arguments of `01-run-experiment.sh` go to both experiments, e.g.
 `-Bcoco:suite-options="function_indices: 1-5"` for the first five functions only. The run is
 random; `EVOAL_SEED=42 ./01-run-experiment.sh` repeats a run.

@@ -44,6 +44,7 @@ public class CocoExperimentProblem extends OptimisationFunctionImpl {
         problem = state.current().orElseThrow(() -> new IllegalStateException(
                 "'coco-experiment-problem' evaluates the problem of a COCO experiment; run the configuration with the "
                         + "experiment (-Bcore:main=coco-experiment, bin/evoal-coco-experiment.sh)."));
+        state.markProblemUsed();
 
         variables = List.copyOf(searchSpace);
         if (variables.size() != problem.getDimension()) {

@@ -14,6 +14,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import de.evoal.benchmark.coco.main.CocoSuites;
+
 /**
  * Checks the BBOB problem modules that the build generates into the classes (see
  *   {@link ProblemModuleGenerator}).
@@ -36,7 +38,7 @@ public class ProblemModuleGeneratorTest {
     }
 
     static Stream<Integer> dimensions() {
-        return ProblemModuleGenerator.DIMENSIONS.stream();
+        return CocoSuites.DIMENSIONS.stream();
     }
 
     @ParameterizedTest(name = "d{0}")

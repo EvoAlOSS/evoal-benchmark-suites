@@ -51,7 +51,7 @@ python3 04-pycma-checks.py
 ```
 
 COCO writes the data to `exdata/<variant>`. Delete `exdata/` before running again, or a second
-run gets `exdata/<variant>_001`.
+run gets `exdata/<variant>-001`.
 
 ## Differences from the archived runs
 

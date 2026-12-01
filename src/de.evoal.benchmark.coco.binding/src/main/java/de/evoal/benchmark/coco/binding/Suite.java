@@ -12,7 +12,8 @@ public class Suite {
 	 * @param suiteName
 	 * @param suiteInstance
 	 * @param suiteOptions
-	 * @throws Exception
+	 * @throws Exception if COCO cannot create the suite (it returns no suite, e.g. for
+	 *   'dimensions' with other characters than digits and commas, such as 'dimensions: 2-5')
 	 */
 	public Suite(String suiteName, String suiteInstance, String suiteOptions) throws Exception {
 
@@ -21,7 +22,11 @@ public class Suite {
 			this.pointer = CocoJNI.cocoGetSuite(suiteName, suiteInstance, suiteOptions);
 			this.name = suiteName;
 		} catch (Exception e) {
-			throw new Exception("Suite constructor failed.\n" + e.toString());
+			throw new Exception("Suite constructor failed.", e);
+		}
+		if (this.pointer == 0) {
+			throw new Exception("COCO cannot create the suite '" + suiteName + "' with the instance '" + suiteInstance
+					+ "' and the options '" + suiteOptions + "'.");
 		}
 	}
 
@@ -35,7 +40,7 @@ public class Suite {
 		try {
 			return CocoJNI.cocoSuiteGetNumberOfProblems(this.getPointer());
 		} catch (Exception e) {
-			throw new Exception("Fetching of problem failed.\n" + e.toString());
+			throw new Exception("Fetching of problem failed.", e);
 		}
 	}
 
@@ -55,7 +60,7 @@ public class Suite {
 
 			return new Problem(problemPointer);
 		} catch (Exception e) {
-			throw new Exception("Fetching of problem failed.\n" + e.toString());
+			throw new Exception("Fetching of problem failed.", e);
 		}
 	}
 
@@ -67,7 +72,7 @@ public class Suite {
 		try {
 			CocoJNI.cocoFinalizeSuite(this.pointer);
 		} catch (Exception e) {
-			throw new Exception("Suite finalization failed.\n" + e.toString());
+			throw new Exception("Suite finalization failed.", e);
 		}
 	}
 

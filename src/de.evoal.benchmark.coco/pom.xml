@@ -145,6 +145,8 @@
 				<configuration>
 					<!-- the tests call the binding to compare values -->
 					<argLine>--enable-native-access=ALL-UNNAMED,de.evoal.benchmark.coco.binding</argLine>
+					<!-- COCO writes its data into exdata of the working folder (CocoExperimentCleanUpIT) -->
+					<workingDirectory>${project.build.directory}/evoal-runs/failsafe</workingDirectory>
 					<systemPropertyVariables>
 						<evoal.runtime>${project.build.directory}/evoal-runtime</evoal.runtime>
 						<evoal.plugin>${project.build.directory}/${project.artifactId}</evoal.plugin>

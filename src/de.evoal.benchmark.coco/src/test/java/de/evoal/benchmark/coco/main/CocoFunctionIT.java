@@ -130,4 +130,49 @@ public class CocoFunctionIT {
         Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
         Assertions.assertTrue(log.contains("'coco-experiment-problem' evaluates the problem of a COCO experiment"), EvoalRun.logEnd(folder));
     }
+
+    @Test
+    public void dimensionThatBbobDoesNotHaveFailsWithAMessage() throws Exception {
+        final Path folder = work("coco-function-d4");
+        Files.writeString(folder.resolve("search.ol"), """
+                import "definitions" from 'de.evoal.core.math';
+                import "definitions" from 'de.evoal.optimisation.core';
+                import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+
+                import "data" from 'de.evoal.benchmark.coco.bbob.d5';
+
+                module 'search' {
+                    specify problem 'bbob' {
+                        search for data 'x:0', data 'x:1', data 'x:2', data 'x:3'
+
+                        map with 'coco-function' {
+                            function := 1;
+                            'instance' := 1;
+                        }
+
+                        and minimise data 'y:0'
+                    }
+
+                    configure 'random-search' for 'bbob' {
+                        'samples-per-iteration' := 3;
+                        'initialisation' := 'random-population' {};
+                        'comparator' := 'numeric-comparator' {};
+                        'optimisation-function' := 'problem-function' {};
+                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+
+        final int exitCode = EvoalRun.run(folder,
+                "-Bcore:main=heuristic-search",
+                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                "-Boptimisation:optimisation-configuration-file=search.ol");
+
+        // COCO itself would end the process with "COCO FATAL ERROR" and without EvoAl's log
+        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
+        Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
+        Assertions.assertTrue(log.contains("has no dimension 4"), EvoalRun.logEnd(folder));
+        Assertions.assertFalse(log.contains("COCO FATAL ERROR"), EvoalRun.logEnd(folder));
+    }
 }
