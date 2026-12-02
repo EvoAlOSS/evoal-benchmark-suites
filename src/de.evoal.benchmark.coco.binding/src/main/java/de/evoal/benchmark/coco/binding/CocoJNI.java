@@ -6,7 +6,6 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Locale;
 
 /**
  * This class contains the declaration of all the CocoJNI functions.
@@ -68,7 +67,7 @@ public class CocoJNI {
 	 * Loads the library of the platform from the jar.
 	 */
 	private static void loadLibraryOfTheJar() {
-		final String platform = platform();
+		final String platform = CocoPlatform.name();
 		final String library = System.mapLibraryName("CocoJNI");
 		final String resource = LIBRARY_FOLDER + platform + "/" + library;
 
@@ -90,22 +89,6 @@ public class CocoJNI {
 		} catch (final IOException e) {
 			throw new UncheckedIOException("Cannot copy the native library " + resource + " of the COCO binding.", e);
 		}
-	}
-
-	/**
-	 * @return the platform of the running JVM as the folder name of its library, e.g. linux-x86_64.
-	 */
-	static String platform() {
-		final String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-		final String architecture = System.getProperty("os.arch").toLowerCase(Locale.ROOT);
-
-		final String osName = os.startsWith("linux") ? "linux" : os.startsWith("mac") ? "macos" : os.replace(' ', '-');
-		final String architectureName = switch (architecture) {
-			case "amd64", "x86_64" -> "x86_64";
-			case "aarch64", "arm64" -> "aarch64";
-			default -> architecture;
-		};
-		return osName + "-" + architectureName;
 	}
 
 	/* Native methods */

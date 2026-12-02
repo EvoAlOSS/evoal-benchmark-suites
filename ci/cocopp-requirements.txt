@@ -1,0 +1,31 @@
+# COCO's post-processing (cocopp) and its dependencies at the versions that benchmarks:cocopp installs,
+#   so that a new release of cocopp, matplotlib or numpy does not change the job unnoticed. cocopp has
+#   a source distribution only: the job also uses the file as constraints (PIP_CONSTRAINT), so pip
+#   builds cocopp with the build tools at the end of the file as well.
+#
+# To update them (e.g. after a new COCO version), resolve them in the image of the job and replace
+#   the lines below with the output (the build tools are those of [build-system] in cocopp's
+#   pyproject.toml):
+#
+#   docker run --rm --platform linux/amd64 library/python:3.12-slim sh -c \
+#     'pip install --quiet --only-binary=:all: --no-binary cocopp cocopp==<version> \
+#        "setuptools>=67.0" "setuptools-scm>=8" wheel && pip freeze --all | grep -v "^pip=="'
+cocopp==2.9.4
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+kiwisolver==1.5.1
+matplotlib==3.11.2
+numpy==2.5.5
+packaging==26.4
+pillow==13.0.0
+platformdirs==4.14.9
+pyparsing==3.3.3
+python-dateutil==4.0.0
+tzdata==2026.6
+
+# build tools of cocopp
+setuptools==84.2.1
+setuptools-scm==10.3.4
+vcs-versioning==2.6.0
+wheel==0.48.0

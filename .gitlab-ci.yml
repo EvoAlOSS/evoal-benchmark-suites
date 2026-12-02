@@ -1,5 +1,6 @@
 variables:
-  # Quieter Maven output with timestamps; the local repository is cached between jobs.
+  # Quieter Maven output with timestamps. The local repository is cached between the pipelines of
+  #   benchmarks:verify, the only job that runs Maven.
   MAVEN_OPTS: "-Dmaven.repo.local=.m2/repository -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=WARN -Dorg.slf4j.simpleLogger.showDateTime=true -Djava.awt.headless=true"
   # -U: checks for newer snapshots of EvoAl in every run, although the local repository is cached
   MAVEN_CLI_OPTS: "-s ci/settings.xml --batch-mode --errors --fail-at-end --show-version -U $MAVEN_OPTS"
@@ -12,7 +13,9 @@ variables:
   #   glibc 2.33 only and runs on most distributions
   NATIVE_IMAGE: library/eclipse-temurin:25-jdk-jammy
 
-  # COCO's post-processing (cocopp) reads the data of the COCO experiment of the integration tests
+  # COCO's post-processing (cocopp) reads the data of the COCO experiment of the integration tests.
+  #   The image follows Python 3.12, the versions of cocopp and its packages are in
+  #   ci/cocopp-requirements.txt.
   PYTHON_IMAGE: library/python:3.12-slim
 
   # the aggregator of all plugins
@@ -30,10 +33,6 @@ workflow:
     - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
       when: never
     - if: $CI_COMMIT_BRANCH
-
-cache:
-  paths:
-    - .m2/repository
 
 stages:
   - native
@@ -91,9 +90,15 @@ benchmarks:verify:
   tags:
     - docker
   image: $EVOAL_IMAGE
+  # the local Maven repository, only for the job that runs Maven
+  cache:
+    paths:
+      - .m2/repository
   script:
     - bash src/de.evoal.benchmark.coco.binding/native/use-prebuilt.sh
-    - mvn $MAVEN_CLI_OPTS -f $BENCHMARKS_POM verify
+    # evoal.coco.library.required: the tests of the binding fail without the native library of the
+    #   platform instead of skipping
+    - mvn $MAVEN_CLI_OPTS -f $BENCHMARKS_POM -Devoal.coco.library.required=true verify
   artifacts:
     when: always
     expire_in: "30 days"
@@ -122,8 +127,12 @@ benchmarks:cocopp:
   image: $PYTHON_IMAGE
   variables:
     MPLBACKEND: Agg
+    # pins the build tools of cocopp as well, which pip installs into the build environment of cocopp
+    PIP_CONSTRAINT: "$CI_PROJECT_DIR/ci/cocopp-requirements.txt"
   script:
-    - pip install --quiet cocopp
+    # cocopp has a source distribution only, its packages must be wheels (the image has no compiler)
+    - 'pip install --quiet --only-binary=:all: --no-binary cocopp -r ci/cocopp-requirements.txt'
+    - pip check
     - python -m cocopp -o ppdata src/de.evoal.benchmark.coco/target/evoal-runs/coco-experiment/exdata/evoal-test
     - test -f ppdata/index.html
   artifacts:
@@ -145,5 +154,8 @@ benchmarks:package:
   artifacts:
     name: "benchmarks-$CI_COMMIT_REF_NAME-$CI_COMMIT_SHORT_SHA-release"
     when: on_success
+    # GitLab keeps the artefacts of the latest successful pipeline of a branch longer (project setting
+    #   "Keep artifacts from most recent successful jobs")
+    expire_in: "30 days"
     paths:
       - evoal

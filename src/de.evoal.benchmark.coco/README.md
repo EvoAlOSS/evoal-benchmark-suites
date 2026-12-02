@@ -112,7 +112,8 @@ incomplete. Input and output errors of COCO during the runs, e.g. a full disk, s
 python -m cocopp exdata/random-search
 ```
 
-The pipeline does this with the data of the integration test (job `benchmarks:cocopp`).
+The pipeline does this with the data of the integration test (job `benchmarks:cocopp`), with `cocopp`
+2.9.4 and the versions of its packages in `ci/cocopp-requirements.txt` of the repository.
 
 [IOHanalyzer](https://iohprofiler.github.io/IOHanalyzer/) (R package or web app) reads the same
 folder as COCO/BBOB data and shows fixed-target and fixed-budget views, ERT and ECDFs. Its reader

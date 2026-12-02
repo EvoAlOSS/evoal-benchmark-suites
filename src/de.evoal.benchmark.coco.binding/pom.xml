@@ -48,6 +48,8 @@
 				<directory>src/main/java/de/evoal/benchmark/coco/binding</directory>
 				<includes>
 					<include>CocoJNI.java</include>
+					<!-- CocoJNI.java uses it, so javac needs it for the JNI header -->
+					<include>CocoPlatform.java</include>
 				</includes>
 				<targetPath>META-INF/native-sources/src/main/java/de/evoal/benchmark/coco/binding</targetPath>
 			</resource>

@@ -1,7 +1,6 @@
 package de.evoal.benchmark.coco.binding;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -11,16 +10,8 @@ import org.junit.jupiter.api.Test;
  */
 public class CocoBindingTest {
     @BeforeAll
-    static void libraryOfThePlatformExists() {
-        final String platform = CocoJNI.platform();
-        Assumptions.assumeTrue(CocoBindingTest.class.getResource("/de/evoal/benchmark/coco/binding/lib/" + platform) != null,
-                "no native library for " + platform);
-    }
-
-    @Test
-    public void platformNamesFollowTheLibraryFolders() {
-        final String platform = CocoJNI.platform();
-        Assertions.assertTrue(platform.matches("[a-z0-9-]+-[a-z0-9_]+"), platform);
+    static void libraryOfThePlatformExists() throws Exception {
+        NativeLibraryHelper.requireLibraryOfThePlatform();
     }
 
     @Test

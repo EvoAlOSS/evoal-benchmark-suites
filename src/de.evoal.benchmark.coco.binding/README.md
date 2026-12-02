@@ -47,6 +47,10 @@ native/build-native.sh
 mvn -f ../pom.xml verify
 ```
 
+Without a library of the platform, the tests of the binding that load it skip (`CocoBindingTest`,
+`CocoJNITest`). With the system property `evoal.coco.library.required=true` they fail instead, so that
+a build without the library does not pass unnoticed. The pipeline sets it in `benchmarks:verify`.
+
 The Mac runners may fail, so `binding:native-macos` is allowed to fail. The repository therefore
 contains a macOS library built on a Mac, `native/prebuilt/macos-aarch64/libCocoJNI.dylib` (Git LFS),
 with the SHA-256 of the sources it was built from (`SOURCES.sha256`, computed by
@@ -73,8 +77,8 @@ License 3.0 or later). The plugin `benchmark.coco` names all three in its credit
 
 libavl is compiled into the native library, so the jar carries what is needed to rebuild the library,
 as the GNU LGPL 3.0 asks for: `META-INF/native-sources/` holds the sources of the library in the layout
-of this module (`src/main/c`, `CocoJNI.java` for the JNI header, `native/build-native.sh`, `LICENSE` and
-this README). To use a changed libavl, extract the folder, change the AVL tree in `src/main/c/coco.c`
+of this module (`src/main/c`, `CocoJNI.java` and `CocoPlatform.java` for the JNI header,
+`native/build-native.sh`, `LICENSE` and this README). To use a changed libavl, extract the folder, change the AVL tree in `src/main/c/coco.c`
 (the section "avl.c - Source code for libavl") and rebuild the library. The simpler way to use it is
 the system property `evoal.coco.library` (see "Native library"). Alternatively, replace the library in
 the jar:

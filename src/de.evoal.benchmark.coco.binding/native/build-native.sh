@@ -48,8 +48,9 @@ esac
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
-# the JNI header of the Java class
-"$JAVA_HOME/bin/javac" -h "$WORK" -d "$WORK/classes" "$JAVA_SOURCE"
+# the JNI header of the Java class. The source path finds the classes it uses (CocoPlatform), which
+#   have no native methods, so they add no header.
+"$JAVA_HOME/bin/javac" -h "$WORK" -d "$WORK/classes" -sourcepath "$MODULE/src/main/java" "$JAVA_SOURCE"
 
 OUTPUT="$MODULE/src/main/resources/de/evoal/benchmark/coco/binding/lib/$PLATFORM"
 mkdir -p "$OUTPUT"
