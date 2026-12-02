@@ -15,6 +15,11 @@ package de.evoal.benchmark.coco.binding;
  * A problem refers to its suite in COCO, so a problem that belongs to the caller is closed before
  *   its suite. Like COCO's C code, a problem is used by one thread at a time: closing is atomic, but a
  *   call that runs while another thread closes the problem can still reach C with the freed pointer.
+ * <p>
+ * Every call that goes to COCO throws a {@link CocoException} when COCO reports an error, e.g. an
+ *   observer that cannot create its files in the first evaluation. The problem can be closed as
+ *   usual after an error. Do not evaluate it again after an error of its observer: COCO may have
+ *   left the observer's state half changed, and its data could come out wrong.
  */
 public class Problem implements AutoCloseable {
     private volatile boolean closed;
@@ -95,6 +100,7 @@ public class Problem implements AutoCloseable {
      *
      * @param x the point
      * @return the values of the constraints at the point x
+     * @throws CocoException if COCO reports an error
      */
     public double[] evaluateConstraint(final double[] x) {
         final long problemPointer = getPointer();
@@ -107,6 +113,7 @@ public class Problem implements AutoCloseable {
      *
      * @param x the point
      * @return the values of the objectives at the point x
+     * @throws CocoException if COCO reports an error, e.g. the observer cannot write its data
      */
     public double[] evaluateFunction(final double[] x) {
         final long problemPointer = getPointer();
@@ -154,7 +161,8 @@ public class Problem implements AutoCloseable {
     }
 
     /**
-     * @return the largest values of interest of the objectives
+     * @return the largest values of interest of the objectives, or {@code null} for a single-objective
+     *   problem, for which COCO does not define them
      */
     public double[] getLargestFValuesOfInterest() {
         final long problemPointer = getPointer();

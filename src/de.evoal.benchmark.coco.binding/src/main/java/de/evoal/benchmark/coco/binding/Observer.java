@@ -10,6 +10,9 @@ import java.util.List;
  *   observer's data. Closing the observer while a suite of one of its benchmarks is open therefore
  *   fails with an {@link IllegalStateException} instead of crashing in COCO's C code. A closed
  *   observer rejects every call that would go to COCO.
+ * <p>
+ * COCO's errors come as a {@link CocoException}. The observer can be closed as usual after an
+ *   error.
  */
 public class Observer implements AutoCloseable {
     private volatile boolean closed;
@@ -32,8 +35,10 @@ public class Observer implements AutoCloseable {
      *
      * @param observerName the name of COCO's observer, e.g. {@code bbob}
      * @param observerOptions the options of the observer
-     * @throws Exception if the native call fails. COCO itself ends the process on invalid options, and
-     *   gives no observer (pointer 0) for {@code no_observer}
+     * @throws Exception if the native call fails, with a {@link CocoException} as the cause if COCO
+     *   reports an error. COCO detects some invalid options only after it wrote beyond its buffers,
+     *   so the caller checks them before. COCO gives no observer (pointer 0) for
+     *   {@code no_observer}
      */
     public Observer(final String observerName, final String observerOptions) throws Exception {
         try {
@@ -48,6 +53,8 @@ public class Observer implements AutoCloseable {
      * Frees the observer and marks it closed. Closing a closed observer does nothing.
      *
      * @throws IllegalStateException if a suite of a benchmark with this observer is still open
+     * @throws CocoException if COCO reports an error while freeing (the observer is closed
+     *   nevertheless)
      */
     @Override
     public synchronized void close() {
@@ -69,7 +76,8 @@ public class Observer implements AutoCloseable {
     /**
      * Finalises the observer: {@link #close()}.
      *
-     * @throws Exception if a suite of a benchmark with this observer is still open
+     * @throws Exception if a suite of a benchmark with this observer is still open, or with a
+     *   {@link CocoException} as the cause if COCO reports an error while freeing
      */
     public void finalizeObserver() throws Exception {
         try {

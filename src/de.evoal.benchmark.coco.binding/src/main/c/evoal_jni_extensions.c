@@ -1,8 +1,9 @@
 /*
  * JNI functions of the binding that COCO's CocoJNI.c does not implement, in its style. They call
  *   functions of COCO's public C API (coco.h), and build-native.sh compiles this file together with
- *   CocoJNI.c, which contains COCO's C code. Part of the EvoAl benchmark suites (licence: see
- *   LICENSE.md of the repository).
+ *   evoal_jni.c, which contains COCO's C code. Each call to COCO is guarded (evoal_guard.h), so a
+ *   COCO error throws a CocoException. Part of the EvoAl benchmark suites (licence: see LICENSE.md
+ *   of the repository).
  *
  * The functions with the prefix evoal replace COCO's functions of the same purpose, which do not
  *   release the strings they get from Java. update-coco.sh replaces CocoJNI.c with every COCO
@@ -13,6 +14,7 @@
 #include <jni.h>
 
 #include "coco.h"
+#include "evoal_guard.h"
 #include "de_evoal_benchmark_coco_binding_CocoJNI.h"
 
 /*
@@ -24,6 +26,8 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGe
 (JNIEnv *jenv, jclass interface_cls, jlong jsuite_pointer) {
 
   coco_suite_t *suite = NULL;
+  jlong result;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -31,7 +35,10 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGe
   }
 
   suite = (coco_suite_t *) jsuite_pointer;
-  return (jlong) coco_suite_get_number_of_problems(suite);
+  EVOAL_GUARD(jenv, guard, 0);
+  result = (jlong) coco_suite_get_number_of_problems(suite);
+  evoal_guard_leave(&guard);
+  return result;
 }
 
 /*
@@ -44,6 +51,7 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGe
 
   coco_suite_t *suite = NULL;
   coco_problem_t *problem = NULL;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -51,8 +59,10 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGe
   }
 
   suite = (coco_suite_t *) jsuite_pointer;
+  EVOAL_GUARD(jenv, guard, 0);
   problem = coco_suite_get_problem_by_function_dimension_instance(suite, (size_t) jfunction, (size_t) jdimension,
                                                                   (size_t) jinstance);
+  evoal_guard_leave(&guard);
   if (problem == NULL)
     return 0;
 
@@ -69,6 +79,7 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoRecommen
 
   coco_problem_t *problem = NULL;
   double *x = NULL;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -77,7 +88,17 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoRecommen
 
   problem = (coco_problem_t *) jproblem_pointer;
   x = (*jenv)->GetDoubleArrayElements(jenv, jx, NULL);
+  if (x == NULL)
+    return; /* OutOfMemoryError is pending */
+
+  evoal_guard_enter(&guard);
+  if (sigsetjmp(guard.target, 0) != 0) {
+    (*jenv)->ReleaseDoubleArrayElements(jenv, jx, x, JNI_ABORT);
+    evoal_guard_throw(jenv, &guard);
+    return;
+  }
   coco_recommend_solution(problem, x);
+  evoal_guard_leave(&guard);
   (*jenv)->ReleaseDoubleArrayElements(jenv, jx, x, JNI_ABORT);
 }
 
@@ -106,6 +127,7 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemF
 (JNIEnv *jenv, jclass interface_cls, jlong jproblem_pointer) {
 
   coco_problem_t *problem = NULL;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -113,7 +135,9 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemF
   }
 
   problem = (coco_problem_t *) jproblem_pointer;
+  EVOAL_GUARD(jenv, guard, );
   coco_problem_free(problem);
+  evoal_guard_leave(&guard);
 }
 
 /*
@@ -127,6 +151,7 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalSetLogL
 (JNIEnv *jenv, jclass interface_cls, jstring jlog_level) {
 
   const char *log_level;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -137,7 +162,14 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalSetLogL
   if (log_level == NULL)
     return; /* OutOfMemoryError is pending */
 
+  evoal_guard_enter(&guard);
+  if (sigsetjmp(guard.target, 0) != 0) {
+    (*jenv)->ReleaseStringUTFChars(jenv, jlog_level, log_level);
+    evoal_guard_throw(jenv, &guard);
+    return;
+  }
   coco_set_log_level(log_level);
+  evoal_guard_leave(&guard);
   (*jenv)->ReleaseStringUTFChars(jenv, jlog_level, log_level);
 }
 
@@ -155,6 +187,7 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalGetObs
   coco_observer_t *observer = NULL;
   const char *observer_name;
   const char *observer_options;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -170,7 +203,15 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalGetObs
     return 0;
   }
 
+  evoal_guard_enter(&guard);
+  if (sigsetjmp(guard.target, 0) != 0) {
+    (*jenv)->ReleaseStringUTFChars(jenv, jobserver_options, observer_options);
+    (*jenv)->ReleaseStringUTFChars(jenv, jobserver_name, observer_name);
+    evoal_guard_throw(jenv, &guard);
+    return 0;
+  }
   observer = coco_observer(observer_name, observer_options);
+  evoal_guard_leave(&guard);
 
   (*jenv)->ReleaseStringUTFChars(jenv, jobserver_options, observer_options);
   (*jenv)->ReleaseStringUTFChars(jenv, jobserver_name, observer_name);
@@ -192,6 +233,7 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalGetSui
   const char *suite_name;
   const char *suite_instance;
   const char *suite_options;
+  evoal_guard_t guard;
 
   if (interface_cls == NULL) {
     jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
@@ -213,7 +255,16 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalGetSui
     return 0;
   }
 
+  evoal_guard_enter(&guard);
+  if (sigsetjmp(guard.target, 0) != 0) {
+    (*jenv)->ReleaseStringUTFChars(jenv, jsuite_options, suite_options);
+    (*jenv)->ReleaseStringUTFChars(jenv, jsuite_instance, suite_instance);
+    (*jenv)->ReleaseStringUTFChars(jenv, jsuite_name, suite_name);
+    evoal_guard_throw(jenv, &guard);
+    return 0;
+  }
   suite = coco_suite(suite_name, suite_instance, suite_options);
+  evoal_guard_leave(&guard);
 
   (*jenv)->ReleaseStringUTFChars(jenv, jsuite_options, suite_options);
   (*jenv)->ReleaseStringUTFChars(jenv, jsuite_instance, suite_instance);

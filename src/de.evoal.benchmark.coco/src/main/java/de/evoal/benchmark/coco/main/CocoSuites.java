@@ -6,10 +6,10 @@ import java.util.regex.Pattern;
 
 /**
  * The inputs of COCO's suites that the plugin supports, checked before COCO's C code gets them.
- *   COCO ends the process ({@code exit()}) on many invalid inputs instead of reporting an error,
- *   e.g., on an unknown suite, a BBOB year before 2009, 1000 or more instance numbers or a
- *   dimension that BBOB does not have. Every check throws an {@link IllegalArgumentException}
- *   whose message names the parameter.
+ *   COCO fails on many invalid inputs (a {@code CocoException} of the binding) with a message
+ *   that does not name EvoAl's parameter, e.g., on an unknown suite, a BBOB year before 2009, 1000
+ *   or more instance numbers or a dimension that BBOB does not have. Every check throws an
+ *   {@link IllegalArgumentException} whose message names the parameter.
  */
 public final class CocoSuites {
     /**
@@ -18,8 +18,8 @@ public final class CocoSuites {
     public static final List<Integer> DIMENSIONS = List.of(2, 3, 5, 10, 20, 40);
 
     /**
-     * The first year of the BBOB instances. COCO ends the process for the years 1 to 2008 and
-     *   for negative years.
+     * The first year of the BBOB instances. COCO fails for the years 1 to 2008 and for
+     *   negative years.
      */
     public static final int FIRST_YEAR = 2009;
 
@@ -42,7 +42,7 @@ public final class CocoSuites {
     private static final int MAXIMUM_LENGTH_OF_OPTIONS = 1024;
 
     /**
-     * COCO ends the process for 1000 or more numbers in {@code instances:},
+     * COCO fails for 1000 or more numbers in {@code instances:},
      *   {@code function_indices:} or {@code instance_indices:} ({@code COCO_MAX_INSTANCES}).
      */
     public static final int MAXIMUM_NUMBER_OF_INSTANCES = 999;
