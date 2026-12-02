@@ -36,104 +36,78 @@ public final class LsgoFunction {
 
     private static final Map<Integer, LsgoFunction> FUNCTIONS = new ConcurrentHashMap<>();
 
-    private final int number;
+    private final LsgoData data;
 
     private final int dimension;
 
-    private final LsgoData data;
+    private final int number;
 
     private final ToDoubleFunction<double[]> value;
 
     private LsgoFunction(final int number) {
         this.number = number;
-        this.data = LsgoData.read(number);
-        this.dimension = (number == 13 || number == 14) ? 905 : 1000;
-        this.value = definition(number);
+        data = LsgoData.read(number);
+        dimension = (number == 13 || number == 14) ? 905 : 1000;
+        value = definition(number);
     }
 
     /**
-     * @param number the number of the function, 1 to 15.
-     * @return the function. Its data are read once.
+     * f14: the subcomponents take the variables as in f13, but every subcomponent has its own
+     *   shift (xopt has one entry per variable of every subcomponent, 1000 in all), so the shared
+     *   variables have different optima in the two subcomponents.
      */
-    public static LsgoFunction of(final int number) {
-        if (number < 1 || number > FUNCTION_COUNT) {
-            throw new IllegalArgumentException("The CEC 2013 LSGO benchmark has the functions 1 to " + FUNCTION_COUNT + ", not " + number + ".");
-        }
-        return FUNCTIONS.computeIfAbsent(number, LsgoFunction::new);
-    }
-
-    /**
-     * @return the number of the function, 1 to 15.
-     */
-    public int number() {
-        return number;
-    }
-
-    /**
-     * @return the number of variables.
-     */
-    public int dimension() {
-        return dimension;
-    }
-
-    /**
-     * @return the lower bound of every variable.
-     */
-    public double lowerBound() {
-        return data.lowerBound();
-    }
-
-    /**
-     * @return the upper bound of every variable.
-     */
-    public double upperBound() {
-        return data.upperBound();
-    }
-
-    /**
-     * The groups of interacting variables of the function: the rotated subcomponents of f4 to
-     *   f11, f13 and f14, in the order of the subcomponents. The remaining variables of f4 to f7
-     *   are separable and form no subcomponent. In f13 and f14, neighbouring subcomponents share
-     *   5 variables. f1 to f3 are fully separable, f12 and f15 fully non-separable. They have no
-     *   subcomponents.
-     *
-     * @return the 0-based indices of the variables of every subcomponent, in the order in which
-     *   the subcomponent takes them.
-     */
-    public List<List<Integer>> subcomponents() {
-        final int[] sizes = data.sizes();
-        if (sizes == null) {
-            return List.of();
-        }
-
+    private double conflictingSubcomponents(final double[] x, final ToDoubleFunction<double[]> function) {
         final int[] permutation = data.permutation();
-        final List<List<Integer>> result = new ArrayList<>();
+        final double[] shift = data.shift();
+        final int[] sizes = data.sizes();
+        final double[] weights = data.weights();
+        final int overlap = data.overlap();
+
+        double result = 0.0;
         int start = 0;
-        for (int i = 0; i < sizes.length; i++) {
-            final int from = start - i * data.overlap();
-            final List<Integer> variables = new ArrayList<>();
-            for (int j = from; j < from + sizes[i]; j++) {
-                variables.add(permutation[j]);
+        for(int i = 0; i < sizes.length; i++) {
+            final int from = start - i * overlap;
+            final double[] z = new double[sizes[i]];
+            for(int j = 0; j < sizes[i]; j++) {
+                z[j] = x[permutation[from + j]] - shift[start + j];
             }
-            result.add(List.copyOf(variables));
+            final double[][] rotation = data.rotation(sizes[i]);
+            final double[] rotated = BaseFunctions.rotate(rotation, z);
+            result += weights[i] * function.applyAsDouble(rotated);
             start += sizes[i];
         }
-        return List.copyOf(result);
+        return result;
     }
 
     /**
-     * @param x the variables x_1 to x_D, which are not changed.
-     * @return the value of the function (to be minimised, 0 at the optimum).
+     * f13: subcomponent i takes the variables from {@code c_i - i * m} on, where c_i is the sum of
+     *   the sizes of the subcomponents before it, so neighbouring subcomponents share m variables
+     *   with the same shift.
      */
-    public double value(final double[] x) {
-        if (x.length != dimension) {
-            throw new IllegalArgumentException("Function f" + number + " has " + dimension + " variables, not " + x.length + ".");
+    private double conformingSubcomponents(final double[] x, final ToDoubleFunction<double[]> function) {
+        final double[] z = shifted(x);
+        final int[] sizes = data.sizes();
+        final double[] weights = data.weights();
+        final int overlap = data.overlap();
+
+        double result = 0.0;
+        int start = 0;
+        for(int i = 0; i < sizes.length; i++) {
+            final int from = start - i * overlap;
+            final double[][] rotation = data.rotation(sizes[i]);
+            final double[] subcomponent = permuted(z, from, from + sizes[i]);
+            final double[] rotated = BaseFunctions.rotate(rotation, subcomponent);
+            result += weights[i] * function.applyAsDouble(rotated);
+            start += sizes[i];
         }
-        return value.applyAsDouble(x);
+        return result;
     }
 
+    /**
+     * @return the definition of the function with the number, as in the technical report
+     */
     private ToDoubleFunction<double[]> definition(final int number) {
-        return switch (number) {
+        return switch(number) {
             case 1 -> x -> BaseFunctions.elliptic(shifted(x));
             case 2 -> x -> BaseFunctions.rastrigin(shifted(x));
             case 3 -> x -> BaseFunctions.ackley(shifted(x));
@@ -154,15 +128,36 @@ public final class LsgoFunction {
     }
 
     /**
-     * @return x - xopt
+     * @return the number of variables.
      */
-    private double[] shifted(final double[] x) {
-        final double[] shift = data.shift();
-        final double[] result = new double[dimension];
-        for (int i = 0; i < dimension; i++) {
-            result[i] = x[i] - shift[i];
+    public int dimension() {
+        return dimension;
+    }
+
+    /**
+     * @return the lower bound of every variable.
+     */
+    public double lowerBound() {
+        return data.lowerBound();
+    }
+
+    /**
+     * @return the number of the function, 1 to 15.
+     */
+    public int number() {
+        return number;
+    }
+
+    /**
+     * @param number the number of the function, 1 to 15.
+     * @return the function. Its data are read once.
+     */
+    public static LsgoFunction of(final int number) {
+        if(number < 1 || number > FUNCTION_COUNT) {
+            throw new IllegalArgumentException("The CEC 2013 LSGO benchmark has the functions 1 to " + FUNCTION_COUNT
+                    + ", not " + number + ".");
         }
-        return result;
+        return FUNCTIONS.computeIfAbsent(number, LsgoFunction::new);
     }
 
     /**
@@ -171,8 +166,72 @@ public final class LsgoFunction {
     private double[] permuted(final double[] z, final int from, final int to) {
         final int[] permutation = data.permutation();
         final double[] result = new double[to - from];
-        for (int j = from; j < to; j++) {
+        for(int j = from; j < to; j++) {
             result[j - from] = z[permutation[j]];
+        }
+        return result;
+    }
+
+    /**
+     * @return x - xopt
+     */
+    private double[] shifted(final double[] x) {
+        final double[] shift = data.shift();
+        final double[] result = new double[dimension];
+        for(int i = 0; i < dimension; i++) {
+            result[i] = x[i] - shift[i];
+        }
+        return result;
+    }
+
+    /**
+     * The groups of interacting variables of the function: the rotated subcomponents of f4 to
+     *   f11, f13 and f14, in the order of the subcomponents. The remaining variables of f4 to f7
+     *   are separable and form no subcomponent. In f13 and f14, neighbouring subcomponents share
+     *   5 variables. f1 to f3 are fully separable, f12 and f15 fully non-separable. They have no
+     *   subcomponents.
+     *
+     * @return the 0-based indices of the variables of every subcomponent, in the order in which
+     *   the subcomponent takes them.
+     */
+    public List<List<Integer>> subcomponents() {
+        final int[] sizes = data.sizes();
+        if(sizes == null) {
+            return List.of();
+        }
+
+        final int[] permutation = data.permutation();
+        final List<List<Integer>> result = new ArrayList<>();
+        int start = 0;
+        for(int i = 0; i < sizes.length; i++) {
+            final int from = start - i * data.overlap();
+            final List<Integer> variables = new ArrayList<>();
+            for(int j = from; j < from + sizes[i]; j++) {
+                variables.add(permutation[j]);
+            }
+            final List<Integer> subcomponent = List.copyOf(variables);
+            result.add(subcomponent);
+            start += sizes[i];
+        }
+        return List.copyOf(result);
+    }
+
+    /**
+     * f8 to f11: the weighted rotated subcomponents.
+     */
+    private double subcomponents(final double[] x, final ToDoubleFunction<double[]> function) {
+        final double[] z = shifted(x);
+        final int[] sizes = data.sizes();
+        final double[] weights = data.weights();
+
+        double result = 0.0;
+        int start = 0;
+        for(int i = 0; i < sizes.length; i++) {
+            final double[][] rotation = data.rotation(sizes[i]);
+            final double[] subcomponent = permuted(z, start, start + sizes[i]);
+            final double[] rotated = BaseFunctions.rotate(rotation, subcomponent);
+            result += weights[i] * function.applyAsDouble(rotated);
+            start += sizes[i];
         }
         return result;
     }
@@ -190,80 +249,34 @@ public final class LsgoFunction {
 
         double result = 0.0;
         int start = 0;
-        for (int i = 0; i < sizes.length; i++) {
-            final double[] rotated = BaseFunctions.rotate(data.rotation(sizes[i]), permuted(z, start, start + sizes[i]));
+        for(int i = 0; i < sizes.length; i++) {
+            final double[][] rotation = data.rotation(sizes[i]);
+            final double[] subcomponent = permuted(z, start, start + sizes[i]);
+            final double[] rotated = BaseFunctions.rotate(rotation, subcomponent);
             result += weights[i] * function.applyAsDouble(rotated);
             start += sizes[i];
         }
-        result += rest.applyAsDouble(permuted(z, start, dimension));
-        return result;
-    }
-
-
-    /**
-     * f8 to f11: the weighted rotated subcomponents.
-     */
-    private double subcomponents(final double[] x, final ToDoubleFunction<double[]> function) {
-        final double[] z = shifted(x);
-        final int[] sizes = data.sizes();
-        final double[] weights = data.weights();
-
-        double result = 0.0;
-        int start = 0;
-        for (int i = 0; i < sizes.length; i++) {
-            final double[] rotated = BaseFunctions.rotate(data.rotation(sizes[i]), permuted(z, start, start + sizes[i]));
-            result += weights[i] * function.applyAsDouble(rotated);
-            start += sizes[i];
-        }
+        final double[] remaining = permuted(z, start, dimension);
+        result += rest.applyAsDouble(remaining);
         return result;
     }
 
     /**
-     * f13: subcomponent i takes the variables from {@code c_i - i * m} on, where c_i is the sum of
-     *   the sizes of the subcomponents before it, so neighbouring subcomponents share m variables
-     *   with the same shift.
+     * @return the upper bound of every variable.
      */
-    private double conformingSubcomponents(final double[] x, final ToDoubleFunction<double[]> function) {
-        final double[] z = shifted(x);
-        final int[] sizes = data.sizes();
-        final double[] weights = data.weights();
-        final int overlap = data.overlap();
-
-        double result = 0.0;
-        int start = 0;
-        for (int i = 0; i < sizes.length; i++) {
-            final int from = start - i * overlap;
-            final double[] rotated = BaseFunctions.rotate(data.rotation(sizes[i]), permuted(z, from, from + sizes[i]));
-            result += weights[i] * function.applyAsDouble(rotated);
-            start += sizes[i];
-        }
-        return result;
+    public double upperBound() {
+        return data.upperBound();
     }
 
     /**
-     * f14: the subcomponents take the variables as in f13, but every subcomponent has its own
-     *   shift (xopt has one entry per variable of every subcomponent, 1000 in all), so the shared
-     *   variables have different optima in the two subcomponents.
+     * @param x the variables x_1 to x_D, which are not changed.
+     * @return the value of the function (to be minimised, 0 at the optimum).
      */
-    private double conflictingSubcomponents(final double[] x, final ToDoubleFunction<double[]> function) {
-        final int[] permutation = data.permutation();
-        final double[] shift = data.shift();
-        final int[] sizes = data.sizes();
-        final double[] weights = data.weights();
-        final int overlap = data.overlap();
-
-        double result = 0.0;
-        int start = 0;
-        for (int i = 0; i < sizes.length; i++) {
-            final int from = start - i * overlap;
-            final double[] z = new double[sizes[i]];
-            for (int j = 0; j < sizes[i]; j++) {
-                z[j] = x[permutation[from + j]] - shift[start + j];
-            }
-            final double[] rotated = BaseFunctions.rotate(data.rotation(sizes[i]), z);
-            result += weights[i] * function.applyAsDouble(rotated);
-            start += sizes[i];
+    public double value(final double[] x) {
+        if(x.length != dimension) {
+            throw new IllegalArgumentException("Function f" + number + " has " + dimension + " variables, not "
+                    + x.length + ".");
         }
-        return result;
+        return value.applyAsDouble(x);
     }
 }

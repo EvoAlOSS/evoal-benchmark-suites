@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -13,41 +15,52 @@ import org.junit.jupiter.api.Test;
  *   {@code @PreDestroy} method, the test calls it directly.
  */
 public class CocoNativeObjectsTest {
-    @Test
-    public void objectsAreClosedInReverseOrder() {
-        final List<String> closed = new ArrayList<>();
-        final CocoNativeObjects objects = new CocoNativeObjects();
-        objects.register(() -> closed.add("suite"));
-        objects.register(() -> closed.add("problem"));
+    @Nested
+    @DisplayName("given the COCO objects of a run")
+    class ObjectsOfARun {
+        private final List<String> closed = new ArrayList<>();
 
-        objects.closeAll();
+        private final CocoNativeObjects objects = new CocoNativeObjects();
 
-        Assertions.assertEquals(List.of("problem", "suite"), closed);
-    }
+        @Test
+        public void aFailingObjectDoesNotKeepTheOthersOpen() {
+            // given
+            objects.register(() -> closed.add("suite"));
+            objects.register(() -> {
+                throw new IllegalStateException("cannot close");
+            });
 
-    @Test
-    public void aFailingObjectDoesNotKeepTheOthersOpen() {
-        final List<String> closed = new ArrayList<>();
-        final CocoNativeObjects objects = new CocoNativeObjects();
-        objects.register(() -> closed.add("suite"));
-        objects.register(() -> {
-            throw new IllegalStateException("cannot close");
-        });
+            // when
+            objects.closeAll();
 
-        objects.closeAll();
+            // then
+            Assertions.assertEquals(List.of("suite"), closed);
+        }
 
-        Assertions.assertEquals(List.of("suite"), closed);
-    }
+        @Test
+        public void closingTwiceClosesOnce() {
+            // given
+            objects.register(() -> closed.add("problem"));
 
-    @Test
-    public void closingTwiceClosesOnce() {
-        final List<String> closed = new ArrayList<>();
-        final CocoNativeObjects objects = new CocoNativeObjects();
-        objects.register(() -> closed.add("problem"));
+            // when
+            objects.closeAll();
+            objects.closeAll();
 
-        objects.closeAll();
-        objects.closeAll();
+            // then
+            Assertions.assertEquals(List.of("problem"), closed);
+        }
 
-        Assertions.assertEquals(List.of("problem"), closed);
+        @Test
+        public void objectsAreClosedInReverseOrder() {
+            // given
+            objects.register(() -> closed.add("suite"));
+            objects.register(() -> closed.add("problem"));
+
+            // when
+            objects.closeAll();
+
+            // then
+            Assertions.assertEquals(List.of("problem", "suite"), closed);
+        }
     }
 }

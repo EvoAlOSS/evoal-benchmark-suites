@@ -23,21 +23,25 @@ import de.evoal.models.v202704.optimisation.execution.impl.OptimisationFunctionI
 @Dependent
 @Named("de.evoal.benchmark.coco.optimisation.coco-experiment-problem")
 public class CocoExperimentProblem extends OptimisationFunctionImpl {
-
-    @Inject
-    private CocoExperimentState state;
-
-    @Inject @Named("search-space")
-    private Space searchSpace;
+    private EStructuralFeature objective;
 
     @Inject @Named("optimisation-space")
     private Space optimisationSpace;
 
     private Problem problem;
 
+    @Inject @Named("search-space")
+    private Space searchSpace;
+
+    @Inject
+    private CocoExperimentState state;
+
     private List<EStructuralFeature> variables;
 
-    private EStructuralFeature objective;
+    @Override
+    public TypedEObject evaluate(final TypedEObject candidate) {
+        return CocoProblems.evaluate(problem, candidate, variables, objective, optimisationSpace);
+    }
 
     @Override
     public OptimisationFunction init(final EObject config) {
@@ -47,18 +51,13 @@ public class CocoExperimentProblem extends OptimisationFunctionImpl {
         state.markProblemUsed();
 
         variables = List.copyOf(searchSpace);
-        if (variables.size() != problem.getDimension()) {
+        if(variables.size() != problem.getDimension()) {
             throw new IllegalStateException("The COCO problem " + problem.getId() + " has " + problem.getDimension()
                     + " variables, but the problem searches for " + variables.size() + " features.");
         }
         objective = CocoProblems.singleObjective(optimisationSpace);
 
         return this;
-    }
-
-    @Override
-    public TypedEObject evaluate(final TypedEObject candidate) {
-        return CocoProblems.evaluate(problem, candidate, variables, objective, optimisationSpace);
     }
 
     /**

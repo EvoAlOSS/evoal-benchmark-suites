@@ -12,14 +12,17 @@ module de.evoal.benchmark.lsgo {
     requires jakarta.inject;
     requires jakarta.cdi;
 
+    // EMF, the models of EvoAl's configurations
+    requires org.eclipse.emf.ecore;
+
     // logging
     requires org.slf4j;
     requires static lombok;
-    requires org.eclipse.emf.ecore;
 
     // template engine of the problem-module generator, only needed at build time
     requires static com.samskivert.jmustache;
 
+    // exports
     exports de.evoal.benchmark.lsgo.functions;
 
     // the DL file and the data of the functions

@@ -11,6 +11,8 @@ import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -21,54 +23,70 @@ import de.evoal.benchmark.coco.main.CocoSuites;
  *   {@link ProblemModuleGenerator}).
  */
 public class ProblemModuleGeneratorTest {
-    private static String module(final String name) throws IOException {
-        try (InputStream stream = ProblemModuleGeneratorTest.class.getResourceAsStream("/de/evoal/benchmark/coco/bbob/" + name)) {
-            Assertions.assertNotNull(stream, name + " was not generated");
-            return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-        }
+    static Stream<Integer> dimensions() {
+        return CocoSuites.DIMENSIONS.stream();
     }
 
     private static List<Integer> matches(final Pattern pattern, final String text) {
         final List<Integer> result = new ArrayList<>();
         final Matcher matcher = pattern.matcher(text);
-        while (matcher.find()) {
-            result.add(Integer.parseInt(matcher.group(1)));
+        while(matcher.find()) {
+            final String number = matcher.group(1);
+            final int value = Integer.parseInt(number);
+            result.add(value);
         }
+
         return result;
     }
 
-    static Stream<Integer> dimensions() {
-        return CocoSuites.DIMENSIONS.stream();
+    private static String module(final String name) throws IOException {
+        try(InputStream stream =
+                ProblemModuleGeneratorTest.class.getResourceAsStream("/de/evoal/benchmark/coco/bbob/" + name)) {
+            Assertions.assertNotNull(stream, name + " was not generated");
+            final byte[] bytes = stream.readAllBytes();
+
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
     }
 
-    @ParameterizedTest(name = "d{0}")
-    @MethodSource("dimensions")
-    public void dataModuleHasTheVariablesAndTheirBounds(final int dimension) throws IOException {
-        final String ddl = module("d" + dimension + ".ddl");
+    @Nested
+    @DisplayName("given the generated modules of a BBOB dimension")
+    class ModulesOfADimension {
+        @ParameterizedTest(name = "d{0}")
+        @MethodSource("de.evoal.benchmark.coco.modules.ProblemModuleGeneratorTest#dimensions")
+        public void dataModuleHasTheVariablesAndTheirBounds(final int dimension) throws IOException {
+            // when
+            final String ddl = module("d" + dimension + ".ddl");
 
-        Assertions.assertTrue(ddl.contains("module 'de.evoal.benchmark.coco.bbob.d" + dimension + "' {"));
-        Assertions.assertEquals(IntStream.range(0, dimension).boxed().toList(),
-                                matches(Pattern.compile("quotient real data 'x:(\\d+)';"), ddl));
-        Assertions.assertTrue(ddl.contains("quotient real data 'y:0';"));
+            // then
+            Assertions.assertTrue(ddl.contains("module 'de.evoal.benchmark.coco.bbob.d" + dimension + "' {"));
+            Assertions.assertEquals(IntStream.range(0, dimension).boxed().toList(),
+                                    matches(Pattern.compile("quotient real data 'x:(\\d+)';"), ddl));
+            Assertions.assertTrue(ddl.contains("quotient real data 'y:0';"));
 
-        final String lower = "@LowerBoundary { boundary := -5.0; inclusive := true; }";
-        final String upper = "@UpperBoundary { boundary := 5.0; inclusive := true; }";
-        Assertions.assertEquals(dimension, ddl.split(Pattern.quote(lower), -1).length - 1, "lower bounds");
-        Assertions.assertEquals(dimension, ddl.split(Pattern.quote(upper), -1).length - 1, "upper bounds");
-    }
+            final String lower = "@LowerBoundary { boundary := -5.0; inclusive := true; }";
+            final String upper = "@UpperBoundary { boundary := 5.0; inclusive := true; }";
+            Assertions.assertEquals(dimension, ddl.split(Pattern.quote(lower), -1).length - 1, "lower bounds");
+            Assertions.assertEquals(dimension, ddl.split(Pattern.quote(upper), -1).length - 1, "upper bounds");
+        }
 
-    @ParameterizedTest(name = "d{0}")
-    @MethodSource("dimensions")
-    public void problemModuleSearchesForTheVariablesInTheirOrder(final int dimension) throws IOException {
-        final String ol = module("d" + dimension + ".ol");
+        @ParameterizedTest(name = "d{0}")
+        @MethodSource("de.evoal.benchmark.coco.modules.ProblemModuleGeneratorTest#dimensions")
+        public void problemModuleSearchesForTheVariablesInTheirOrder(final int dimension) throws IOException {
+            // when
+            final String ol = module("d" + dimension + ".ol");
 
-        Assertions.assertTrue(ol.contains("import \"data\" from 'de.evoal.benchmark.coco.bbob.d" + dimension + "';"));
-        Assertions.assertTrue(ol.contains("module de.evoal.benchmark.coco.bbob.d" + dimension + " {"));
-        Assertions.assertTrue(ol.contains("specify problem 'bbob-d" + dimension + "' {"));
-        Assertions.assertTrue(ol.contains("map with 'coco-experiment-problem' {}"));
-        Assertions.assertTrue(ol.contains("and minimise data 'y:0'"));
+            // then
+            Assertions.assertTrue(ol.contains("import \"data\" from 'de.evoal.benchmark.coco.bbob.d" + dimension
+                                              + "';"));
+            Assertions.assertTrue(ol.contains("module de.evoal.benchmark.coco.bbob.d" + dimension + " {"));
+            Assertions.assertTrue(ol.contains("specify problem 'bbob-d" + dimension + "' {"));
+            Assertions.assertTrue(ol.contains("map with 'coco-experiment-problem' {}"));
+            Assertions.assertTrue(ol.contains("and minimise data 'y:0'"));
 
-        final String search = ol.substring(ol.indexOf("search for"), ol.indexOf("map with"));
-        Assertions.assertEquals(IntStream.range(0, dimension).boxed().toList(), matches(Pattern.compile("data 'x:(\\d+)'"), search));
+            final String search = ol.substring(ol.indexOf("search for"), ol.indexOf("map with"));
+            Assertions.assertEquals(IntStream.range(0, dimension).boxed().toList(),
+                                    matches(Pattern.compile("data 'x:(\\d+)'"), search));
+        }
     }
 }

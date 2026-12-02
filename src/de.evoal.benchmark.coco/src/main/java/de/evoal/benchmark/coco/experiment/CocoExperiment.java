@@ -13,13 +13,13 @@ import jakarta.inject.Inject;
 import jakarta.inject.Named;
 import jakarta.inject.Provider;
 
+import lombok.extern.slf4j.Slf4j;
+
 import de.evoal.benchmark.coco.binding.Benchmark;
 import de.evoal.benchmark.coco.binding.CocoJNI;
 import de.evoal.benchmark.coco.binding.Observer;
 import de.evoal.benchmark.coco.binding.Problem;
 import de.evoal.benchmark.coco.binding.Suite;
-import de.evoal.benchmark.coco.main.CocoExperimentState;
-import de.evoal.benchmark.coco.main.CocoSuites;
 import de.evoal.core.api.board.Blackboard;
 import de.evoal.core.api.cdi.Application;
 import de.evoal.core.api.cdi.MainClass;
@@ -29,7 +29,8 @@ import de.evoal.optimisation.api.board.OptimisationBlackboardEntries;
 import de.evoal.optimisation.api.run.RunParameters;
 import de.evoal.optimisation.api.run.SearchRunner;
 
-import lombok.extern.slf4j.Slf4j;
+import de.evoal.benchmark.coco.main.CocoExperimentState;
+import de.evoal.benchmark.coco.main.CocoSuites;
 
 /**
  * The COCO experiment: runs one algorithm configuration per dimension for every problem of a COCO
@@ -62,64 +63,18 @@ public class CocoExperiment implements MainClass {
     @Inject
     private SearchRunner runner;
 
-    @Inject
-    private CocoExperimentState state;
-
     @Inject @Named("search-space")
     private Provider<Space> searchSpace;
 
-    @Override
-    public void run() {
-        final List<String> configurations = Arrays.stream(board.<String>get(CocoBlackboardEntries.CONFIGURATIONS).split(","))
-                                                  .map(String::trim)
-                                                  .filter(file -> !file.isEmpty())
-                                                  .toList();
-        final String suiteName = valueOr(CocoBlackboardEntries.SUITE, CocoSuites.SUITE);
-        final String suiteInstance = valueOr(CocoBlackboardEntries.SUITE_INSTANCE, "");
-        final String suiteOptions = valueOr(CocoBlackboardEntries.SUITE_OPTIONS, "");
-        final File outputFolder = new File(board.<Object>get(OptimisationBlackboardEntries.EVALUATION_OUTPUT_FOLDER).toString());
-        final String resultFolder = valueOr(CocoBlackboardEntries.RESULT_FOLDER, "evoal");
-        final String algorithmName = valueOr(CocoBlackboardEntries.ALGORITHM_NAME, "EvoAl");
-        final String algorithmInfo = valueOr(CocoBlackboardEntries.ALGORITHM_INFO, "");
-
-        // COCO ends the process on invalid inputs, so they are checked before COCO gets them
-        CocoSuites.checkSuite(CocoBlackboardEntries.SUITE, suiteName);
-        CocoSuites.checkSuiteInstance(CocoBlackboardEntries.SUITE_INSTANCE, suiteInstance);
-        CocoSuites.checkSuiteOptions(CocoBlackboardEntries.SUITE_OPTIONS, suiteOptions);
-        CocoObservers.checkOptions(resultFolder, algorithmName, algorithmInfo);
-        CocoObservers.checkDataFolder(Path.of(CocoObservers.DATA_FOLDER), resultFolder);
-        final Map<String, File> configurationFolders = configurationFolders(configurations, outputFolder);
-        checkDimensions(configurations);
-
-        final String observerOptions = "result_folder: " + resultFolder
-                + " algorithm_name: " + quoted(algorithmName)
-                + " algorithm_info: " + quoted(algorithmInfo);
-
-        try {
-            CocoJNI.evoalSetLogLevel("warning");
-            final Observer observer = new Observer(suiteName, observerOptions);
-
-            runThenFinalise(() -> {
-                long runCounter = 0;
-                for (final String configurationFile : configurations) {
-                    final File configurationFolder = configurationFolders.get(configurationFile);
-                    runCounter = runConfiguration(configurationFile, configurationFolder, suiteName, suiteInstance, suiteOptions,
-                                                  observer, runCounter);
-                }
-            }, observer::finalizeObserver);
-        } catch (final Exception e) {
-            throw new IllegalStateException("The COCO experiment failed.", e);
-        } finally {
-            state.setCurrent(null);
-        }
-    }
+    @Inject
+    private CocoExperimentState state;
 
     /**
      * Sets up every configuration and checks that BBOB has the dimension of its problem, so a
      *   wrong configuration fails before the first run.
      */
     private void checkDimensions(final List<String> configurations) {
-        for (final String configurationFile : configurations) {
+        for(final String configurationFile : configurations) {
             runner.setUp(configurationFile);
             final int dimension = searchSpace.get().size();
             CocoSuites.checkDimension(dimension, "the number of search features of " + configurationFile);
@@ -134,12 +89,13 @@ public class CocoExperiment implements MainClass {
     static Map<String, File> configurationFolders(final List<String> configurations, final File outputFolder) {
         final Map<String, String> filesByFolder = new HashMap<>();
         final Map<String, File> folders = new LinkedHashMap<>();
-        for (final String configurationFile : configurations) {
+        for(final String configurationFile : configurations) {
             final String folderName = folderName(configurationFile);
             final String otherFile = filesByFolder.putIfAbsent(folderName, configurationFile);
-            if (otherFile != null) {
-                throw new IllegalArgumentException("The configurations " + otherFile + " and " + configurationFile + " ("
-                        + CocoBlackboardEntries.CONFIGURATIONS + ") have the same output folder '" + folderName + "'.");
+            if(otherFile != null) {
+                throw new IllegalArgumentException("The configurations " + otherFile + " and " + configurationFile
+                        + " (" + CocoBlackboardEntries.CONFIGURATIONS + ") have the same output folder '" + folderName
+                        + "'.");
             }
 
             folders.put(configurationFile, new File(outputFolder, folderName));
@@ -153,7 +109,71 @@ public class CocoExperiment implements MainClass {
     static String folderName(final String configurationFile) {
         final String fileName = new File(configurationFile).getName();
         final boolean isOlFile = fileName.endsWith(OL_EXTENSION) && fileName.length() > OL_EXTENSION.length();
-        return isOlFile ? fileName.substring(0, fileName.length() - OL_EXTENSION.length()) : fileName;
+        if(!isOlFile) {
+            return fileName;
+        }
+        final int lengthWithoutExtension = fileName.length() - OL_EXTENSION.length();
+
+        return fileName.substring(0, lengthWithoutExtension);
+    }
+
+    /**
+     * @return the value in double quotes, as COCO's option strings need it for values with spaces.
+     *   {@link CocoObservers#checkOptions(String, String, String)} rejects values with double quotes.
+     */
+    private static String quoted(final String value) {
+        return "\"" + value + "\"";
+    }
+
+    @Override
+    public void run() {
+        final String configurationList = board.get(CocoBlackboardEntries.CONFIGURATIONS);
+        final String[] configurationFiles = configurationList.split(",");
+        final List<String> configurations = Arrays.stream(configurationFiles)
+                                                  .map(String::trim)
+                                                  .filter(file -> !file.isEmpty())
+                                                  .toList();
+        final String suiteName = valueOr(CocoBlackboardEntries.SUITE, CocoSuites.SUITE);
+        final String suiteInstance = valueOr(CocoBlackboardEntries.SUITE_INSTANCE, "");
+        final String suiteOptions = valueOr(CocoBlackboardEntries.SUITE_OPTIONS, "");
+        final Object outputFolderEntry = board.get(OptimisationBlackboardEntries.EVALUATION_OUTPUT_FOLDER);
+        final String outputFolderName = outputFolderEntry.toString();
+        final File outputFolder = new File(outputFolderName);
+        final String resultFolder = valueOr(CocoBlackboardEntries.RESULT_FOLDER, "evoal");
+        final String algorithmName = valueOr(CocoBlackboardEntries.ALGORITHM_NAME, "EvoAl");
+        final String algorithmInfo = valueOr(CocoBlackboardEntries.ALGORITHM_INFO, "");
+
+        // COCO ends the process on invalid inputs, so they are checked before COCO gets them
+        CocoSuites.checkSuite(CocoBlackboardEntries.SUITE, suiteName);
+        CocoSuites.checkSuiteInstance(CocoBlackboardEntries.SUITE_INSTANCE, suiteInstance);
+        CocoSuites.checkSuiteOptions(CocoBlackboardEntries.SUITE_OPTIONS, suiteOptions);
+        CocoObservers.checkOptions(resultFolder, algorithmName, algorithmInfo);
+        final Path dataFolder = Path.of(CocoObservers.DATA_FOLDER);
+        CocoObservers.checkDataFolder(dataFolder, resultFolder);
+        final Map<String, File> configurationFolders = configurationFolders(configurations, outputFolder);
+        checkDimensions(configurations);
+
+        final String observerOptions = "result_folder: " + resultFolder
+                + " algorithm_name: " + quoted(algorithmName)
+                + " algorithm_info: " + quoted(algorithmInfo);
+
+        try {
+            CocoJNI.evoalSetLogLevel("warning");
+            final Observer observer = new Observer(suiteName, observerOptions);
+
+            runThenFinalise(() -> {
+                long runCounter = 0;
+                for(final String configurationFile : configurations) {
+                    final File configurationFolder = configurationFolders.get(configurationFile);
+                    runCounter = runConfiguration(configurationFile, configurationFolder, suiteName, suiteInstance,
+                                                  suiteOptions, observer, runCounter);
+                }
+            }, observer::finalizeObserver);
+        } catch(final Exception e) {
+            throw new IllegalStateException("The COCO experiment failed.", e);
+        } finally {
+            state.setCurrent(null);
+        }
     }
 
     /**
@@ -174,7 +194,8 @@ public class CocoExperiment implements MainClass {
         final OptimisationModule configuration = runner.setUp(configurationFile);
         final int dimension = searchSpace.get().size();
 
-        log.info("Running {} for the problems of the COCO suite '{}' in dimension {}.", configurationFile, suiteName, dimension);
+        log.info("Running {} for the problems of the COCO suite '{}' in dimension {}.", configurationFile, suiteName,
+                 dimension);
 
         // COCO reads the value of a key up to the next letter, so the dimension comes last
         final String options = (suiteOptions.trim() + " dimensions: " + dimension).trim();
@@ -186,27 +207,33 @@ public class CocoExperiment implements MainClass {
             final Benchmark benchmark = new Benchmark(suite, observer);
             state.startConfiguration();
             runner.evaluate(configurationFolder, () -> {
-                Problem problem;
-                while ((problem = benchmark.getNextProblem()) != null) {
+                Problem problem = benchmark.getNextProblem();
+                while(problem != null) {
                     log.info("Running problem {} ({}), run {}.", problem.getId(), problem.getName(), run[0]);
 
                     state.setCurrent(problem);
-                    final File problemFolder = new File(configurationFolder, problem.getId());
-                    runner.run(configuration, RunParameters.single(run[0]++, problemFolder));
+                    final String problemId = problem.getId();
+                    final File problemFolder = new File(configurationFolder, problemId);
+                    final RunParameters parameters = RunParameters.single(run[0], problemFolder);
+                    run[0]++;
+                    runner.run(configuration, parameters);
 
-                    log.info("Problem {}: {} evaluations, final target {}.", problem.getId(), problem.getEvaluations(),
+                    log.info("Problem {}: {} evaluations, final target {}.", problemId, problem.getEvaluations(),
                              problem.isFinalTargetHit() ? "hit" : "not hit");
+
+                    problem = benchmark.getNextProblem();
                 }
                 state.setCurrent(null);
             });
         }, suite::finalizeSuite);
 
         final long numberOfRuns = run[0] - firstRun;
-        if (numberOfRuns == 0) {
-            log.warn("The COCO suite '{}' has no problems in dimension {} ({}): {} did not run.", suiteName, dimension, suiteOptions, configurationFile);
-        } else if (!state.isProblemUsed()) {
-            log.warn("{} does not evaluate 'coco-experiment-problem', so COCO recorded no evaluations for its {} problems.",
-                     configurationFile, numberOfRuns);
+        if(numberOfRuns == 0) {
+            log.warn("The COCO suite '{}' has no problems in dimension {} ({}): {} did not run.", suiteName, dimension,
+                     suiteOptions, configurationFile);
+        } else if(!state.isProblemUsed()) {
+            log.warn("{} does not evaluate 'coco-experiment-problem', so COCO recorded no evaluations for its {} "
+                     + "problems.", configurationFile, numberOfRuns);
         }
 
         return run[0];
@@ -219,10 +246,10 @@ public class CocoExperiment implements MainClass {
     private static void runThenFinalise(final Step body, final Step finaliser) throws Exception {
         try {
             body.run();
-        } catch (final Throwable failure) {
+        } catch(final Throwable failure) {
             try {
                 finaliser.run();
-            } catch (final Exception finalisationFailure) {
+            } catch(final Exception finalisationFailure) {
                 failure.addSuppressed(finalisationFailure);
             }
             throw failure;
@@ -230,17 +257,12 @@ public class CocoExperiment implements MainClass {
         finaliser.run();
     }
 
+    /**
+     * @return the value of the blackboard entry as text, or the default value if it is not set
+     */
     private String valueOr(final String entry, final String defaultValue) {
         final Object value = board.getOrNull(entry);
         return value == null ? defaultValue : value.toString();
-    }
-
-    /**
-     * @return the value in double quotes, as COCO's option strings need it for values with spaces.
-     *   {@link CocoObservers#checkOptions(String, String, String)} rejects values with double quotes.
-     */
-    private static String quoted(final String value) {
-        return "\"" + value + "\"";
     }
 
     /**

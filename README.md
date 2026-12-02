@@ -173,9 +173,11 @@ of the repository. The READMEs of the modules have the details.
    example (`code-experiments/build/java` of the release) but are changed: package, loader with
    `evoal.coco.library`, `CocoPlatform`, the null check of `Suite`, the order in
    `Benchmark.finalizeBenchmark`, the ownership and closing of `Suite`, `Problem` and `Observer`, the
-   `evoal` natives, no `Timing`. Merge the changes of the release into them instead of
-   copying over them. A new class that `CocoJNI.java` needs goes into the `META-INF/native-sources`
-   includes of the binding's `pom.xml`, and into `native/sources-sha256.sh` if it has natives.
+   `evoal` natives, no `Timing`, and they follow EvoAl's coding guideline (formatting, members
+   sorted by name, Javadoc). Merge the changes of the release into them method by method instead of
+   copying over them: a line diff against COCO's classes does not show them. A new class that
+   `CocoJNI.java` needs goes into the `META-INF/native-sources` includes of the binding's `pom.xml`,
+   and into `native/sources-sha256.sh` if it has natives.
 3. **Input checks.** `CocoSuites` and `CocoObservers` of the COCO plugin reject the inputs on which
    COCO would end the JVM. They mirror COCO's internals, so check them against the new `coco.c`: the
    suites and their dimensions, the year rule of `bbob`, the option keys of the suite and the

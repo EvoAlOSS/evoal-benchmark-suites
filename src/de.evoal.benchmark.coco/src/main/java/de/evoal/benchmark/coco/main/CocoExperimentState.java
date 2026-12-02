@@ -19,13 +19,6 @@ public class CocoExperimentState {
     private boolean problemUsed;
 
     /**
-     * @param problem the problem of the next run, or {@code null} after the last run.
-     */
-    public void setCurrent(final Problem problem) {
-        this.current = problem;
-    }
-
-    /**
      * @return the problem that the experiment currently runs, if an experiment runs.
      */
     public Optional<Problem> current() {
@@ -33,10 +26,10 @@ public class CocoExperimentState {
     }
 
     /**
-     * Starts a configuration of the experiment: 'coco-experiment-problem' was not used yet.
+     * @return whether 'coco-experiment-problem' was used since the configuration started.
      */
-    public void startConfiguration() {
-        problemUsed = false;
+    public boolean isProblemUsed() {
+        return problemUsed;
     }
 
     /**
@@ -47,9 +40,16 @@ public class CocoExperimentState {
     }
 
     /**
-     * @return whether 'coco-experiment-problem' was used since the configuration started.
+     * @param problem the problem of the next run, or {@code null} after the last run.
      */
-    public boolean isProblemUsed() {
-        return problemUsed;
+    public void setCurrent(final Problem problem) {
+        current = problem;
+    }
+
+    /**
+     * Starts a configuration of the experiment: 'coco-experiment-problem' was not used yet.
+     */
+    public void startConfiguration() {
+        problemUsed = false;
     }
 }

@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
 import de.evoal.benchmark.coco.binding.Problem;
-import de.evoal.benchmark.coco.main.CocoExperimentState;
 import de.evoal.core.api.board.Blackboard;
 import de.evoal.core.api.cdi.ScopeControl;
 import de.evoal.models.core.ecore.Space;
@@ -32,6 +31,8 @@ import de.evoal.models.v202704.optimisation.model.OptimisationModule;
 import de.evoal.optimisation.api.board.OptimisationBlackboardEntries;
 import de.evoal.optimisation.api.run.RunParameters;
 import de.evoal.optimisation.api.run.SearchRunner;
+
+import de.evoal.benchmark.coco.main.CocoExperimentState;
 
 /**
  * Runs the COCO experiment with COCO's C code and a run that fails after some evaluations, and
