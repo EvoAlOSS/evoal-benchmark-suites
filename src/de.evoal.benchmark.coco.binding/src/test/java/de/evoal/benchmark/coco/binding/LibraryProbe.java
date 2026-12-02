@@ -21,7 +21,8 @@ public final class LibraryProbe {
             CocoJNI.evoalSetLogLevel("error");
             System.out.println(LOADED);
         } catch(final UnsatisfiedLinkError e) {
-            System.out.println(e.getMessage());
+            final String message = e.getMessage();
+            System.out.println(message);
             System.exit(1);
         }
     }

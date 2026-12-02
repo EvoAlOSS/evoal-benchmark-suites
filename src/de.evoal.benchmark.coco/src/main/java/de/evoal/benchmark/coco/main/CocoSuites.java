@@ -58,6 +58,16 @@ public final class CocoSuites {
     private static final Pattern INSTANCES = Pattern.compile("instances:\\s*(" + NUMBERS + ")");
 
     /**
+     * A number or a range of numbers, e.g. {@code 7} or {@code 1-15}.
+     */
+    private static final Pattern RANGE = Pattern.compile("(\\d+)(?:-(\\d+))?");
+
+    /**
+     * The suite whose problems the plugin's problem modules describe.
+     */
+    public static final String SUITE = "bbob";
+
+    /**
      * A suite option that the plugin accepts, e.g. {@code function_indices: 1-5}.
      */
     private static final String SUITE_OPTION = "(" + INDEX_KEYS + "):\\s*(" + NUMBERS + ")";
@@ -69,16 +79,6 @@ public final class CocoSuites {
      *   or overflow COCO's buffer for the warning about unknown keys.
      */
     private static final Pattern SUITE_OPTIONS = Pattern.compile(SUITE_OPTION + "(?:\\s+" + SUITE_OPTION + ")?");
-
-    /**
-     * A number or a range of numbers, e.g. {@code 7} or {@code 1-15}.
-     */
-    private static final Pattern RANGE = Pattern.compile("(\\d+)(?:-(\\d+))?");
-
-    /**
-     * The suite whose problems the plugin's problem modules describe.
-     */
-    public static final String SUITE = "bbob";
 
     /**
      * The value of {@code year:}: a decimal year with four digits. COCO reads the year with

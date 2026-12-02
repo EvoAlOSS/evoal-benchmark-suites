@@ -1,6 +1,7 @@
 package de.evoal.benchmark.coco.experiment;
 
 import java.io.IOException;
+import java.nio.file.FileStore;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileAttribute;
@@ -37,7 +38,8 @@ public class CocoObserversTest {
     }
 
     private static boolean isPosix(final Path folder) throws IOException {
-        final var store = Files.getFileStore(folder);
+        final FileStore store = Files.getFileStore(folder);
+
         return store.supportsFileAttributeView("posix");
     }
 

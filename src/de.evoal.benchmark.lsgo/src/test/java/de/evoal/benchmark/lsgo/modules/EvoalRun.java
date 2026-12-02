@@ -36,7 +36,8 @@ final class EvoalRun {
      * @return the output folder of the run
      */
     static Path search(final Path workingFolder, final String configuration) throws IOException, InterruptedException {
-        final String modulePath = System.getProperty("evoal.runtime") + File.pathSeparator + System.getProperty("evoal.plugin");
+        final String modulePath = System.getProperty("evoal.runtime") + File.pathSeparator
+                                  + System.getProperty("evoal.plugin");
         final String java = ProcessHandle.current().info().command().orElse("java");
 
         final List<String> command = List.of(
@@ -54,19 +55,24 @@ final class EvoalRun {
                 "-Boptimisation:optimisation-configuration-file=" + configuration);
 
         final Path log = workingFolder.resolve("run.log");
+        final File directory = workingFolder.toFile();
+        final File logFile = log.toFile();
         final Process process = new ProcessBuilder(command)
-                .directory(workingFolder.toFile())
+                .directory(directory)
                 .redirectErrorStream(true)
-                .redirectOutput(log.toFile())
+                .redirectOutput(logFile)
                 .start();
 
-        if (!process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
+        if(!process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
             process.destroyForcibly();
             Assertions.fail("EvoAl did not finish within " + TIMEOUT_MINUTES + " minutes, see " + log);
         }
-        if (process.exitValue() != 0) {
+        if(process.exitValue() != 0) {
             final List<String> lines = Files.readAllLines(log, StandardCharsets.UTF_8);
-            final String end = String.join("\n", lines.subList(Math.max(0, lines.size() - 30), lines.size()));
+            final int numberOfLines = lines.size();
+            final int firstLine = Math.max(0, numberOfLines - 30);
+            final List<String> lastLines = lines.subList(firstLine, numberOfLines);
+            final String end = String.join("\n", lastLines);
             Assertions.fail("EvoAl failed with exit code " + process.exitValue() + ", see " + log + ":\n" + end);
         }
 

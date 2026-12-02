@@ -40,11 +40,33 @@ public final class ProblemModuleGenerator {
     private ProblemModuleGenerator() {
     }
 
-    public static void main(final String[] arguments) throws IOException {
-        if (arguments.length != 2) {
-            throw new IllegalArgumentException("Usage: ProblemModuleGenerator <template folder> <output folder>");
-        }
-        generate(Path.of(arguments[0]), Path.of(arguments[1]));
+    /**
+     * @return the template in the file
+     */
+    private static Template compile(final Mustache.Compiler compiler, final Path file) throws IOException {
+        final String text = Files.readString(file, StandardCharsets.UTF_8);
+
+        return compiler.compile(text);
+    }
+
+    /**
+     * @return the values of the templates for the dimension
+     */
+    private static Map<String, Object> context(final int dimension) {
+        final String lowerBound = Double.toString(-BOUND);
+        final String upperBound = Double.toString(BOUND);
+        final List<Integer> variables = IntStream.range(0, dimension).boxed().toList();
+        final List<String> searchLines = searchLines(dimension);
+
+        final Map<String, Object> context = new HashMap<>();
+        context.put("dimension", dimension);
+        context.put("lastIndex", dimension - 1);
+        context.put("lowerBound", lowerBound);
+        context.put("upperBound", upperBound);
+        context.put("variables", variables);
+        context.put("searchLines", searchLines);
+
+        return context;
     }
 
     /**
@@ -52,26 +74,36 @@ public final class ProblemModuleGenerator {
      */
     public static void generate(final Path templates, final Path output) throws IOException {
         final Mustache.Compiler compiler = Mustache.compiler().escapeHTML(false);
-        final Template ddl = compiler.compile(Files.readString(templates.resolve("bbob-dimension.ddl.mustache"), StandardCharsets.UTF_8));
-        final Template ol = compiler.compile(Files.readString(templates.resolve("bbob-dimension.ol.mustache"), StandardCharsets.UTF_8));
+        final Path ddlTemplate = templates.resolve("bbob-dimension.ddl.mustache");
+        final Path olTemplate = templates.resolve("bbob-dimension.ol.mustache");
+        final Template ddl = compile(compiler, ddlTemplate);
+        final Template ol = compile(compiler, olTemplate);
 
         Files.createDirectories(output);
-        for (final int dimension : CocoSuites.DIMENSIONS) {
+        for(final int dimension : CocoSuites.DIMENSIONS) {
             final Map<String, Object> context = context(dimension);
-            Files.writeString(output.resolve("d" + dimension + ".ddl"), ddl.execute(context), StandardCharsets.UTF_8);
-            Files.writeString(output.resolve("d" + dimension + ".ol"), ol.execute(context), StandardCharsets.UTF_8);
+            final Path ddlFile = output.resolve("d" + dimension + ".ddl");
+            final Path olFile = output.resolve("d" + dimension + ".ol");
+            final String ddlText = ddl.execute(context);
+            final String olText = ol.execute(context);
+            Files.writeString(ddlFile, ddlText, StandardCharsets.UTF_8);
+            Files.writeString(olFile, olText, StandardCharsets.UTF_8);
         }
     }
 
-    private static Map<String, Object> context(final int dimension) {
-        final Map<String, Object> context = new HashMap<>();
-        context.put("dimension", dimension);
-        context.put("lastIndex", dimension - 1);
-        context.put("lowerBound", Double.toString(-BOUND));
-        context.put("upperBound", Double.toString(BOUND));
-        context.put("variables", IntStream.range(0, dimension).boxed().toList());
-        context.put("searchLines", searchLines(dimension));
-        return context;
+    /**
+     * Generates the modules at build time.
+     *
+     * @param arguments the template folder and the output folder
+     * @throws IOException if a template cannot be read or a module cannot be written
+     */
+    public static void main(final String[] arguments) throws IOException {
+        if(arguments.length != 2) {
+            throw new IllegalArgumentException("Usage: ProblemModuleGenerator <template folder> <output folder>");
+        }
+        final Path templates = Path.of(arguments[0]);
+        final Path output = Path.of(arguments[1]);
+        generate(templates, output);
     }
 
     /**
@@ -80,9 +112,11 @@ public final class ProblemModuleGenerator {
      */
     private static List<String> searchLines(final int dimension) {
         final List<String> lines = new ArrayList<>();
-        for (int start = 0; start < dimension; start += FEATURES_PER_LINE) {
+        for(int start = 0; start < dimension; start += FEATURES_PER_LINE) {
             final int end = Math.min(start + FEATURES_PER_LINE, dimension);
-            final String line = IntStream.range(start, end).mapToObj(i -> "data 'x:" + i + "'").collect(Collectors.joining(", "));
+            final String line = IntStream.range(start, end)
+                                         .mapToObj(i -> "data 'x:" + i + "'")
+                                         .collect(Collectors.joining(", "));
             lines.add(end < dimension ? line + "," : line);
         }
         return lines;

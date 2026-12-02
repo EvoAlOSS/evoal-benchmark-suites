@@ -14,48 +14,15 @@ import java.util.List;
  *   as a hexadecimal double ({@link Double#toHexString(double)}).
  */
 public final class BbobValues {
-    static final int SMALL_DIMENSION = 2;
-    static final int LARGE_DIMENSION = 10;
-    static final int POINTS = 3;
     private static final int FUNCTIONS = 24;
 
+    static final int LARGE_DIMENSION = 10;
+
+    static final int POINTS = 3;
+
+    static final int SMALL_DIMENSION = 2;
+
     private BbobValues() {
-    }
-
-    /**
-     * One value of the table.
-     *
-     * @param function the BBOB function (1 to 24)
-     * @param dimension the dimension
-     * @param point the number of the point (0 to {@value #POINTS} - 1)
-     * @param value the function value
-     */
-    record Value(int function, int dimension, int point, double value) {
-        String line() {
-            return function + " " + dimension + " " + point + " " + Double.toHexString(value);
-        }
-
-        static Value parse(final String line) {
-            final String[] fields = line.trim().split("\\s+");
-            return new Value(Integer.parseInt(fields[0]), Integer.parseInt(fields[1]), Integer.parseInt(fields[2]),
-                             Double.parseDouble(fields[3]));
-        }
-    }
-
-    /**
-     * @return the point with the number {@code point} in the dimension: the origin, a point of
-     *   {@code 4 sin(i + 1)}, and a line from -3 to 3 through the coordinates
-     */
-    static double[] point(final int point, final int dimension) {
-        final double[] x = new double[dimension];
-        for (int i = 0; i < dimension; i++) {
-            x[i] = switch (point) {
-                case 0 -> 0.0;
-                case 1 -> 4.0 * Math.sin(i + 1.0);
-                default -> -3.0 + 6.0 * i / (dimension - 1.0);
-            };
-        }
-        return x;
     }
 
     /**
@@ -65,26 +32,27 @@ public final class BbobValues {
      * @return the values of the table, computed with the loaded library
      */
     static List<Value> compute(final boolean ownNatives) {
-        if (ownNatives) {
+        if(ownNatives) {
             CocoJNI.evoalSetLogLevel("error");
         } else {
             CocoJNI.cocoSetLogLevel("error");
         }
         final List<Value> values = new ArrayList<>();
-        for (final int dimension : new int[] {SMALL_DIMENSION, LARGE_DIMENSION}) {
-            for (int function = 1; function <= FUNCTIONS; function++) {
+        for(final int dimension : new int[] {SMALL_DIMENSION, LARGE_DIMENSION}) {
+            for(int function = 1; function <= FUNCTIONS; function++) {
                 final String options = "dimensions: " + dimension + " function_indices: " + function;
                 final long suite = ownNatives ? CocoJNI.evoalGetSuite("bbob", "instances: 1", options)
                                               : CocoJNI.cocoGetSuite("bbob", "instances: 1", options);
                 try {
                     final long problem = CocoJNI.cocoSuiteGetProblemByFuncDimInst(suite, function, dimension, 1);
                     try {
-                        for (int point = 0; point < POINTS; point++) {
-                            final double value = CocoJNI.cocoEvaluateFunction(problem, point(point, dimension))[0];
+                        for(int point = 0; point < POINTS; point++) {
+                            final double[] x = point(point, dimension);
+                            final double value = CocoJNI.cocoEvaluateFunction(problem, x)[0];
                             values.add(new Value(function, dimension, point, value));
                         }
                     } finally {
-                        if (ownNatives) {
+                        if(ownNatives) {
                             CocoJNI.cocoProblemFree(problem);
                         }
                     }
@@ -104,8 +72,49 @@ public final class BbobValues {
      */
     public static void main(final String[] arguments) {
         final boolean ownNatives = !List.of(arguments).contains("--coco-natives-only");
-        for (final Value value : compute(ownNatives)) {
-            System.out.println(value.line());
+        for(final Value value : compute(ownNatives)) {
+            final String line = value.line();
+            System.out.println(line);
+        }
+    }
+
+    /**
+     * @return the point with the number {@code point} in the dimension: the origin, a point of
+     *   {@code 4 sin(i + 1)}, and a line from -3 to 3 through the coordinates
+     */
+    static double[] point(final int point, final int dimension) {
+        final double[] x = new double[dimension];
+        for(int i = 0; i < dimension; i++) {
+            x[i] = switch(point) {
+                case 0 -> 0.0;
+                case 1 -> 4.0 * Math.sin(i + 1.0);
+                default -> -3.0 + 6.0 * i / (dimension - 1.0);
+            };
+        }
+        return x;
+    }
+
+    /**
+     * One value of the table.
+     *
+     * @param function the BBOB function (1 to 24)
+     * @param dimension the dimension
+     * @param point the number of the point (0 to {@value #POINTS} - 1)
+     * @param value the function value
+     */
+    record Value(int function, int dimension, int point, double value) {
+        String line() {
+            return function + " " + dimension + " " + point + " " + Double.toHexString(value);
+        }
+
+        static Value parse(final String line) {
+            final String[] fields = line.trim().split("\\s+");
+            final int function = Integer.parseInt(fields[0]);
+            final int dimension = Integer.parseInt(fields[1]);
+            final int point = Integer.parseInt(fields[2]);
+            final double value = Double.parseDouble(fields[3]);
+
+            return new Value(function, dimension, point, value);
         }
     }
 }

@@ -10,6 +10,8 @@ import java.util.List;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -23,208 +25,251 @@ import de.evoal.benchmark.coco.binding.Suite;
  *   'coco-experiment-problem' outside the experiment, which must fail with a clear message.
  */
 public class CocoFunctionIT {
-    private static Path work(final String name) throws IOException {
-        final Path folder = Path.of(System.getProperty("evoal.work"), name);
-        if (Files.exists(folder)) {
-            try (Stream<Path> paths = Files.walk(folder)) {
-                for (final Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
-                    Files.delete(path);
-                }
-            }
-        }
-        Files.createDirectories(folder);
-        return folder;
-    }
-
-    @ParameterizedTest(name = "f{0} i{1} d{2}")
-    @CsvSource({"1, 1, 2", "7, 3, 5", "24, 2, 10", "15, 6, 40"})
-    public void searchGetsTheValuesOfCoco(final int function, final int instance, final int dimension) throws Exception {
-        final Path folder = work("coco-function-f" + function + "-i" + instance + "-d" + dimension);
-        final String data = "de.evoal.benchmark.coco.bbob.d" + dimension;
-        final StringBuilder features = new StringBuilder();
-        for (int i = 0; i < dimension; i++) {
-            features.append(i == 0 ? "" : ", ").append("data 'x:").append(i).append("'");
-        }
-
-        Files.writeString(folder.resolve("search.ol"), """
-                import "definitions" from 'de.evoal.core.math';
-                import "definitions" from 'de.evoal.optimisation.core';
-                import "definitions" from 'de.evoal.benchmark.coco.optimisation';
-                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
-
-                import "data" from '%1$s';
-
-                module 'search' {
-                    specify problem 'bbob' {
-                        search for %2$s
-
-                        map with 'coco-function' {
-                            function := %3$d;
-                            'instance' := %4$d;
-                        }
-
-                        and minimise data 'y:0'
-
-                        document ['candidates-per-iteration' {}].
-                    }
-
-                    configure 'random-search' for 'bbob' {
-                        'samples-per-iteration' := 3;
-                        'initialisation' := 'random-population' {};
-                        'comparator' := 'numeric-comparator' {};
-                        'optimisation-function' := 'problem-function' {};
-                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
-                    }
-                }
-                """.formatted(data, features, function, instance), StandardCharsets.UTF_8);
-
-        final Path output = EvoalRun.search(folder, "search.ol");
-        final List<String> lines = Files.readAllLines(output.resolve("search/candidates-per-iteration.csv"), StandardCharsets.UTF_8);
-        Assertions.assertEquals(1 + 6, lines.size(), "3 candidates in each of the iterations 0 and 1");
-
-        try (Suite suite = new Suite("bbob", "instances: " + instance, "");
-             Problem problem = suite.getProblemByFuncDimInst(function, dimension, instance)) {
-            for (final String line : lines.subList(1, lines.size())) {
-                final double[] values = Arrays.stream(line.split(",")).mapToDouble(Double::parseDouble).toArray();
-                final double[] x = Arrays.copyOfRange(values, 2, 2 + dimension);
-                for (final double value : x) {
-                    Assertions.assertTrue(-5 <= value && value <= 5, "candidate within the bounds");
-                }
-                Assertions.assertEquals(problem.evaluateFunction(x)[0], values[values.length - 1], "value of " + problem.getId());
-            }
-        }
-    }
-
-    @Test
-    public void everyRunFreesItsProblemAndTheNextRunCreatesItsOwn() throws Exception {
-        final Path folder = work("coco-function-runs");
-        Files.writeString(folder.resolve("search.ol"), """
-                import "definitions" from 'de.evoal.core.math';
-                import "definitions" from 'de.evoal.optimisation.core';
-                import "definitions" from 'de.evoal.benchmark.coco.optimisation';
-                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
-
-                import "data" from 'de.evoal.benchmark.coco.bbob.d2';
-
-                module 'search' {
-                    specify problem 'bbob' {
-                        search for data 'x:0', data 'x:1'
-
-                        map with 'coco-function' {
-                            function := 3;
-                            'instance' := 1;
-                        }
-
-                        and minimise data 'y:0'
-                    }
-
-                    configure 'random-search' for 'bbob' {
-                        'samples-per-iteration' := 3;
-                        'initialisation' := 'random-population' {};
-                        'comparator' := 'numeric-comparator' {};
-                        'optimisation-function' := 'problem-function' {};
-                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 2; } ];
-                    }
-                }
-                """, StandardCharsets.UTF_8);
-
-        final int exitCode = EvoalRun.run(folder,
-                "-Bcore:main=heuristic-search-evaluation",
-                "-Bcore:logging=INFO",
-                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
-                "-Boptimisation:evaluation-iterations=3",
-                "-Boptimisation:optimisation-configuration-file=search.ol");
-        Assertions.assertEquals(0, exitCode, EvoalRun.logEnd(folder));
-
-        // every run creates the function with its suite and problem and frees both at its end
-        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
-        Assertions.assertEquals(3, occurrences(log, "Using COCO problem bbob_f003_i01_d02"), EvoalRun.logEnd(folder));
-        Assertions.assertEquals(3, occurrences(log, "Freeing 2 COCO objects at the end of the run."), EvoalRun.logEnd(folder));
-    }
-
     private static int occurrences(final String text, final String part) {
         int count = 0;
-        for (int index = text.indexOf(part); index >= 0; index = text.indexOf(part, index + part.length())) {
+        for(int index = text.indexOf(part); index >= 0; index = text.indexOf(part, index + part.length())) {
             count++;
         }
         return count;
     }
 
-    @Test
-    public void experimentProblemFailsOutsideTheExperiment() throws Exception {
-        final Path folder = work("experiment-problem-outside");
-        Files.writeString(folder.resolve("search.ol"), """
-                import "definitions" from 'de.evoal.core.math';
-                import "definitions" from 'de.evoal.optimisation.core';
-                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
-
-                import "data" from 'de.evoal.benchmark.coco.bbob.d2';
-
-                import "optimisation" from 'de.evoal.benchmark.coco.bbob.d2';
-
-                module 'search' {
-                    configure 'random-search' for de.evoal.benchmark.coco.bbob.d2.'bbob-d2' {
-                        'samples-per-iteration' := 3;
-                        'initialisation' := 'random-population' {};
-                        'comparator' := 'numeric-comparator' {};
-                        'optimisation-function' := 'problem-function' {};
-                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
-                    }
+    private static Path work(final String name) throws IOException {
+        final String workFolder = System.getProperty("evoal.work");
+        final Path folder = Path.of(workFolder, name);
+        if(Files.exists(folder)) {
+            try(Stream<Path> paths = Files.walk(folder)) {
+                for(final Path path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                    Files.delete(path);
                 }
-                """, StandardCharsets.UTF_8);
+            }
+        }
+        Files.createDirectories(folder);
 
-        final int exitCode = EvoalRun.run(folder,
-                "-Bcore:main=heuristic-search",
-                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
-                "-Boptimisation:optimisation-configuration-file=search.ol");
-
-        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
-        Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
-        Assertions.assertTrue(log.contains("'coco-experiment-problem' evaluates the problem of a COCO experiment"), EvoalRun.logEnd(folder));
+        return folder;
     }
 
-    @Test
-    public void dimensionThatBbobDoesNotHaveFailsWithAMessage() throws Exception {
-        final Path folder = work("coco-function-d4");
-        Files.writeString(folder.resolve("search.ol"), """
-                import "definitions" from 'de.evoal.core.math';
-                import "definitions" from 'de.evoal.optimisation.core';
-                import "definitions" from 'de.evoal.benchmark.coco.optimisation';
-                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+    /**
+     * Writes the configuration as {@code search.ol} into the folder.
+     */
+    private static void writeSearch(final Path folder, final String configuration) throws IOException {
+        final Path file = folder.resolve("search.ol");
+        Files.writeString(file, configuration, StandardCharsets.UTF_8);
+    }
 
-                import "data" from 'de.evoal.benchmark.coco.bbob.d5';
+    @Nested
+    @DisplayName("given a search with 'coco-function'")
+    class SearchWithCocoFunction {
+        @Test
+        public void dimensionThatBbobDoesNotHaveFailsWithAMessage() throws Exception {
+            // given
+            final Path folder = work("coco-function-d4");
+            writeSearch(folder, """
+                    import "definitions" from 'de.evoal.core.math';
+                    import "definitions" from 'de.evoal.optimisation.core';
+                    import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                    import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
 
-                module 'search' {
-                    specify problem 'bbob' {
-                        search for data 'x:0', data 'x:1', data 'x:2', data 'x:3'
+                    import "data" from 'de.evoal.benchmark.coco.bbob.d5';
 
-                        map with 'coco-function' {
-                            function := 1;
-                            'instance' := 1;
+                    module 'search' {
+                        specify problem 'bbob' {
+                            search for data 'x:0', data 'x:1', data 'x:2', data 'x:3'
+
+                            map with 'coco-function' {
+                                function := 1;
+                                'instance' := 1;
+                            }
+
+                            and minimise data 'y:0'
                         }
 
-                        and minimise data 'y:0'
+                        configure 'random-search' for 'bbob' {
+                            'samples-per-iteration' := 3;
+                            'initialisation' := 'random-population' {};
+                            'comparator' := 'numeric-comparator' {};
+                            'optimisation-function' := 'problem-function' {};
+                            'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+                        }
                     }
+                    """);
 
-                    configure 'random-search' for 'bbob' {
-                        'samples-per-iteration' := 3;
-                        'initialisation' := 'random-population' {};
-                        'comparator' := 'numeric-comparator' {};
-                        'optimisation-function' := 'problem-function' {};
-                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+            // when
+            final int exitCode = EvoalRun.run(folder,
+                    "-Bcore:main=heuristic-search",
+                    "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                    "-Boptimisation:optimisation-configuration-file=search.ol");
+
+            // then: COCO itself would end the process with "COCO FATAL ERROR" and without EvoAl's log
+            final Path logFile = EvoalRun.log(folder);
+            final String log = Files.readString(logFile, StandardCharsets.UTF_8);
+            Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
+            Assertions.assertTrue(log.contains("has no dimension 4"), EvoalRun.logEnd(folder));
+            Assertions.assertFalse(log.contains("COCO FATAL ERROR"), EvoalRun.logEnd(folder));
+        }
+
+        @Test
+        public void everyRunFreesItsProblemAndTheNextRunCreatesItsOwn() throws Exception {
+            // given
+            final Path folder = work("coco-function-runs");
+            writeSearch(folder, """
+                    import "definitions" from 'de.evoal.core.math';
+                    import "definitions" from 'de.evoal.optimisation.core';
+                    import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                    import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+
+                    import "data" from 'de.evoal.benchmark.coco.bbob.d2';
+
+                    module 'search' {
+                        specify problem 'bbob' {
+                            search for data 'x:0', data 'x:1'
+
+                            map with 'coco-function' {
+                                function := 3;
+                                'instance' := 1;
+                            }
+
+                            and minimise data 'y:0'
+                        }
+
+                        configure 'random-search' for 'bbob' {
+                            'samples-per-iteration' := 3;
+                            'initialisation' := 'random-population' {};
+                            'comparator' := 'numeric-comparator' {};
+                            'optimisation-function' := 'problem-function' {};
+                            'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 2; } ];
+                        }
                     }
+                    """);
+
+            // when
+            final int exitCode = EvoalRun.run(folder,
+                    "-Bcore:main=heuristic-search-evaluation",
+                    "-Bcore:logging=INFO",
+                    "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                    "-Boptimisation:evaluation-iterations=3",
+                    "-Boptimisation:optimisation-configuration-file=search.ol");
+
+            // then
+            Assertions.assertEquals(0, exitCode, EvoalRun.logEnd(folder));
+
+            // every run creates the function with its suite and problem and frees both at its end
+            final Path logFile = EvoalRun.log(folder);
+            final String log = Files.readString(logFile, StandardCharsets.UTF_8);
+            Assertions.assertEquals(3, occurrences(log, "Using COCO problem bbob_f003_i01_d02"),
+                                    EvoalRun.logEnd(folder));
+            Assertions.assertEquals(3, occurrences(log, "Freeing 2 COCO objects at the end of the run."),
+                                    EvoalRun.logEnd(folder));
+        }
+
+        @ParameterizedTest(name = "f{0} i{1} d{2}")
+        @CsvSource({"1, 1, 2", "7, 3, 5", "24, 2, 10", "15, 6, 40"})
+        public void searchGetsTheValuesOfCoco(final int function, final int instance, final int dimension)
+                throws Exception {
+            // given
+            final Path folder = work("coco-function-f" + function + "-i" + instance + "-d" + dimension);
+            final String data = "de.evoal.benchmark.coco.bbob.d" + dimension;
+            final StringBuilder features = new StringBuilder();
+            for(int i = 0; i < dimension; i++) {
+                features.append(i == 0 ? "" : ", ").append("data 'x:").append(i).append("'");
+            }
+
+            final String configuration = """
+                    import "definitions" from 'de.evoal.core.math';
+                    import "definitions" from 'de.evoal.optimisation.core';
+                    import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                    import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+
+                    import "data" from '%1$s';
+
+                    module 'search' {
+                        specify problem 'bbob' {
+                            search for %2$s
+
+                            map with 'coco-function' {
+                                function := %3$d;
+                                'instance' := %4$d;
+                            }
+
+                            and minimise data 'y:0'
+
+                            document ['candidates-per-iteration' {}].
+                        }
+
+                        configure 'random-search' for 'bbob' {
+                            'samples-per-iteration' := 3;
+                            'initialisation' := 'random-population' {};
+                            'comparator' := 'numeric-comparator' {};
+                            'optimisation-function' := 'problem-function' {};
+                            'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+                        }
+                    }
+                    """.formatted(data, features, function, instance);
+            writeSearch(folder, configuration);
+
+            // when
+            final Path output = EvoalRun.search(folder, "search.ol");
+
+            // then
+            final Path candidates = output.resolve("search/candidates-per-iteration.csv");
+            final List<String> lines = Files.readAllLines(candidates, StandardCharsets.UTF_8);
+            Assertions.assertEquals(1 + 6, lines.size(), "3 candidates in each of the iterations 0 and 1");
+
+            try(Suite suite = new Suite("bbob", "instances: " + instance, "");
+                Problem problem = suite.getProblemByFuncDimInst(function, dimension, instance)) {
+                final int numberOfLines = lines.size();
+                for(final String line : lines.subList(1, numberOfLines)) {
+                    final String[] fields = line.split(",");
+                    final double[] values = Arrays.stream(fields).mapToDouble(Double::parseDouble).toArray();
+                    final double[] x = Arrays.copyOfRange(values, 2, 2 + dimension);
+                    for(final double value : x) {
+                        Assertions.assertTrue(-5 <= value && value <= 5, "candidate within the bounds");
+                    }
+                    Assertions.assertEquals(problem.evaluateFunction(x)[0], values[values.length - 1],
+                                            "value of " + problem.getId());
                 }
-                """, StandardCharsets.UTF_8);
+            }
+        }
+    }
 
-        final int exitCode = EvoalRun.run(folder,
-                "-Bcore:main=heuristic-search",
-                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
-                "-Boptimisation:optimisation-configuration-file=search.ol");
+    @Nested
+    @DisplayName("given the problem module of a dimension outside a COCO experiment")
+    class ProblemModuleOutsideTheExperiment {
+        @Test
+        public void experimentProblemFailsOutsideTheExperiment() throws Exception {
+            // given
+            final Path folder = work("experiment-problem-outside");
+            writeSearch(folder, """
+                    import "definitions" from 'de.evoal.core.math';
+                    import "definitions" from 'de.evoal.optimisation.core';
+                    import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
 
-        // COCO itself would end the process with "COCO FATAL ERROR" and without EvoAl's log
-        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
-        Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
-        Assertions.assertTrue(log.contains("has no dimension 4"), EvoalRun.logEnd(folder));
-        Assertions.assertFalse(log.contains("COCO FATAL ERROR"), EvoalRun.logEnd(folder));
+                    import "data" from 'de.evoal.benchmark.coco.bbob.d2';
+
+                    import "optimisation" from 'de.evoal.benchmark.coco.bbob.d2';
+
+                    module 'search' {
+                        configure 'random-search' for de.evoal.benchmark.coco.bbob.d2.'bbob-d2' {
+                            'samples-per-iteration' := 3;
+                            'initialisation' := 'random-population' {};
+                            'comparator' := 'numeric-comparator' {};
+                            'optimisation-function' := 'problem-function' {};
+                            'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+                        }
+                    }
+                    """);
+
+            // when
+            final int exitCode = EvoalRun.run(folder,
+                    "-Bcore:main=heuristic-search",
+                    "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                    "-Boptimisation:optimisation-configuration-file=search.ol");
+
+            // then
+            final Path logFile = EvoalRun.log(folder);
+            final String log = Files.readString(logFile, StandardCharsets.UTF_8);
+            Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
+            Assertions.assertTrue(log.contains("'coco-experiment-problem' evaluates the problem of a COCO experiment"),
+                                  EvoalRun.logEnd(folder));
+        }
     }
 }

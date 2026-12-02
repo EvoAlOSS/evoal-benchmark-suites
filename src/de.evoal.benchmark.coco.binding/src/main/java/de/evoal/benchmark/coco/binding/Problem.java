@@ -2,7 +2,7 @@ package de.evoal.benchmark.coco.binding;
 
 /**
  * The problem contains some basic properties of the coco_problem_t structure that can be accessed
- * through its getter functions.
+ *   through its getter functions.
  * <p>
  * A problem either belongs to the caller ({@link Suite#getProblemByFuncDimInst}), who frees it
  *   with {@link #close()}, or to its suite ({@link Benchmark#getNextProblem()}), which frees it
@@ -17,196 +17,267 @@ package de.evoal.benchmark.coco.binding;
  *   call that runs while another thread closes the problem can still reach C with the freed pointer.
  */
 public class Problem implements AutoCloseable {
+    private volatile boolean closed;
 
-	private final long pointer; // Pointer to the coco_problem_t object
+    private final int dimension;
 
-	/**
-	 * Whether the problem belongs to the caller, who frees it, or to its suite.
-	 */
-	private final boolean ownedByCaller;
+    private final String id;
 
-	private volatile boolean closed;
+    private final long index;
 
-	private int dimension;
-	private int number_of_objectives;
-	private int number_of_constraints;
+    private final double[] lowerBounds;
 
-	private double[] lower_bounds;
-	private double[] upper_bounds;
-	private int number_of_integer_variables;
+    private final String name;
 
-	private String id;
-	private String name;
+    private final int numberOfConstraints;
 
-	private long index;
+    private final int numberOfIntegerVariables;
 
-	/**
-	 * Constructs the problem from the pointer.
-	 * @param pointer pointer to the coco_problem_t object
-	 * @param ownedByCaller whether the problem belongs to the caller (true) or to its suite (false)
-	 * @throws Exception
-	 */
-	Problem(long pointer, boolean ownedByCaller) throws Exception {
+    private final int numberOfObjectives;
 
-		super();
-		try {
-			this.dimension = CocoJNI.cocoProblemGetDimension(pointer);
-			this.number_of_objectives = CocoJNI.cocoProblemGetNumberOfObjectives(pointer);
-			this.number_of_constraints = CocoJNI.cocoProblemGetNumberOfConstraints(pointer);
+    /**
+     * Whether the problem belongs to the caller, who frees it, or to its suite.
+     */
+    private final boolean ownedByCaller;
 
-			this.lower_bounds = CocoJNI.cocoProblemGetSmallestValuesOfInterest(pointer);
-			this.upper_bounds = CocoJNI.cocoProblemGetLargestValuesOfInterest(pointer);
-			this.number_of_integer_variables = CocoJNI.cocoProblemGetNumberOfIntegerVariables(pointer);
+    /**
+     * The pointer to the coco_problem_t object.
+     */
+    private final long pointer;
 
-			this.id = CocoJNI.cocoProblemGetId(pointer);
-			this.name = CocoJNI.cocoProblemGetName(pointer);
+    private final double[] upperBounds;
 
-			this.index = CocoJNI.cocoProblemGetIndex(pointer);
-		} catch (Exception e) {
-			throw new Exception("Problem constructor failed.", e);
-		}
-		this.pointer = pointer;
-		this.ownedByCaller = ownedByCaller;
-	}
+    /**
+     * Creates the problem of the pointer and reads its values from COCO.
+     *
+     * @param pointer pointer to the coco_problem_t object
+     * @param ownedByCaller whether the problem belongs to the caller (true) or to its suite (false)
+     * @throws Exception if COCO cannot return the values of the problem
+     */
+    Problem(final long pointer, final boolean ownedByCaller) throws Exception {
+        try {
+            dimension = CocoJNI.cocoProblemGetDimension(pointer);
+            numberOfObjectives = CocoJNI.cocoProblemGetNumberOfObjectives(pointer);
+            numberOfConstraints = CocoJNI.cocoProblemGetNumberOfConstraints(pointer);
 
-	/**
-	 * Evaluates the function in point x and returns the result as an array of doubles.
-	 * @param x
-	 * @return the result of the function evaluation in point x
-	 */
-	public double[] evaluateFunction(double[] x) {
-		return CocoJNI.cocoEvaluateFunction(this.getPointer(), x);
-	}
+            lowerBounds = CocoJNI.cocoProblemGetSmallestValuesOfInterest(pointer);
+            upperBounds = CocoJNI.cocoProblemGetLargestValuesOfInterest(pointer);
+            numberOfIntegerVariables = CocoJNI.cocoProblemGetNumberOfIntegerVariables(pointer);
 
-	/**
-	 * Evaluates the constraint in point x and returns the result as an array of doubles.
-	 * @param x
-	 * @return the result of the constraint evaluation in point x
-	 */
-	public double[] evaluateConstraint(double[] x) {
-		return CocoJNI.cocoEvaluateConstraint(this.getPointer(), x);
-	}
+            id = CocoJNI.cocoProblemGetId(pointer);
+            name = CocoJNI.cocoProblemGetName(pointer);
 
-	/**
-	 * Recommends solution x (the solution is logged, but its function values are not returned)
-	 * @param x
-	 */
-	public void recommendSolution(double[] x) {
-		CocoJNI.cocoRecommendSolution(this.getPointer(), x);
-	}
+            index = CocoJNI.cocoProblemGetIndex(pointer);
+        } catch(final Exception e) {
+            throw new Exception("Problem constructor failed.", e);
+        }
+        this.pointer = pointer;
+        this.ownedByCaller = ownedByCaller;
+    }
 
-	/**
-	 * Frees the problem if it belongs to the caller, and marks it closed. A problem that belongs to
-	 *   its suite is only marked closed, its suite frees it. Closing a closed problem does nothing.
-	 */
-	@Override
-	public synchronized void close() {
-		if (this.closed) {
-			return;
-		}
-		this.closed = true;
-		if (this.ownedByCaller) {
-			CocoJNI.cocoProblemFree(this.pointer);
-		}
-	}
+    /**
+     * Frees the problem if it belongs to the caller, and marks it closed. A problem that belongs to
+     *   its suite is only marked closed, its suite frees it. Closing a closed problem does nothing.
+     */
+    @Override
+    public synchronized void close() {
+        if(closed) {
+            return;
+        }
+        closed = true;
+        if(ownedByCaller) {
+            CocoJNI.cocoProblemFree(pointer);
+        }
+    }
 
-	/**
-	 * Marks the problem closed without freeing it: its suite freed it.
-	 */
-	synchronized void markFreedBySuite() {
-		this.closed = true;
-	}
+    /**
+     * Evaluates the constraints at the point x.
+     *
+     * @param x the point
+     * @return the values of the constraints at the point x
+     */
+    public double[] evaluateConstraint(final double[] x) {
+        final long problemPointer = getPointer();
 
-	/**
-	 * @return whether the problem is closed
-	 */
-	public boolean isClosed() {
-		return this.closed;
-	}
+        return CocoJNI.cocoEvaluateConstraint(problemPointer, x);
+    }
 
-	/**
-	 * @return whether the problem belongs to the caller (true) or to its suite (false)
-	 */
-	public boolean isOwnedByCaller() {
-		return this.ownedByCaller;
-	}
+    /**
+     * Evaluates the function at the point x.
+     *
+     * @param x the point
+     * @return the values of the objectives at the point x
+     */
+    public double[] evaluateFunction(final double[] x) {
+        final long problemPointer = getPointer();
 
-	// Getters
+        return CocoJNI.cocoEvaluateFunction(problemPointer, x);
+    }
 
-	/**
-	 * @return the pointer of the coco_problem_t object
-	 * @throws IllegalStateException if the problem is closed
-	 */
-	public long getPointer() {
-		if (this.closed) {
-			throw new IllegalStateException("The COCO problem " + this.id + " is closed.");
-		}
-		return this.pointer;
-	}
+    /**
+     * @return the number of variables
+     */
+    public int getDimension() {
+        return dimension;
+    }
 
-	public int getDimension() {
-		return this.dimension;
-	}
+    /**
+     * @return the number of evaluations of the function so far
+     */
+    public long getEvaluations() {
+        final long problemPointer = getPointer();
 
-	public int getNumberOfObjectives() {
-		return this.number_of_objectives;
-	}
+        return CocoJNI.cocoProblemGetEvaluations(problemPointer);
+    }
 
-	public int getNumberOfConstraints() {
-		return this.number_of_constraints;
-	}
+    /**
+     * @return the number of evaluations of the constraints so far
+     */
+    public long getEvaluationsConstraints() {
+        final long problemPointer = getPointer();
 
-	public double[] getSmallestValuesOfInterest() {
-		return this.lower_bounds;
-	}
+        return CocoJNI.cocoProblemGetEvaluationsConstraints(problemPointer);
+    }
 
-	public double getSmallestValueOfInterest(int index) {
-		return this.lower_bounds[index];
-	}
+    /**
+     * @return COCO's id of the problem, e.g. {@code bbob_f001_i01_d02}
+     */
+    public String getId() {
+        return id;
+    }
 
-	public double[] getLargestValuesOfInterest() {
-		return this.upper_bounds;
-	}
+    /**
+     * @return the index of the problem in its suite
+     */
+    public long getIndex() {
+        return index;
+    }
 
-	public double getLargestValueOfInterest(int index) {
-		return this.upper_bounds[index];
-	}
+    /**
+     * @return the largest values of interest of the objectives
+     */
+    public double[] getLargestFValuesOfInterest() {
+        final long problemPointer = getPointer();
 
-	public int getNumberOfIntegerVariables() {
-		return this.number_of_integer_variables;
-	}
+        return CocoJNI.cocoProblemGetLargestFValuesOfInterest(problemPointer);
+    }
 
-	public double[] getLargestFValuesOfInterest() {
-		return CocoJNI.cocoProblemGetLargestFValuesOfInterest(this.getPointer());
-	}
+    /**
+     * @param index the index of the variable
+     * @return the largest value of interest of the variable (COCO's region of interest, not a bound)
+     */
+    public double getLargestValueOfInterest(final int index) {
+        return upperBounds[index];
+    }
 
-	public String getId() {
-		return this.id;
-	}
+    /**
+     * @return the largest values of interest of the variables (COCO's region of interest, not bounds)
+     */
+    public double[] getLargestValuesOfInterest() {
+        return upperBounds;
+    }
 
-	public String getName() {
-		return this.name;
-	}
+    /**
+     * @return COCO's name of the problem
+     */
+    public String getName() {
+        return name;
+    }
 
-	public long getEvaluations() {
-		return CocoJNI.cocoProblemGetEvaluations(this.getPointer());
-	}
+    /**
+     * @return the number of constraints
+     */
+    public int getNumberOfConstraints() {
+        return numberOfConstraints;
+    }
 
-	public long getEvaluationsConstraints() {
-		return CocoJNI.cocoProblemGetEvaluationsConstraints(this.getPointer());
-	}
+    /**
+     * @return the number of integer variables
+     */
+    public int getNumberOfIntegerVariables() {
+        return numberOfIntegerVariables;
+    }
 
-	public long getIndex() {
-		return this.index;
-	}
+    /**
+     * @return the number of objectives
+     */
+    public int getNumberOfObjectives() {
+        return numberOfObjectives;
+    }
 
-	public boolean isFinalTargetHit() {
-		return (CocoJNI.cocoProblemIsFinalTargetHit(this.getPointer()) == 1);
-	}
+    /**
+     * @return the pointer of the coco_problem_t object
+     * @throws IllegalStateException if the problem is closed
+     */
+    public long getPointer() {
+        if(closed) {
+            throw new IllegalStateException("The COCO problem " + id + " is closed.");
+        }
+        return pointer;
+    }
 
-	/* toString method */
-	@Override
-	public String toString() {
-		return this.getId();
-	}
+    /**
+     * @param index the index of the variable
+     * @return the smallest value of interest of the variable (COCO's region of interest, not a bound)
+     */
+    public double getSmallestValueOfInterest(final int index) {
+        return lowerBounds[index];
+    }
+
+    /**
+     * @return the smallest values of interest of the variables (COCO's region of interest, not bounds)
+     */
+    public double[] getSmallestValuesOfInterest() {
+        return lowerBounds;
+    }
+
+    /**
+     * @return whether the problem is closed
+     */
+    public boolean isClosed() {
+        return closed;
+    }
+
+    /**
+     * @return whether an evaluation has hit the final target of the problem
+     */
+    public boolean isFinalTargetHit() {
+        final long problemPointer = getPointer();
+        final int finalTargetHit = CocoJNI.cocoProblemIsFinalTargetHit(problemPointer);
+
+        return finalTargetHit == 1;
+    }
+
+    /**
+     * @return whether the problem belongs to the caller (true) or to its suite (false)
+     */
+    public boolean isOwnedByCaller() {
+        return ownedByCaller;
+    }
+
+    /**
+     * Marks the problem closed without freeing it: its suite freed it.
+     */
+    synchronized void markFreedBySuite() {
+        closed = true;
+    }
+
+    /**
+     * Recommends the solution x: COCO logs it, but does not return its function values.
+     *
+     * @param x the solution
+     */
+    public void recommendSolution(final double[] x) {
+        final long problemPointer = getPointer();
+
+        CocoJNI.cocoRecommendSolution(problemPointer, x);
+    }
+
+    /**
+     * @return COCO's id of the problem
+     */
+    @Override
+    public String toString() {
+        return getId();
+    }
 }
