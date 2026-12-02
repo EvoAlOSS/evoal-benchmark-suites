@@ -39,7 +39,7 @@ import lombok.extern.slf4j.Slf4j;
  * The configurations are for the problems of the dimensions
  *   ({@code de.evoal.benchmark.coco.bbob.d<D>.'bbob-d<D>'}), which evaluate the problem the
  *   experiment currently runs ('coco-experiment-problem'). Every problem gets one run with its own
- *   run number, so its own random numbers; the budget is the configuration's (COCO's convention: a
+ *   run number, so its own random numbers. The budget is the configuration's (COCO's convention: a
  *   multiple of the dimension, 'evaluation-budget'). The outputs of EvoAl's statistics writers go to
  *   {@code <output folder>/<configuration>/<problem id>}.
  */

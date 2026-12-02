@@ -5,7 +5,7 @@
 
 	<!--
 	  A plugin inherits from core.plugin (packaging into target/<artifactId>, credits check), so
-	  it cannot inherit from the aggregator src/pom.xml; its versions follow the aggregator's.
+	  it cannot inherit from the aggregator src/pom.xml. Its versions follow the aggregator's.
 	-->
 	<parent>
 		<groupId>de.evoal</groupId>
@@ -26,14 +26,14 @@
 			<scope>provided</scope>
 		</dependency>
 
-		<!-- COCO's C code and its Java binding; shipped with the plugin -->
+		<!-- COCO's C code and its Java binding, shipped with the plugin -->
 		<dependency>
 			<groupId>de.evoal.benchmark</groupId>
 			<artifactId>coco.binding</artifactId>
 			<version>${project.version}</version>
 		</dependency>
 
-		<!-- template engine of the problem-module generator; build time only, so not shipped -->
+		<!-- template engine of the problem-module generator: build time only, so not shipped -->
 		<dependency>
 			<groupId>com.samskivert</groupId>
 			<artifactId>jmustache</artifactId>
@@ -128,7 +128,7 @@
 							<includeScope>test</includeScope>
 							<excludeGroupIds>org.junit,org.junit.jupiter,org.junit.platform,org.opentest4j,org.apiguardian,com.samskivert</excludeGroupIds>
 							<!--
-							  as core.main, which does not ship these (split packages, old API jars); the
+							  as core.main, which does not ship these (split packages, old API jars). The
 							  binding is shipped in target/<artifactId>
 							-->
 							<excludeArtifactIds>lombok,org.eclipse.xtext.util,jboss-annotations-api_1.3_spec,jboss-el-api_3.0_spec,jboss-interceptors-api_1.2_spec,javax.annotation-api,jsr305,javax.inject,coco.binding</excludeArtifactIds>

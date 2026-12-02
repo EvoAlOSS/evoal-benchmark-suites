@@ -1,17 +1,17 @@
 """Explains the differences between EvoAl's CMA-ES and the archived entries with pycma.
 
-Usage: python3 04-pycma-checks.py [bounds] [mixed]   (default both; needs pycma: pip install cma)
+Usage: python3 04-pycma-checks.py [bounds] [mixed]   (default both, needs pycma: pip install cma)
 
-pycma is the reference implementation; it runs without active update and mirrored samples, as
+pycma is the reference implementation. It runs without active update and mirrored samples, as
 EvoAl's CMA-ES, with sigma_0 = 2 on BBOB instances 1-15 until f - f_opt <= 1e-8.
 
 'bounds': f10 (ellipsoid) and f11 (discus) in dimension 10, at most 10^5 evaluations. The
 script prints the median number of evaluations in four settings:
 
-- unbounded with the initial mean in [-4, 4]^D, as the archived runs;
+- unbounded with the initial mean in [-4, 4]^D, as the archived runs
 - with the bounds [-5, 5] (pycma's BoundTransform) and the initial mean in [-5, 5]^D, as
-  EvoAl's BBOB problems;
-- both with the step-size parameters c_sigma and d_sigma of the tutorial instead of pycma's.
+  EvoAl's BBOB problems
+- both with the step-size parameters c_sigma and d_sigma of the tutorial instead of pycma's
 
 If pycma with the bounds needs about as many evaluations as EvoAl, the differences between
 EvoAl and the archive on these functions come from the bounds, not from the implementation.

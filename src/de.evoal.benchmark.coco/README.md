@@ -8,12 +8,12 @@ available in EvoAl, in particular the 24 noiseless functions of BBOB. COCO's own
 Please cite N. Hansen, A. Auger, R. Ros, O. Mersmann, T. Tušar, D. Brockhoff: *COCO: a platform for
 comparing continuous optimizers in a black-box setting*, Optimization Methods and Software 36(1), 2021,
 and for BBOB N. Hansen, S. Finck, R. Ros, A. Auger: *Real-Parameter Black-Box Optimization Benchmarking
-2009: Noiseless Functions Definitions*, INRIA RR-6829, 2009; `bin/evoal-credits.sh` lists both once the
+2009: Noiseless Functions Definitions*, INRIA RR-6829, 2009. `bin/evoal-credits.sh` lists both once the
 plugin is installed.
 
 ## A single problem: 'coco-function'
 
-`'coco-function'` evaluates one problem of a suite, given by its function and instance; its dimension is
+`'coco-function'` evaluates one problem of a suite, given by its function and instance. Its dimension is
 the number of search features, which are the variables x_1 to x_D in the order of `search for`. The
 problem modules of the plugin declare the search space of every BBOB dimension
 (`de.evoal.benchmark.coco.bbob.d<D>`, D = 2, 3, 5, 10, 20, 40: `'x:0'` to `'x:<D-1>'` in [-5, 5] and
@@ -42,7 +42,7 @@ module 'search' {
 
 `instance` is a keyword of EvoAl's languages, so the attribute is written in quotes. COCO's C code is not
 known to be thread-safe, so EvoAl evaluates the problem one candidate after another. A single problem
-writes no COCO data; that is what the experiment is for.
+writes no COCO data. That is what the experiment is for.
 
 The suite has to be `bbob`, and the number of search features one of the BBOB dimensions. EvoAl checks
 both before COCO gets them, because COCO would end the process without EvoAl's log.
@@ -53,7 +53,7 @@ The experiment (`bin/evoal-coco-experiment.sh`, main `coco-experiment`) runs one
 per dimension for every problem of the suite in that dimension, in one process with one COCO observer,
 so `cocopp` gets the data of the whole experiment in one folder. A configuration is for the problem of
 its dimension, `de.evoal.benchmark.coco.bbob.d<D>.'bbob-d<D>'`, which evaluates the problem that the
-experiment currently runs; its budget follows COCO's convention, a multiple of the dimension:
+experiment currently runs. Its budget follows COCO's convention, a multiple of the dimension:
 
 ```
 import "definitions" from 'de.evoal.core.math';
@@ -82,7 +82,7 @@ module 'd10' {
 bin/evoal-coco-experiment.sh <folder> d2.ol,d3.ol,d5.ol,d10.ol output -Bcoco:result-folder=random-search
 ```
 
-Every problem gets one run with its own random numbers (run 0, 1, 2, …); there are no restarts.
+Every problem gets one run with its own random numbers (run 0, 1, 2, …). There are no restarts.
 COCO writes its data to `exdata/<result folder>` in the folder (an existing folder gets `-001`,
 `-002`, … up to `-998`), EvoAl's statistics go to `output/<configuration>/<problem id>`. The folder of a
 configuration is its file name without `.ol` (`ea.v2.d2.ol` gets `ea.v2.d2`), and two configurations
@@ -129,7 +129,7 @@ against IOHanalyzer's documentation and reader code, not with an import of this 
   The integration tests run its configurations on one problem.
 - [`coco-cma-es`](src/main/examples/coco-cma-es/README.md): EvoAl's CMA-ES (BIPOP, IPOP, and
   IPOP with a diagonal covariance matrix) on the BBOB suite in dimensions 2, 3, 5 and 10,
-  compared with the archived CMA-ES entries of COCO; the README documents the result and the
+  compared with the archived CMA-ES entries of COCO. The README documents the result and the
   causes of the differences (evoal-core#317). The integration tests run its configurations on
   one problem.
 
@@ -147,6 +147,6 @@ some evaluations).
 
 ## Licence
 
-The plugin is licensed under the Apache License 2.0; COCO's code in the binding under the 3-clause BSD
-licence, except for SciPy's `brentq` (3-clause BSD licence) and libavl (GNU Lesser General Public License
-3.0 or later) inside it. `bin/evoal-credits.sh` lists them with their copyright notices.
+The plugin is licensed under the Apache License 2.0, and COCO's code in the binding under the 3-clause
+BSD licence, except for SciPy's `brentq` (3-clause BSD licence) and libavl (GNU Lesser General Public
+License 3.0 or later) inside it. `bin/evoal-credits.sh` lists them with their copyright notices.

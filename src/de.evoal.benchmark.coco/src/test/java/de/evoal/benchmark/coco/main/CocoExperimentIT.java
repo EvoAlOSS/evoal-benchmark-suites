@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.CsvSource;
  * Runs the COCO experiment with the problem modules of two dimensions and checks COCO's data:
  *   one result folder with the data of every function, dimension and instance, and as many
  *   evaluations per problem as the budget of the configuration. The folder is
- *   {@code target/evoal-runs/coco-experiment/exdata/evoal-test}; cocopp reads it (see the README).
+ *   {@code target/evoal-runs/coco-experiment/exdata/evoal-test}, and cocopp reads it (see the README).
  */
 public class CocoExperimentIT {
     /**

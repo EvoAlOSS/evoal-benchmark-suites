@@ -21,10 +21,10 @@ import de.evoal.benchmark.lsgo.functions.LsgoFunction;
  *   {@code de/evoal/benchmark/lsgo/f<n>.ddl} with the variables, their bounds, the value and the
  *   subcomponents as building blocks, and the OL module {@code de/evoal/benchmark/lsgo/f<n>.ol}
  *   with the problem {@code 'lsgo-f<n>'}. The build runs it (process-classes) with the templates
- *   of {@code src/main/templates}, so the modules are part of the plugin's jar; JMustache is only
+ *   of {@code src/main/templates}, so the modules are part of the plugin's jar. JMustache is only
  *   needed at build time.
  *
- * Usage: {@code ProblemModuleGenerator <template folder> <output folder>}; the output folder is
+ * Usage: {@code ProblemModuleGenerator <template folder> <output folder>}. The output folder is
  *   the folder of the package {@code de.evoal.benchmark.lsgo}.
  */
 public final class ProblemModuleGenerator {

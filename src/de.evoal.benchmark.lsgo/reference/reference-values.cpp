@@ -3,10 +3,10 @@
 //
 // The points:
 //   zero      x_i = 0
-//   optimum   x = xopt (f12: xopt + 1, the minimum of Rosenbrock's function); not for f14, whose
-//             overlapping variables have a different shift in each subcomponent
-//   grid-<k>  x_i = lb + (ub - lb) * ((7919 * i + 104729 * k) mod 1000) / 999, k = 1, 2, 3; integer
-//             arithmetic and one rounding per operation, so the tests compute the same doubles
+//   optimum   x = xopt (f12: xopt + 1, the minimum of Rosenbrock's function), but not for f14,
+//             whose overlapping variables have a different shift in each subcomponent
+//   grid-<k>  x_i = lb + (ub - lb) * ((7919 * i + 104729 * k) mod 1000) / 999, k = 1, 2, 3, with
+//             integer arithmetic and one rounding per operation, so the tests compute the same doubles
 //
 // Built and run by create-reference-values.sh.
 

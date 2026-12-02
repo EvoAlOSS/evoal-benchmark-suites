@@ -2,7 +2,7 @@
 #
 # Runs a COCO experiment: every algorithm configuration (one per dimension) for every problem of
 #   the COCO suite in its dimension. COCO writes its data for cocopp to exdata/<result folder> in the
-#   execution folder (-Bcoco:result-folder=..., default evoal); EvoAl's statistics go to the output
+#   execution folder (-Bcoco:result-folder=..., default evoal). EvoAl's statistics go to the output
 #   folder. Further -B arguments, e.g. -Bcoco:suite-options="function_indices: 1-5", follow the
 #   output folder. EVOAL_SEED, EVOAL_LOGGING, EVOAL_VM and EVOAL_DEBUG work as for evoal-search.sh.
 #

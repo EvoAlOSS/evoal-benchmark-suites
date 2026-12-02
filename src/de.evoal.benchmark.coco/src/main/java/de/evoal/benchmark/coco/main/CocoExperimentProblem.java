@@ -42,7 +42,7 @@ public class CocoExperimentProblem extends OptimisationFunctionImpl {
     @Override
     public OptimisationFunction init(final EObject config) {
         problem = state.current().orElseThrow(() -> new IllegalStateException(
-                "'coco-experiment-problem' evaluates the problem of a COCO experiment; run the configuration with the "
+                "'coco-experiment-problem' evaluates the problem of a COCO experiment. Run the configuration with the "
                         + "experiment (-Bcore:main=coco-experiment, bin/evoal-coco-experiment.sh)."));
         state.markProblemUsed();
 

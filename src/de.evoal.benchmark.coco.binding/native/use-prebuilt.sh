@@ -3,7 +3,7 @@
 # Puts the committed macOS arm64 library (native/prebuilt/macos-aarch64) where CocoJNI loads it from if
 #   no library was built for macOS, e.g. because the CI job binding:native-macos failed. The committed
 #   library is used only if it was built from the current sources (SOURCES.sha256, see
-#   update-prebuilt.sh); otherwise the script fails, so the jar never contains a library of other
+#   update-prebuilt.sh). Otherwise the script fails, so the jar never contains a library of other
 #   sources. A library built by the CI is kept.
 #
 # Needs bash and sha256sum or shasum.

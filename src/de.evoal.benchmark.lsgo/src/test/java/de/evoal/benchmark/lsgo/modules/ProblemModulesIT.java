@@ -21,7 +21,7 @@ import de.evoal.benchmark.lsgo.functions.LsgoFunction;
  * <ul>
  *   <li>every problem with random search: EvoAl resolves the imported modules from the jar, and
  *     the value of every candidate is the value of the function at its search features, taken
- *     as x_1 to x_D in the order of the problem;</li>
+ *     as x_1 to x_D in the order of the problem.</li>
  *   <li>the examples in {@code src/main/examples} as regressions: their output must be the one in
  *     their {@code expected} folder ({@code -Devoal.regressions.update=true} rewrites it).</li>
  * </ul>

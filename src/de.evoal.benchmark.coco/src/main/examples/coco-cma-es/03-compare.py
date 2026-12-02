@@ -10,7 +10,7 @@ p < 0.05 / 24, Bonferroni-corrected for the 24 functions of a dimension: '+' Evo
 '-' EvoAl worse. A ratio is empty if one of them never reached the target. The summary counts
 per function group and dimension the functions with a significant difference at some target.
 
-The archived runs had larger budgets; the test compares the runtimes where both reached the
+The archived runs had larger budgets. The test compares the runtimes where both reached the
 target and the function values at the smaller budget otherwise (cocopp's method).
 """
 import contextlib

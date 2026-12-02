@@ -5,7 +5,7 @@
 
 	<!--
 	  A plugin inherits from core.plugin (packaging into target/<artifactId>, credits check), so
-	  it cannot inherit from the aggregator src/pom.xml; its versions follow the aggregator's.
+	  it cannot inherit from the aggregator src/pom.xml. Its versions follow the aggregator's.
 	-->
 	<parent>
 		<groupId>de.evoal</groupId>
@@ -26,7 +26,7 @@
 			<scope>provided</scope>
 		</dependency>
 
-		<!-- template engine of the problem-module generator; build time only, so not shipped -->
+		<!-- template engine of the problem-module generator: build time only, so not shipped -->
 		<dependency>
 			<groupId>com.samskivert</groupId>
 			<artifactId>jmustache</artifactId>

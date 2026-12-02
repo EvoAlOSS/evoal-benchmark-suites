@@ -21,7 +21,7 @@ import "definitions" from 'de.evoal.benchmark.lsgo.optimisation';
 
 The problem searches for the variables x_1 to x_D of the function in this order (D = 1000, 905 for
 f13 and f14) and minimises the value of the function, which is 0 at the optimum. The function does
-not check the bounds of the variables; the search space states them (f2, f5, f9: [-5, 5], f3,
+not check the bounds of the variables. The search space states them (f2, f5, f9: [-5, 5], f3,
 f6, f10: [-32, 32], all others: [-100, 100]).
 
 | Functions | Structure | Base functions |
@@ -34,18 +34,18 @@ f6, f10: [-32, 32], all others: [-100, 100]).
 
 The functions are defined in X. Li, K. Tang, M. N. Omidvar, Z. Yang, K. Qin: *Benchmark Functions
 for the CEC'2013 Special Session and Competition on Large-Scale Global Optimization*, RMIT
-University, 2013. Please cite this report if you use the functions; `bin/evoal-credits.sh` lists
+University, 2013. Please cite this report if you use the functions. `bin/evoal-credits.sh` lists
 it once the plugin is installed.
 
 ## Problem modules
 
 The plugin contains a problem module for every function, so a search only needs an algorithm
 configuration. For function n, the DDL module `de.evoal.benchmark.lsgo.f<n>` declares the variables
-`'x:0'` to `'x:<D-1>'` with the bounds of the function and the value `'y:0'`; the subcomponents of
-interacting variables are building blocks (`'building-block'`, f4–f11, f13, f14; overlapping in f13
-and f14). The fully separable functions f1–f3 and the fully non-separable functions f12 and f15 have
+`'x:0'` to `'x:<D-1>'` with the bounds of the function and the value `'y:0'`. The subcomponents of
+interacting variables are building blocks (`'building-block'`, f4–f11, f13, f14), which overlap in f13
+and f14. The fully separable functions f1–f3 and the fully non-separable functions f12 and f15 have
 none. The OL module `de.evoal.benchmark.lsgo.f<n>` specifies the problem `'lsgo-f<n>'` without
-output; the algorithm configuration states its output with `document`:
+output. The algorithm configuration states its output with `document`:
 
 ```
 import "definitions" from 'de.evoal.core.math';
@@ -71,8 +71,8 @@ module 'search' {
 
 The build generates the modules from the data of the benchmark
 (`de.evoal.benchmark.lsgo.modules.ProblemModuleGenerator` with the templates in `src/main/templates`,
-JMustache, during `process-classes`); they are part of the plugin's jar, from which EvoAl resolves the
-imports. An evolutionary algorithm lists the features in its chromosomes, i.e. all D features; the
+JMustache, during `process-classes`). They are part of the plugin's jar, from which EvoAl resolves the
+imports. An evolutionary algorithm lists the features in its chromosomes, i.e. all D features. The
 example `lsgo-linkage-crossover` does this with `'linkage-crossover'`.
 
 ## Examples
@@ -96,7 +96,7 @@ the sizes and weights of the subcomponents, the overlap of f13 and f14 and the b
 `src/main/resources/de/evoal/benchmark/lsgo/data/fNN/<variable>.txt`: one line per row, the values of
 a row separated by commas, with the names of the MATLAB code (`xopt`, `R25`, `R50`, `R100`, `p`, `s`,
 `w`, `m`, `lb`, `ub`). The permutation `p` keeps MATLAB's indices, which start at 1. The files are
-stored with Git LFS (3.2 MB); in a checkout without it, they are pointer files and the plugin reports
+stored with Git LFS (3.2 MB). In a checkout without it, they are pointer files and the plugin reports
 this when it reads them.
 
 `conversion/convert-lsgo-data.py` converts them from the MATLAB files (`matlab/datafiles/fNN.mat`) of
@@ -104,20 +104,20 @@ the official package `lsgo_2013_benchmarks.zip` (SHA-256
 `d74adfce7524125ea582932b727c465d2309f449b9c512665255b858e2edfc52`), which is available from the
 archived page of the competition
 (http://web.archive.org/web/20170913003118/http://goanna.cs.rmit.edu.au/~xiaodong/cec13-lsgo/competition/).
-The conversion is exact; it needs Python 3 only:
+The conversion is exact. It needs Python 3 only:
 
 ```shell
 conversion/convert-lsgo-data.py lsgo_2013_benchmarks.zip src/main/resources/de/evoal/benchmark/lsgo/data
 ```
 
-The MATLAB files hold the values in full precision; the text files of the C++ code round them to 16
-digits.
+The MATLAB files hold the values in full precision, but the text files of the C++ code round them to
+16 digits.
 
 ## Reference values
 
 The tests compare the functions with the values of the official C++ code at fixed points
-(`src/test/resources/de/evoal/benchmark/lsgo/reference-values.csv`; the points are described in
-`reference/reference-values.cpp`). The largest relative difference is 1.3e-13; at the optimum, the
+(`src/test/resources/de/evoal/benchmark/lsgo/reference-values.csv`). The points are described in
+`reference/reference-values.cpp`. The largest relative difference is 1.3e-13. At the optimum, the
 values agree exactly. `reference/create-reference-values.sh` computes the values again: it builds the
 C++ code of the package with the converted data (so both use the same data) and runs it. It needs
 bash, unzip, Python 3 and a C++ compiler:
@@ -130,7 +130,7 @@ reference/create-reference-values.sh lsgo_2013_benchmarks.zip src/test/resources
 
 After `package`, `mvn verify` runs EvoAl with the plugin (`ProblemModulesIT`). The module path consists
 of EvoAl and the plugins of the tests from EvoAl's Maven artifacts (`target/evoal-runtime`) and the
-plugin (`target/benchmark.lsgo`); every run uses the seed 42 and one evaluation thread, and its
+plugin (`target/benchmark.lsgo`). Every run uses the seed 42 and one evaluation thread, and its
 working folder is in `target/evoal-runs`.
 
 - Every problem module runs with random search, and the value of every candidate is the value of

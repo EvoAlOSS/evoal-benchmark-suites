@@ -17,7 +17,7 @@ public class CocoBlackboardEntries implements BlackboardEntries {
      */
     @Commandline(main = "coco-experiment", name = "coco:configurations",
                  doc = "The OL files of the experiment, separated by commas: one algorithm configuration per dimension, for the problem of the "
-                       + "dimension (e.g. de.evoal.benchmark.coco.bbob.d10.'bbob-d10'); the experiment runs it for every problem of the suite in "
+                       + "dimension (e.g. de.evoal.benchmark.coco.bbob.d10.'bbob-d10'). The experiment runs it for every problem of the suite in "
                        + "that dimension.")
     public static final String CONFIGURATIONS = "coco:configurations";
 

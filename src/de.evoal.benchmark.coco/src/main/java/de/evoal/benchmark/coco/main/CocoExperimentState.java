@@ -8,7 +8,7 @@ import de.evoal.benchmark.coco.binding.Problem;
 
 /**
  * The problem that the COCO experiment currently runs, observed by COCO. The experiment sets it
- *   before it runs the algorithm configuration for the problem; 'coco-experiment-problem'
+ *   before it runs the algorithm configuration for the problem, and 'coco-experiment-problem'
  *   evaluates it. The state also records whether 'coco-experiment-problem' was used for the
  *   current configuration, since COCO records no evaluations otherwise.
  */

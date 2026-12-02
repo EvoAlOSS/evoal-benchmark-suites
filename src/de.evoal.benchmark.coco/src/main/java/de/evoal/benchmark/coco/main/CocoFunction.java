@@ -21,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * The optimisation function 'coco-function': evaluates a problem of a COCO suite, given by its
- *   function and instance; its dimension is the number of search features, which are the variables
+ *   function and instance. Its dimension is the number of search features, which are the variables
  *   x_1 to x_D in the order of the problem's {@code search for}. The problem is not observed.
  */
 @Dependent

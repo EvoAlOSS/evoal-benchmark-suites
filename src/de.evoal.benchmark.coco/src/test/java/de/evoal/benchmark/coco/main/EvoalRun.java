@@ -49,7 +49,7 @@ final class EvoalRun {
 
     /**
      * Runs EvoAl in the working folder with the seed, one evaluation thread and the given
-     *   arguments (e.g. {@code -Bcore:main=...}); the output goes to {@link #log}.
+     *   arguments (e.g. {@code -Bcore:main=...}). The output goes to {@link #log}.
      *
      * @return the exit code of EvoAl
      */

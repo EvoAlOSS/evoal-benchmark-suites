@@ -74,7 +74,7 @@ public class CocoJNI {
 		try (InputStream stream = CocoJNI.class.getResourceAsStream(resource)) {
 			if (stream == null) {
 				throw new UnsatisfiedLinkError("The COCO binding has no native library for the platform " + platform
-						+ " (" + resource + "); the supported platforms are linux-x86_64 and macos-aarch64. "
+						+ " (" + resource + "). The supported platforms are linux-x86_64 and macos-aarch64. "
 						+ "native/build-native.sh of the binding builds the library on another platform, the system "
 						+ "property " + LIBRARY_PROPERTY + " names it.");
 			}

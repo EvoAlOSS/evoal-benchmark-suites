@@ -2,7 +2,7 @@
 #
 # Assembles the plugins of this repository in the layout of an EvoAl release: evoal/plugins/<artifact>,
 #   evoal/bin (the scripts of a plugin), evoal/definitions (its DL files) and evoal/examples (its
-#   examples, src/main/examples, without the references in expected/); the JVM options of a plugin
+#   examples, src/main/examples, without the references in expected/). The JVM options of a plugin
 #   (src/main/options) go into its plugin folder. evoal/licenses holds EvoAl's licence texts
 #   (src/target/evoal-licenses, unpacked from core.main by mvn package), among them those of the
 #   plugins' third-party code. Copy the folders into an EvoAl installation to use the plugins, then
@@ -53,7 +53,7 @@ done
 # the references of the examples (the integration tests compare with them) are not part of the release
 rm -rf "$EVOAL_HOME"/examples/*/expected
 
-# EvoAl's licence texts; an existing text of the installation is the same
+# EvoAl's licence texts (an existing text of the installation is the same)
 echo "Copying EvoAl's licence texts"
 mkdir -p "$EVOAL_HOME/licenses"
 cp "$PROJECT_HOME"/target/evoal-licenses/META-INF/evoal/licenses/*.txt "$EVOAL_HOME/licenses/"
