@@ -130,9 +130,15 @@ package comes from. On `release` and tags, `benchmarks:smoke-test` installs the 
 Linux package (of the tag, otherwise evoal-core's nightly package) and runs `lsgo-linkage-crossover`
 and a COCO experiment from the installation (`ci/smoke-test.sh`). A tag builds against EvoAl's release
 of the same version and
-publishes the release on GitHub (`release:archive`, `release:github`, see "Making a release"). The
-push mirror of GitLab copies the code of `develop`, `release` and the tags to GitHub over SSH, and
-`github:lfs` copies their Git LFS objects, which the mirror does not transfer.
+publishes the release on GitHub (`release:archive`, `release:github`, see "Making a release"). Two
+push mirrors of GitLab copy the code of `develop`, `release` and the tags to GitHub over SSH, one to
+the public copy and one to the scratch repository (see "Making a release"). `github:lfs` copies their
+Git LFS objects, which the mirrors do not transfer and without which GitHub refuses the mirrors' push:
+those of `develop`, `release` and release tags to both repositories, those of a test tag to the
+scratch repository. GitLab retries a mirror whose push GitHub refused, and "Update now" (Settings, Repository,
+Mirroring repositories) updates it at once after the job has pushed the objects. `benchmarks:verify`
+tests the script of `github:lfs` with a stub `git` (`ci/push-lfs-to-github-test.sh`), as the job runs
+only on `develop`, `release` and tags.
 
 Only `benchmarks:verify` runs Maven, so only it caches the local Maven repository. It requires the
 native library of the COCO binding (`-Devoal.coco.library.required=true`): without it, the tests of the
@@ -264,9 +270,10 @@ tag (the tag keeps the snapshot of `develop` in its files), then build as descri
 
 A test tag `<version>-test.<n>` (e.g. `2027.4.0-test.1`) runs the release path before EvoAl's release
 exists, against evoal-core's `release` and its nightly package, and publishes a pre-release to the
-private scratch repository `GITHUB_TEST_REPOSITORY`, not to the public copy. The push mirror copies the
-test tag to the public copy as well. Delete it on GitLab (the API, a protected tag cannot be deleted by a
-push) and on GitHub afterwards.
+private scratch repository `GITHUB_TEST_REPOSITORY`, not to the public copy. Both push mirrors copy the
+test tag, so it reaches the public copy as well. Delete it on GitLab (the API, a protected tag cannot be
+deleted by a push) and on both GitHub repositories afterwards. The scratch repository also gets
+`develop` and `release` with their Git LFS objects, so its mirror works between test tags.
 
 The pipeline needs these CI variables of the project: `GITHUB_REPOSITORY` and `GITHUB_TEST_REPOSITORY`
 (the public copy and the scratch repository), `GITHUB_TOKEN` (a fine-grained token with contents read
