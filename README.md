@@ -11,15 +11,36 @@ results:
   optimisation. Most of them consist of groups of interacting variables, which makes them a
   benchmark for linkage learning.
 
+## Releases and issues
+
+The plugins are released together with EvoAl, with the same version: the release `2027.4.0` of the
+benchmark suites is for EvoAl 2027.4.0. The first release comes with EvoAl 2027.4.0. A release on
+[GitHub](https://github.com/EvoAlOSS/evoal-benchmark-suites/releases) holds the archive
+`evoal-benchmark-suites-<version>.zip` with the folder `evoal/`. Copy its content into the installation
+of the same EvoAl version and update its licence files:
+
+```shell
+unzip evoal-benchmark-suites-2027.4.0.zip
+cp -r evoal/* "$EVOAL_HOME"/
+bash "$EVOAL_HOME"/bin/evoal-credits.sh release-files "$EVOAL_HOME"
+```
+
+Report bugs and questions as [issues on GitHub](https://github.com/EvoAlOSS/evoal-benchmark-suites/issues).
+The repository on GitHub is a copy of the branches `develop` (the current development) and `release`
+(the state the next release is made from) of the EvoAl team's internal project. The issue and merge
+request numbers in the commit messages are those of the internal project. `CONTRIBUTING.md` describes
+how pull requests are taken over.
+
 ## Repository layout
 
 | Folder | Content |
 | --- | --- |
-| `src/pom.xml` | Builds all modules. Its version is the version of EvoAl the plugins are built against. |
+| `src/pom.xml` | Builds all modules. Its version is the version of EvoAl the plugins are built against (`${revision}`, see `.mvn/maven.config`). |
 | `src/de.evoal.benchmark.lsgo` | Plugin with the CEC 2013 LSGO functions (see its [README](src/de.evoal.benchmark.lsgo/README.md)). |
 | `src/de.evoal.benchmark.coco` | Plugin with the BBOB functions of COCO and the COCO experiment (see its [README](src/de.evoal.benchmark.coco/README.md)). |
 | `src/de.evoal.benchmark.coco.binding` | Java binding of COCO with COCO's C code and the native library for Linux x86_64 and macOS arm64 (see its [README](src/de.evoal.benchmark.coco.binding/README.md)). |
 | `ci/create-release.sh` | Assembles the plugins in the layout of an EvoAl release. |
+| `ci/` | The scripts of the pipeline: release archive, smoke test, GitHub release, Git LFS copy, version of a tag, merge of `develop` into `release`. |
 
 ## How to build
 
@@ -27,14 +48,15 @@ The build needs Java 25, Maven and [Git LFS](https://git-lfs.com), which stores 
 plugin and the committed macOS library of the COCO binding. Install it before cloning, or run
 `git lfs install` and `git lfs pull` in an existing clone.
 
-The plugins are built against the EvoAl version of `src/pom.xml`. Maven gets EvoAl, also its
+The plugins are built against the EvoAl version in `.mvn/maven.config` (`-Drevision`, on `develop` the
+snapshot of evoal-core's `develop`). Maven gets EvoAl, also its
 snapshots, from the package registry of
 [evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core), which the poms name.
 To build against changes of EvoAl that are not in the registry yet, install EvoAl into the local Maven
 repository. In a clone of evoal-core, install the languages (only if they changed) and the runtime.
 `flatten:flatten` replaces the version variables in the installed poms. Without it, the plugins cannot
-resolve them. If the runtime of evoal-core has another version than `src/pom.xml`, add `-Drevision=`
-with the version of `src/pom.xml` to its command.
+resolve them. If the runtime of evoal-core has another version than the plugins, add `-Drevision=`
+with the version of `.mvn/maven.config` to its command.
 
 ```shell
 (cd src/languages && mvn flatten:flatten install)
@@ -96,10 +118,21 @@ Docker) and macOS arm64 (`binding:native-macos`, on a Mac runner, which may fail
 library committed in the binding is used, see its README). It compiles the modules and runs their
 tests and the integration tests (`benchmarks:verify`), checks that COCO's post-processing reads the
 data of the COCO experiment of the tests (`benchmarks:cocopp`) and assembles the plugins
-(`benchmarks:package`). It runs on pushes, merge requests and manual runs, and every night (pipeline
-schedule on `main`) against the snapshot of evoal-core's `develop` deployed last, so that a change in
-EvoAl that breaks the plugins shows up by the next morning. Maven checks for newer snapshots of EvoAl in
-every run (`-U`).
+(`benchmarks:package`). It runs on pushes, merge requests, manual runs and tags, and every night
+(pipeline schedule on `develop`) against the snapshot of evoal-core's `develop` deployed last, so that a
+change in EvoAl that breaks the plugins shows up by the next morning. Maven checks for newer snapshots
+of EvoAl in every run (`-U`). As in evoal-core, the nightly schedule with `AUTOMATIC_MERGE` merges
+`develop` into `release` through a merge request (`auto merge`, `ci/auto-merge-branches.sh`).
+
+`release`, merge requests into it and test tags build against evoal-core's `release` (its registry path
+`release`, `ci/change-version-number.sh --registry release`), the branch that evoal-core's nightly
+package comes from. On `release` and tags, `benchmarks:smoke-test` installs the plugins into EvoAl's
+Linux package (of the tag, otherwise evoal-core's nightly package) and runs `lsgo-linkage-crossover`
+and a COCO experiment from the installation (`ci/smoke-test.sh`). A tag builds against EvoAl's release
+of the same version and
+publishes the release on GitHub (`release:archive`, `release:github`, see "Making a release"). The
+push mirror of GitLab copies the code of `develop`, `release` and the tags to GitHub over SSH, and
+`github:lfs` copies their Git LFS objects, which the mirror does not transfer.
 
 Only `benchmarks:verify` runs Maven, so only it caches the local Maven repository. It requires the
 native library of the COCO binding (`-Devoal.coco.library.required=true`): without it, the tests of the
@@ -112,7 +145,8 @@ follows Python 3.12. The file says how to update the versions, e.g. after a new 
 
 The artefacts expire after 30 days, also the folder `evoal/` of `benchmarks:package`. GitLab keeps the
 artefacts of the latest successful pipeline of every branch longer (project setting "Keep artifacts
-from most recent successful jobs"), so the newest `evoal/` of `main` stays available.
+from most recent successful jobs"), so the newest `evoal/` of `develop` stays available. The archive of
+a release does not expire.
 
 ## Updating COCO, LSGO and EvoAl
 
@@ -177,19 +211,57 @@ of the LSGO plugin).
 
 ### A new EvoAl version
 
-1. **Version.** It is in six places, which `git grep` of the old version finds: `src/pom.xml`, the
-   parent of the binding, and in the poms of the COCO and LSGO plugins the parent
-   `de.evoal:core.plugin` (the EvoAl version the plugins use) and their own version.
-2. **Release instead of a snapshot.** The registry path `…/packages/maven/develop/` in `src/pom.xml`
-   and in the poms of the COCO and LSGO plugins becomes `…/packages/maven/<version>/`. The comments
-   next to it and the comment of the nightly schedule in `.gitlab-ci.yml` name the `develop` branch.
-3. **Model namespace.** If EvoAl's model namespace changed (`de.evoal.models.v<year><month>`), the
+A release of EvoAl does not change `develop`: its tag builds against the release (see "Making a
+release"). These steps are for a new snapshot of evoal-core's `develop`, e.g. after a release.
+
+1. **Version.** `ci/change-version-number.sh <version>` with the new snapshot version sets it in
+   `.mvn/maven.config` and in the parent `de.evoal:core.plugin` of the COCO and LSGO plugins, which
+   Maven cannot take from a property. `git grep` of the old version finds no place left.
+2. **Model namespace.** If EvoAl's model namespace changed (`de.evoal.models.v<year><month>`), the
    imports in the Java files that use it.
-4. **Changed outputs.** If EvoAl changed its outputs (e.g. the ids of individuals), the regression
+3. **Changed outputs.** If EvoAl changed its outputs (e.g. the ids of individuals), the regression
    references of the LSGO examples change:
    `mvn -U -f src/pom.xml verify -pl de.evoal.benchmark.lsgo -am -Devoal.regressions.update=true`.
    Check the diff of `src/de.evoal.benchmark.lsgo/src/main/examples/*/expected/` and commit it.
-5. **Build and pipeline.** `mvn -U -f src/pom.xml clean verify` and the pipeline pass.
+4. **Build and pipeline.** `mvn -U -f src/pom.xml clean verify` and the pipeline pass.
+
+## Making a release
+
+The benchmark suites are released in EvoAl's release train: all packages of EvoAl at once, with the
+same version, twice a year. There are no releases of the suites alone. A fix between two releases comes
+with the next one, or with a patch release of the whole train (e.g. `2027.4.1`).
+
+1. **Before.** `release` holds the state to release (the nightly merge of `develop`, or a merge request
+   by hand), and its pipeline, with the smoke test, is green.
+2. **EvoAl.** evoal-core is tagged `<version>` (e.g. `2027.4.0`), and its tag pipeline has deployed
+   EvoAl to the registry path of the tag and published its packages.
+3. **Tag.** Tag the head of `release` with the same `<version>`. The tag must be protected (the
+   protected CI variables of the release are visible only to protected tags, the rule `20*` covers
+   them). Its pipeline sets the version and the registry path of the tag (`ci/change-version-number.sh`),
+   builds and tests against EvoAl's release, runs the smoke test with EvoAl's package of the tag, packs
+   the archive and publishes the GitHub release (`ci/github-release.py`): a draft with the release notes
+   of GitLab's changelog API (the `Changelog:` trailers since the previous tag), the archive, then
+   published.
+4. **Check.** The GitHub release has the archive and the notes, the tag on GitHub points to the
+   tag's commit, and the archive installs as described in "Releases and issues". A failed release job
+   can be retried: it updates the release and replaces the archive.
+5. **After.** When evoal-core's `develop` moves to its next snapshot, `develop` follows (see "A new
+   EvoAl version").
+
+To build the sources of a release, run `ci/change-version-number.sh <version>` in a checkout of its
+tag (the tag keeps the snapshot of `develop` in its files), then build as described in "How to build".
+
+A test tag `<version>-test.<n>` (e.g. `2027.4.0-test.1`) runs the release path before EvoAl's release
+exists, against evoal-core's `release` and its nightly package, and publishes a pre-release to the
+private scratch repository `GITHUB_TEST_REPOSITORY`, not to the public copy. The push mirror copies the
+test tag to the public copy as well. Delete it on GitLab (the API, a protected tag cannot be deleted by a
+push) and on GitHub afterwards.
+
+The pipeline needs these CI variables of the project: `GITHUB_REPOSITORY` and `GITHUB_TEST_REPOSITORY`
+(the public copy and the scratch repository), `GITHUB_TOKEN` (a fine-grained token with contents read
+and write on these two repositories only, masked and protected) for the Git LFS objects and the
+releases, and `PROJECT_ACCESS_TOKEN` (scope `api`, role Maintainer) for the release notes and the
+nightly merge of `develop` into `release`.
 
 ## Licences
 

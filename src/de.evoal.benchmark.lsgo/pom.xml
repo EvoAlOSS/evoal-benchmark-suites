@@ -15,7 +15,7 @@
 
 	<groupId>de.evoal.benchmark</groupId>
 	<artifactId>benchmark.lsgo</artifactId>
-	<version>2027.4.0-rc1-SNAPSHOT</version>
+	<version>${revision}</version>
 	<name>EvoAl - Benchmark - CEC 2013 LSGO</name>
 
 	<dependencies>

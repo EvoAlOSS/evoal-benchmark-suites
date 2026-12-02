@@ -1,0 +1,56 @@
+#!/bin/bash
+#
+# Installs the plugins of this repository (the folder evoal/ of create-release.sh) into EvoAl's Linux
+#   package and runs an example of each plugin from the installation, as a user would: the credits of
+#   the installation, the LSGO example lsgo-linkage-crossover and the COCO experiment of
+#   coco-experiment on one function. evoal-core's job evoal:package-smoke-test does the same for EvoAl.
+#
+# The package is evoal-core's package of the version EVOAL_PACKAGE_VERSION (the tag of a release),
+#   otherwise its nightly package (the branch release of evoal-core).
+#
+# Needs bash, curl, unzip, Java 25 and libopenblas0 (EvoAl's statistics).
+#
+# Usage: ci/smoke-test.sh <folder evoal/ of create-release.sh>
+#
+set -euo pipefail
+
+PLUGINS=$(cd "${1:?Usage: $0 <folder evoal/>}" && pwd)
+CORE_PACKAGES="${CI_API_V4_URL:-https://gitlab.informatik.uni-bremen.de/api/v4}/projects/30380/packages/generic"
+
+if [ -n "${EVOAL_PACKAGE_VERSION:-}" ]; then
+    PACKAGE_URL="$CORE_PACKAGES/evoal-release/$EVOAL_PACKAGE_VERSION/evoal-$EVOAL_PACKAGE_VERSION-linux-x86_64.zip"
+else
+    PACKAGE_URL="$CORE_PACKAGES/evoal-nightly/nightly/evoal-nightly-linux-x86_64.zip"
+fi
+
+WORK=$(mktemp -d)
+cd "$WORK"
+
+echo "Downloading $PACKAGE_URL"
+# the job token in CI, as evoal-core's own smoke test does (the package registry may not be public)
+AUTHENTICATION=()
+if [ -n "${CI_JOB_TOKEN:-}" ]; then
+    AUTHENTICATION=(--header "JOB-TOKEN: $CI_JOB_TOKEN")
+fi
+curl --fail --silent --show-error --location "${AUTHENTICATION[@]}" --output evoal.zip "$PACKAGE_URL"
+unzip -q evoal.zip
+EVOAL_HOME=$(find "$WORK" -mindepth 1 -maxdepth 1 -type d -name 'evoal-*' | head -1)
+export EVOAL_HOME
+
+echo "Installing the plugins into $EVOAL_HOME"
+cp -r "$PLUGINS"/* "$EVOAL_HOME"/
+bash "$EVOAL_HOME/bin/evoal-credits.sh" release-files "$EVOAL_HOME"
+
+export EVOAL_LOGGING=WARN
+
+echo "Running the LSGO example lsgo-linkage-crossover"
+cd "$EVOAL_HOME/examples/lsgo-linkage-crossover"
+bash 01-run-search.sh
+test -n "$(find output -type f)"
+
+echo "Running the COCO experiment of coco-experiment on f1"
+cd "$EVOAL_HOME/examples/coco-experiment"
+bash 01-run-experiment.sh "-Bcoco:suite-options=function_indices: 1"
+test -n "$(find exdata -name '*.info')"
+
+echo "The plugins run in EvoAl's package"
