@@ -7,6 +7,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Assertions;
@@ -54,6 +55,17 @@ final class EvoalRun {
      * @return the exit code of EvoAl
      */
     static int run(final Path workingFolder, final String... arguments) throws IOException, InterruptedException {
+        return run(workingFolder, Map.of(), arguments);
+    }
+
+    /**
+     * Runs EvoAl as {@link #run(Path, String...)} does, with further environment variables (e.g.
+     *   {@code LC_ALL}).
+     *
+     * @return the exit code of EvoAl
+     */
+    static int run(final Path workingFolder, final Map<String, String> environment, final String... arguments)
+            throws IOException, InterruptedException {
         final String modulePath = System.getProperty("evoal.runtime") + File.pathSeparator + System.getProperty("evoal.plugin");
         final String java = ProcessHandle.current().info().command().orElse("java");
 
@@ -71,11 +83,12 @@ final class EvoalRun {
                 "-Bcore:logging=WARN"));
         command.addAll(List.of(arguments));
 
-        final Process process = new ProcessBuilder(command)
+        final ProcessBuilder builder = new ProcessBuilder(command)
                 .directory(workingFolder.toFile())
                 .redirectErrorStream(true)
-                .redirectOutput(log(workingFolder).toFile())
-                .start();
+                .redirectOutput(log(workingFolder).toFile());
+        builder.environment().putAll(environment);
+        final Process process = builder.start();
 
         if (!process.waitFor(TIMEOUT_MINUTES, TimeUnit.MINUTES)) {
             process.destroyForcibly();

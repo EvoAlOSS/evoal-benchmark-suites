@@ -42,7 +42,9 @@ module 'search' {
 
 `instance` is a keyword of EvoAl's languages, so the attribute is written in quotes. COCO's C code is not
 known to be thread-safe, so EvoAl evaluates the problem one candidate after another. A single problem
-writes no COCO data. That is what the experiment is for.
+writes no COCO data. That is what the experiment is for. Its COCO suite and problem live in native
+memory, and the function frees them at the end of every run (e.g. of every repetition and target point
+of `heuristic-search-evaluation`).
 
 The suite has to be `bbob`, and the number of search features one of the BBOB dimensions. EvoAl checks
 both before COCO gets them, because COCO would end the process without EvoAl's log.
@@ -106,6 +108,10 @@ experiment still finalises the suite and the observer, so COCO writes the data o
 The data of the failed problem ends with its last evaluation, so the data of a failed experiment is
 incomplete. Input and output errors of COCO during the runs, e.g. a full disk, still end the process.
 
+COCO writes its numbers with a decimal point in every locale of the process: the binding sets the C
+library's `LC_NUMERIC` to `"C"` (without it, a German locale would give decimal commas, which `cocopp`
+cannot read).
+
 `cocopp` (Python, `pip install cocopp`) post-processes the data:
 
 ```shell
@@ -143,7 +149,9 @@ candidates, and an experiment in dimensions 2 and 3 (functions 1 and 2, instance
 data must contain every problem with the budget of evaluations. Further tests check that invalid inputs
 fail with EvoAl's message instead of COCO's "COCO FATAL ERROR", and that COCO's data contains the
 problem of a run that failed (`CocoExperimentCleanUpIT`, with COCO's C code and a run that fails after
-some evaluations).
+some evaluations). `CocoExperimentLocaleIT` runs an experiment under `de_DE.UTF-8` and checks the
+decimal points of COCO's data. It skips without the locale, unless `-Devoal.coco.locale.required=true`
+(set in the pipeline, which installs the locale).
 
 ## Licence
 

@@ -3,10 +3,29 @@ package de.evoal.benchmark.coco.binding;
 /**
  * The problem contains some basic properties of the coco_problem_t structure that can be accessed
  * through its getter functions.
+ * <p>
+ * A problem either belongs to the caller ({@link Suite#getProblemByFuncDimInst}), who frees it
+ *   with {@link #close()}, or to its suite ({@link Benchmark#getNextProblem()}), which frees it
+ *   itself: when the next problem is fetched or when the suite is closed. Then the problem is
+ *   closed as well, and {@link #close()} of such a problem only marks it closed. A closed problem
+ *   rejects every call that would go to COCO with an {@link IllegalStateException}, so no freed
+ *   pointer reaches the C code. The values the problem read when it was created (id, name,
+ *   dimension, bounds, index) stay readable.
+ * <p>
+ * A problem refers to its suite in COCO, so a problem that belongs to the caller is closed before
+ *   its suite. Like COCO's C code, a problem is used by one thread at a time: closing is atomic, but a
+ *   call that runs while another thread closes the problem can still reach C with the freed pointer.
  */
-public class Problem {
+public class Problem implements AutoCloseable {
 
-	private long pointer; // Pointer to the coco_problem_t object
+	private final long pointer; // Pointer to the coco_problem_t object
+
+	/**
+	 * Whether the problem belongs to the caller, who frees it, or to its suite.
+	 */
+	private final boolean ownedByCaller;
+
+	private volatile boolean closed;
 
 	private int dimension;
 	private int number_of_objectives;
@@ -24,9 +43,10 @@ public class Problem {
 	/**
 	 * Constructs the problem from the pointer.
 	 * @param pointer pointer to the coco_problem_t object
+	 * @param ownedByCaller whether the problem belongs to the caller (true) or to its suite (false)
 	 * @throws Exception
 	 */
-	public Problem(long pointer) throws Exception {
+	Problem(long pointer, boolean ownedByCaller) throws Exception {
 
 		super();
 		try {
@@ -42,29 +62,29 @@ public class Problem {
 			this.name = CocoJNI.cocoProblemGetName(pointer);
 
 			this.index = CocoJNI.cocoProblemGetIndex(pointer);
-
-			this.pointer = pointer;
 		} catch (Exception e) {
 			throw new Exception("Problem constructor failed.", e);
 		}
+		this.pointer = pointer;
+		this.ownedByCaller = ownedByCaller;
 	}
 
 	/**
-	 * Evaluates the function in point x and returns the result as an array of doubles. 
+	 * Evaluates the function in point x and returns the result as an array of doubles.
 	 * @param x
 	 * @return the result of the function evaluation in point x
 	 */
 	public double[] evaluateFunction(double[] x) {
-		return CocoJNI.cocoEvaluateFunction(this.pointer, x);
+		return CocoJNI.cocoEvaluateFunction(this.getPointer(), x);
 	}
 
 	/**
-	 * Evaluates the constraint in point x and returns the result as an array of doubles. 
+	 * Evaluates the constraint in point x and returns the result as an array of doubles.
 	 * @param x
 	 * @return the result of the constraint evaluation in point x
 	 */
 	public double[] evaluateConstraint(double[] x) {
-		return CocoJNI.cocoEvaluateConstraint(this.pointer, x);
+		return CocoJNI.cocoEvaluateConstraint(this.getPointer(), x);
 	}
 
 	/**
@@ -72,11 +92,55 @@ public class Problem {
 	 * @param x
 	 */
 	public void recommendSolution(double[] x) {
-		CocoJNI.cocoRecommendSolution(this.pointer, x);
+		CocoJNI.cocoRecommendSolution(this.getPointer(), x);
+	}
+
+	/**
+	 * Frees the problem if it belongs to the caller, and marks it closed. A problem that belongs to
+	 *   its suite is only marked closed, its suite frees it. Closing a closed problem does nothing.
+	 */
+	@Override
+	public synchronized void close() {
+		if (this.closed) {
+			return;
+		}
+		this.closed = true;
+		if (this.ownedByCaller) {
+			CocoJNI.cocoProblemFree(this.pointer);
+		}
+	}
+
+	/**
+	 * Marks the problem closed without freeing it: its suite freed it.
+	 */
+	synchronized void markFreedBySuite() {
+		this.closed = true;
+	}
+
+	/**
+	 * @return whether the problem is closed
+	 */
+	public boolean isClosed() {
+		return this.closed;
+	}
+
+	/**
+	 * @return whether the problem belongs to the caller (true) or to its suite (false)
+	 */
+	public boolean isOwnedByCaller() {
+		return this.ownedByCaller;
 	}
 
 	// Getters
+
+	/**
+	 * @return the pointer of the coco_problem_t object
+	 * @throws IllegalStateException if the problem is closed
+	 */
 	public long getPointer() {
+		if (this.closed) {
+			throw new IllegalStateException("The COCO problem " + this.id + " is closed.");
+		}
 		return this.pointer;
 	}
 
@@ -113,7 +177,7 @@ public class Problem {
 	}
 
 	public double[] getLargestFValuesOfInterest() {
-		return CocoJNI.cocoProblemGetLargestFValuesOfInterest(pointer);
+		return CocoJNI.cocoProblemGetLargestFValuesOfInterest(this.getPointer());
 	}
 
 	public String getId() {
@@ -125,11 +189,11 @@ public class Problem {
 	}
 
 	public long getEvaluations() {
-		return CocoJNI.cocoProblemGetEvaluations(pointer);
+		return CocoJNI.cocoProblemGetEvaluations(this.getPointer());
 	}
 
 	public long getEvaluationsConstraints() {
-		return CocoJNI.cocoProblemGetEvaluationsConstraints(pointer);
+		return CocoJNI.cocoProblemGetEvaluationsConstraints(this.getPointer());
 	}
 
 	public long getIndex() {
@@ -137,7 +201,7 @@ public class Problem {
 	}
 
 	public boolean isFinalTargetHit() {
-		return (CocoJNI.cocoProblemIsFinalTargetHit(pointer) == 1);
+		return (CocoJNI.cocoProblemIsFinalTargetHit(this.getPointer()) == 1);
 	}
 
 	/* toString method */

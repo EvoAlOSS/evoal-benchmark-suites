@@ -130,14 +130,20 @@ benchmarks:verify:
     paths:
       - .m2/repository
   script:
+    # a German locale for CocoExperimentLocaleIT (COCO's data must hold decimal points in every locale)
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends locales > /dev/null
+    - locale-gen de_DE.UTF-8
+    # the checks of the committed macOS library, then the library itself
+    - bash src/de.evoal.benchmark.coco.binding/native/use-prebuilt-test.sh
     - bash src/de.evoal.benchmark.coco.binding/native/use-prebuilt.sh
     # a tag: the version and registry of the tag, release and test tags: the registry of release
     #   (Maven takes no property for the parent core.plugin and the registry path)
     - if [ -n "$EVOAL_VERSION_OPTS" ]; then bash ci/change-version-number.sh "$CI_COMMIT_TAG"; fi
     - if [ -n "$EVOAL_REGISTRY" ]; then bash ci/change-version-number.sh --registry "$EVOAL_REGISTRY"; fi
     # evoal.coco.library.required: the tests of the binding fail without the native library of the
-    #   platform instead of skipping
-    - mvn $MAVEN_CLI_OPTS $EVOAL_VERSION_OPTS -f $BENCHMARKS_POM -Devoal.coco.library.required=true verify
+    #   platform instead of skipping, evoal.coco.locale.required: CocoExperimentLocaleIT fails without
+    #   the German locale
+    - mvn $MAVEN_CLI_OPTS $EVOAL_VERSION_OPTS -f $BENCHMARKS_POM -Devoal.coco.library.required=true -Devoal.coco.locale.required=true verify
   artifacts:
     when: always
     expire_in: "30 days"

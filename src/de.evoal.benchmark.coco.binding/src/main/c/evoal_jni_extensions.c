@@ -3,7 +3,13 @@
  *   functions of COCO's public C API (coco.h), and build-native.sh compiles this file together with
  *   CocoJNI.c, which contains COCO's C code. Part of the EvoAl benchmark suites (licence: see
  *   LICENSE.md of the repository).
+ *
+ * The functions with the prefix evoal replace COCO's functions of the same purpose, which do not
+ *   release the strings they get from Java. update-coco.sh replaces CocoJNI.c with every COCO
+ *   update, but never this file.
  */
+#include <locale.h>
+
 #include <jni.h>
 
 #include "coco.h"
@@ -73,4 +79,144 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoRecommen
   x = (*jenv)->GetDoubleArrayElements(jenv, jx, NULL);
   coco_recommend_solution(problem, x);
   (*jenv)->ReleaseDoubleArrayElements(jenv, jx, x, JNI_ABORT);
+}
+
+/*
+ * Sets the decimal point of the C library to '.' when the JVM loads the library. The JVM takes the
+ *   C library's locale from the environment, so under e.g. de_DE COCO would write its data with
+ *   decimal commas (printf) and read 0.5 in its options as 0 (sscanf). Only LC_NUMERIC changes:
+ *   Java's formatting does not use the C locale, and the other categories stay as the environment
+ *   sets them. The setting holds for the whole process.
+ */
+JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *vm, void *reserved) {
+
+  (void) vm;
+  (void) reserved;
+
+  setlocale(LC_NUMERIC, "C");
+  return JNI_VERSION_1_8;
+}
+
+/*
+ * Class:     CocoJNI
+ * Method:    cocoProblemFree
+ * Signature: (J)V
+ */
+JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemFree
+(JNIEnv *jenv, jclass interface_cls, jlong jproblem_pointer) {
+
+  coco_problem_t *problem = NULL;
+
+  if (interface_cls == NULL) {
+    jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
+    (*jenv)->ThrowNew(jenv, Exception, "Exception in cocoProblemFree\n");
+  }
+
+  problem = (coco_problem_t *) jproblem_pointer;
+  coco_problem_free(problem);
+}
+
+/*
+ * Class:     CocoJNI
+ * Method:    evoalSetLogLevel
+ * Signature: (Ljava/lang/String;)V
+ *
+ * COCO's cocoSetLogLevel, which also releases the string (coco_set_log_level only compares it).
+ */
+JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalSetLogLevel
+(JNIEnv *jenv, jclass interface_cls, jstring jlog_level) {
+
+  const char *log_level;
+
+  if (interface_cls == NULL) {
+    jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
+    (*jenv)->ThrowNew(jenv, Exception, "Exception in evoalSetLogLevel\n");
+  }
+
+  log_level = (*jenv)->GetStringUTFChars(jenv, jlog_level, NULL);
+  if (log_level == NULL)
+    return; /* OutOfMemoryError is pending */
+
+  coco_set_log_level(log_level);
+  (*jenv)->ReleaseStringUTFChars(jenv, jlog_level, log_level);
+}
+
+/*
+ * Class:     CocoJNI
+ * Method:    evoalGetObserver
+ * Signature: (Ljava/lang/String;Ljava/lang/String;)J
+ *
+ * COCO's cocoGetObserver, which also releases the strings (coco_observer parses them and copies
+ *   what it keeps).
+ */
+JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalGetObserver
+(JNIEnv *jenv, jclass interface_cls, jstring jobserver_name, jstring jobserver_options) {
+
+  coco_observer_t *observer = NULL;
+  const char *observer_name;
+  const char *observer_options;
+
+  if (interface_cls == NULL) {
+    jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
+    (*jenv)->ThrowNew(jenv, Exception, "Exception in evoalGetObserver\n");
+  }
+
+  observer_name = (*jenv)->GetStringUTFChars(jenv, jobserver_name, NULL);
+  if (observer_name == NULL)
+    return 0; /* OutOfMemoryError is pending */
+  observer_options = (*jenv)->GetStringUTFChars(jenv, jobserver_options, NULL);
+  if (observer_options == NULL) {
+    (*jenv)->ReleaseStringUTFChars(jenv, jobserver_name, observer_name);
+    return 0;
+  }
+
+  observer = coco_observer(observer_name, observer_options);
+
+  (*jenv)->ReleaseStringUTFChars(jenv, jobserver_options, observer_options);
+  (*jenv)->ReleaseStringUTFChars(jenv, jobserver_name, observer_name);
+  return (jlong) observer;
+}
+
+/*
+ * Class:     CocoJNI
+ * Method:    evoalGetSuite
+ * Signature: (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)J
+ *
+ * COCO's cocoGetSuite, which also releases the strings (coco_suite parses them and copies what it
+ *   keeps).
+ */
+JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_evoalGetSuite
+(JNIEnv *jenv, jclass interface_cls, jstring jsuite_name, jstring jsuite_instance, jstring jsuite_options) {
+
+  coco_suite_t *suite = NULL;
+  const char *suite_name;
+  const char *suite_instance;
+  const char *suite_options;
+
+  if (interface_cls == NULL) {
+    jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
+    (*jenv)->ThrowNew(jenv, Exception, "Exception in evoalGetSuite\n");
+  }
+
+  suite_name = (*jenv)->GetStringUTFChars(jenv, jsuite_name, NULL);
+  if (suite_name == NULL)
+    return 0; /* OutOfMemoryError is pending */
+  suite_instance = (*jenv)->GetStringUTFChars(jenv, jsuite_instance, NULL);
+  if (suite_instance == NULL) {
+    (*jenv)->ReleaseStringUTFChars(jenv, jsuite_name, suite_name);
+    return 0;
+  }
+  suite_options = (*jenv)->GetStringUTFChars(jenv, jsuite_options, NULL);
+  if (suite_options == NULL) {
+    (*jenv)->ReleaseStringUTFChars(jenv, jsuite_instance, suite_instance);
+    (*jenv)->ReleaseStringUTFChars(jenv, jsuite_name, suite_name);
+    return 0;
+  }
+
+  suite = coco_suite(suite_name, suite_instance, suite_options);
+
+  (*jenv)->ReleaseStringUTFChars(jenv, jsuite_options, suite_options);
+  (*jenv)->ReleaseStringUTFChars(jenv, jsuite_instance, suite_instance);
+  (*jenv)->ReleaseStringUTFChars(jenv, jsuite_name, suite_name);
+  return (jlong) suite;
 }
