@@ -2,7 +2,7 @@
 
 # Runs three COCO experiments of CMA-ES on the BBOB suite in dimensions 2, 3, 5 and 10 (BIPOP,
 #   IPOP, IPOP with a diagonal covariance matrix), see README.md. COCO's data go to
-#   exdata/<variant>. The whole run takes about 15 minutes; further arguments go to all experiments,
+#   exdata/<variant>. The whole run takes about 15 minutes. Further arguments go to all experiments,
 #   e.g. "-Bcoco:suite-options=function_indices: 1-5".
 
 set -e

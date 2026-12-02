@@ -4,19 +4,19 @@
 
 The CEC 2013 LSGO function f13 has 905 variables. They form 20 subcomponents of interacting
 variables, and neighbouring subcomponents share 5 variables (overlapping subcomponents). An
-ordinary crossover cuts such groups apart; `'linkage-crossover'` keeps every group together, so
+ordinary crossover cuts such groups apart, but `'linkage-crossover'` keeps every group together, so
 a child gets all variables of a group from one parent.
 
 The plugin's problem module `de.evoal.benchmark.lsgo.f13` declares the subcomponents as building
 blocks (`'building-block'([data 'x:…', …])` in its DDL). The configuration only imports the
-module and its problem `'lsgo-f13'` and configures the evolutionary algorithm for it; it writes
+module and its problem `'lsgo-f13'` and configures the evolutionary algorithm for it. It writes
 no problem of its own.
 
 ## Files
 
 - `search.ol`: the configuration of the evolutionary algorithm (EA):
   - a population of 10 and 10 children per generation, 5 generations, so the example runs in
-    seconds; the values are far from the optimum 0.
+    seconds. The values are far from the optimum 0.
   - one double chromosome with all 905 features (`'x:0'` to `'x:904'`). An EA lists the
     features of its chromosomes explicitly.
   - `'linkage-crossover'` wraps a uniform crossover, which exchanges every gene with
@@ -31,7 +31,7 @@ no problem of its own.
 ./01-run-search.sh
 ```
 
-The output is written to `output/search/`. The run is random; `EVOAL_SEED=42 EVOAL_THREADS=1`
+The output is written to `output/search/`. The run is random. `EVOAL_SEED=42 EVOAL_THREADS=1`
 repeats the run of the plugin's integration tests, which compare the output with references.
 
 ## What to look at
@@ -52,13 +52,14 @@ repeats the run of the plugin's integration tests, which compare the output with
 
 ## Try next
 
-- Remove the wrapper (`recombination := [ 'uniform-crossover' { probability := 0.9;
-  'swap-probability' := 0.5; } ];`): the rate is then the rate before the linkage step.
+- Remove the wrapper
+  (`recombination := [ 'uniform-crossover' { probability := 0.9; 'swap-probability' := 0.5; } ];`):
+  the rate is then the rate before the linkage step.
 - Use a function with non-overlapping subcomponents, e.g. f8 (`de.evoal.benchmark.lsgo.f8`,
   1000 variables): list `'x:0'` to `'x:999'` in the chromosome.
 - Run more generations (`'maximum-iterations'`) and a larger population and compare the best
   values with and without the wrapper.
 
-The README of the plugin describes the functions and their problem modules; the README of the
+The README of the plugin describes the functions and their problem modules, and the README of the
 EA plugin (`de.evoal.optimisation.ea`) describes `'linkage-crossover'` and the linkage
 statistics.

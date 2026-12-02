@@ -10,7 +10,7 @@ module de.evoal.benchmark.lsgo.optimisation {
      *
      * The problem searches for the variables x_1 to x_D of the function in this order (D = 1000,
      *   905 for f13 and f14) and minimises one objective, the value of the function (0 at the
-     *   optimum). The function does not check the bounds of the variables; the search space
+     *   optimum). The function does not check the bounds of the variables. The search space
      *   states them (f2, f5, f9: [-5, 5], f3, f6, f10: [-32, 32], all others: [-100, 100]).
      */
     type 'lsgo-function' extends 'optimisation-function' {

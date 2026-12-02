@@ -9,10 +9,10 @@ module de.evoal.benchmark.coco.optimisation {
      *   function of a problem, evaluated by COCO's C code.
      *
      * The problem searches for the variables x_1 to x_D of the function in this order and
-     *   minimises one objective, the value of the function; the number D of search features is
+     *   minimises one objective, the value of the function. The number D of search features is
      *   the dimension of the COCO problem (BBOB: 2, 3, 5, 10, 20, 40). The function does not check
-     *   the bounds of the variables; the search space states them (BBOB: [-5, 5]). It writes no
-     *   COCO data; the experiment 'coco-experiment' does. COCO's C code is not thread-safe, so
+     *   the bounds of the variables. The search space states them (BBOB: [-5, 5]). It writes no
+     *   COCO data, but the experiment 'coco-experiment' does. COCO's C code is not thread-safe, so
      *   the evaluations run one after another.
      */
     type 'coco-function' extends 'optimisation-function' {
@@ -29,7 +29,7 @@ module de.evoal.benchmark.coco.optimisation {
         function : int;
 
         /**
-         * The number of the instance of the function; an instance shifts and rotates the
+         * The number of the instance of the function. An instance shifts and rotates the
          *   function.
          */
         @LowerBoundary { boundary := 1; }

@@ -32,9 +32,9 @@
             <plugin>
                 <!--
                   The licence texts of EvoAl (META-INF/evoal/licenses of core.main) in
-                  target/evoal-licenses; ci/create-release.sh puts them into the release, so it carries
-                  the texts of the licences of the plugins' third-party code (e.g. the LGPL 3.0 of
-                  libavl in the COCO binding).
+                  target/evoal-licenses. The script ci/create-release.sh puts them into the release, so
+                  it carries the texts of the licences of the plugins' third-party code (e.g. the LGPL
+                  3.0 of libavl in the COCO binding).
                 -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-dependency-plugin</artifactId>

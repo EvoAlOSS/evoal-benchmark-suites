@@ -39,7 +39,7 @@
 			</resource>
 			<!-- the sources of the native library in the layout of this module, as the LGPL 3.0 of
 			     libavl (inside coco.c) asks for the code to rebuild the library with a changed
-			     libavl; the README describes how -->
+			     libavl. The README describes how. -->
 			<resource>
 				<directory>src/main/c</directory>
 				<targetPath>META-INF/native-sources/src/main/c</targetPath>

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
 # Compares the two experiments of 01-run-experiment.sh with COCO's post-processing (cocopp, Python:
-#   pip install cocopp); the figures and tables go to ppdata/, see README.md.
+#   pip install cocopp). The figures and tables go to ppdata/, see README.md.
 
 set -e
 

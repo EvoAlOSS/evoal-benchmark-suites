@@ -8,7 +8,7 @@ and its JNI code. The plugin `benchmark.coco` ships it.
 
 `src/main/c` contains COCO's C code as one file (`coco.c`, `coco.h`, the amalgamation that COCO's build
 creates for its Java example) and COCO's JNI code (`de_evoal_benchmark_coco_binding_CocoJNI.c`, COCO's
-`CocoJNI.c` with the function names of this package); `VERSION` and `REVISION` name the COCO release
+`CocoJNI.c` with the function names of this package). `VERSION` and `REVISION` name the COCO release
 (currently 2.6.3). `evoal_jni_extensions.c` implements the JNI functions that COCO's JNI code lacks
 (`cocoSuiteGetNumberOfProblems`, `cocoSuiteGetProblemByFuncDimInst`, `cocoRecommendSolution`).
 
@@ -23,7 +23,7 @@ native/update-coco.sh v2.6.3
 
 `CocoJNI` loads the library of the platform from the jar
 (`de/evoal/benchmark/coco/binding/lib/<platform>/libCocoJNI.<so|dylib>`). The supported platforms are
-Linux x86_64 (`linux-x86_64`; the library needs glibc 2.33 or newer, e.g. Debian 12, Ubuntu 22.04,
+Linux x86_64 (`linux-x86_64`: the library needs glibc 2.33 or newer, e.g. Debian 12, Ubuntu 22.04,
 RHEL 9) and macOS arm64 (`macos-aarch64`, macOS 11 or newer). On other platforms, loading fails with a
 message that names the platform. `CocoJNI` copies the library into `java.io.tmpdir` before loading it,
 because the JVM loads libraries from files only.
@@ -56,15 +56,15 @@ contains a macOS library built on a Mac, `native/prebuilt/macos-aarch64/libCocoJ
 with the SHA-256 of the sources it was built from (`SOURCES.sha256`, computed by
 `native/sources-sha256.sh` over `src/main/c`, `CocoJNI.java` and `native/build-native.sh`). If the job
 delivers no library, `benchmarks:verify` uses the committed one (`native/use-prebuilt.sh`), but only if
-its hash is the one of the current sources; otherwise the pipeline fails. After every change of these
+its hash is the one of the current sources. Otherwise the pipeline fails. After every change of these
 sources, rebuild the committed library on a Mac and commit both files:
 
 ```shell
 native/update-prebuilt.sh
 ```
 
-The JVM has to allow the binding native access (`--enable-native-access=de.evoal.benchmark.coco.binding`);
-the plugin `benchmark.coco` passes it to EvoAl.
+The JVM has to allow the binding native access (`--enable-native-access=de.evoal.benchmark.coco.binding`).
+The plugin `benchmark.coco` passes it to EvoAl.
 
 ## Licence
 

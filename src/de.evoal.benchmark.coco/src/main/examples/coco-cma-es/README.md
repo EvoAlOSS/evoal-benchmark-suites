@@ -15,12 +15,12 @@ variant with the archived entry of the same variant:
 | `sep-cma-es-ipop` | diagonal (sep-CMA-ES) | IPOP, at most 8 | `bbob/2009/IPOP-SEP-CMA-ES_ros` |
 
 Every configuration uses:
-- sigma_0 = 2, as the archived entries do;
-- the default population size, learning rates and termination criteria;
+- sigma_0 = 2, as the archived entries do
+- the default population size, learning rates and termination criteria
 - the iteration limit of its archived entry (`'maximum-iterations'`, evoal-core#324):
   100 + 50 (n + 3)^2 / sqrt(lambda) for BIPOP and IPOP, 100 + 300 n sqrt(n / lambda) for
-  sep-CMA-ES, computed for every CMA-ES run with its population size;
-- a budget of 10^4 * D evaluations per problem (`'evaluation-budget'` with cut-off).
+  sep-CMA-ES, computed for every CMA-ES run with its population size
+- a budget of 10^4 * D evaluations per problem (`'evaluation-budget'` with cut-off)
 
 ## Files
 
@@ -56,10 +56,10 @@ run gets `exdata/<variant>-001`.
 ## Differences from the archived runs
 
 - **Budget:** 10^4 * D evaluations. The archived runs used far more (BIPOP-CMA-ES up to 10^7 * D
-  per run). The comparison is restricted to what both reached; `cocopp` compares runtimes
+  per run). The comparison is restricted to what both reached: `cocopp` compares runtimes
   where both reached a target and the function values at the smaller budget otherwise.
 - **Initial mean:** EvoAl's `'random-population'` draws it in the bounds [-5, 5]^D of the
-  BBOB problem modules; the archived runs drew it in [-4, 4]^D.
+  BBOB problem modules, but the archived runs drew it in [-4, 4]^D.
 - **Bounds:** EvoAl maps samples into [-5, 5]^D (pycma's `BoundTransform`), while the archived
   runs were unbounded. The mapping is the identity in [-4.75, 4.75]. It matters where the
   optimum lies on the boundary, i.e. f5, the linear slope.
@@ -108,7 +108,7 @@ significant difference at some target (`+` EvoAl better, `-` worse):
 differences have identified causes:
 
 - **f5 (linear slope), all dimensions, 3 to 16 times slower:** the optimum lies on the boundary
-  of [-5, 5]^D, which EvoAl's bound mapping approaches quadratically; the archived runs were
+  of [-5, 5]^D, which EvoAl's bound mapping approaches quadratically. The archived runs were
   unbounded.
 - **f10 and f11 (ellipsoid, discus), D >= 5, 1.3 to 1.9 times slower:** the bounds as well.
   `04-pycma-checks.py bounds` shows it with pycma on these functions in D = 10 (median
@@ -120,19 +120,19 @@ differences have identified causes:
   | bounds [-5, 5], x0 in [-5, 5]^D (as EvoAl: 7115, 8582) | 6590 | 8890 |
   | unbounded, step-size parameters of the tutorial | 5860 | 5470 |
 
-  With the same bounds, pycma is as slow as EvoAl; the tutorial's c_sigma and d_sigma, in
+  With the same bounds, pycma is as slow as EvoAl. The tutorial's c_sigma and d_sigma, in
   which EvoAl differs from pycma, change nothing.
 - **f1 (sphere), D = 10, 1.1 to 1.4 times slower:** the initial mean drawn in [-5, 5]^D.
 
 **Open: IPOP in D = 10** is slower on the multi-modal f15 (about 4 times) and f19, and on
-f12, f14, f18 and f20 at single targets; BIPOP is not. The iteration limit of the archived runs
-does not explain it (see the rerun below); the cause is investigated in evoal-core#317.
+f12, f14, f18 and f20 at single targets. BIPOP is not. The iteration limit of the archived runs
+does not explain it (see the rerun below). The cause is investigated in evoal-core#317.
 
 **sep-CMA-ES cannot be compared with IPOP-SEP-CMA-ES 2009 on non-separable functions:** that
 entry used "mixed strategies" in its first run, a diagonal covariance matrix for
 1 + 100 n / sqrt(lambda) iterations and then a full one (the form of pycma's option
-`CMA_diagonal`). `04-pycma-checks.py mixed` shows the effect with pycma (instances reaching
-1e-8 out of 15, median evaluations; budget 10^4 * D):
+`CMA_diagonal`). `04-pycma-checks.py mixed` shows the effect with pycma at a budget of 10^4 * D
+(instances reaching 1e-8 out of 15, median evaluations):
 
 | D | f | diagonal only | diagonal, then full |
 |---|---|---|---|
@@ -154,9 +154,9 @@ Run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with `'maximum-iterat
 minutes on a laptop). **The significant differences are the same as in the first run**, for
 all three variants, groups and dimensions: the tables above hold unchanged.
 
-- BIPOP and IPOP: the limit ended runs only on f12 and f19; all other data are identical.
+- BIPOP and IPOP: the limit ended runs only on f12 and f19. All other data are identical.
 - sep-CMA-ES: the limit ends many more runs (f8-f12, f14, f16-f19, f21-f23), because
-  100 + 300 n sqrt(n / lambda) is smaller; the counts do not change either.
+  100 + 300 n sqrt(n / lambda) is smaller. The counts do not change either.
 
 The IPOP runs on f15 in D = 10 end by `tol-fun` long before the limit (instance 1):
 

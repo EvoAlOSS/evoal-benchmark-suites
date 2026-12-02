@@ -8,7 +8,7 @@ import de.evoal.core.api.math.EvoalMath;
  *   tests compare with. The order of the operations and summations is the one of the C++ code,
  *   so the values differ only by the rounding of the elementary functions.
  *
- * The transformations change their argument; the functions apply the transformations of the
+ * The transformations change their argument. The functions apply the transformations of the
  *   benchmark to their argument, so they change it too.
  *
  * Ported from the CEC 2013 LSGO benchmark, Copyright 2013 Mohammad N. Omidvar and Xiaodong Li,

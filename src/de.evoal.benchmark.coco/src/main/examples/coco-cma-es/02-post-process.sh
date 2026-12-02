@@ -2,7 +2,7 @@
 
 # Compares every CMA-ES variant of 01-run-experiments.sh with the archived entry of the same
 #   variant with COCO's post-processing (cocopp, Python: pip install cocopp), then all of them
-#   together; the figures and tables go to ppdata/, see README.md. cocopp downloads the
+#   together. The figures and tables go to ppdata/, see README.md. cocopp downloads the
 #   archived data on first use.
 
 set -e

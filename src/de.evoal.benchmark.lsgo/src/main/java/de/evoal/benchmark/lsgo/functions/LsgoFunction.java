@@ -11,18 +11,18 @@ import java.util.function.ToDoubleFunction;
  *   (X. Li, K. Tang, M. N. Omidvar, Z. Yang, K. Qin: Benchmark Functions for the CEC'2013
  *   Special Session and Competition on Large-Scale Global Optimization, RMIT University, 2013):
  * <ol>
- *   <li>fully separable: f1 elliptic, f2 Rastrigin, f3 Ackley;</li>
+ *   <li>fully separable: f1 elliptic, f2 Rastrigin, f3 Ackley</li>
  *   <li>partially separable with a separable subcomponent (seven rotated subcomponents and the
  *     remaining variables): f4 elliptic, f5 Rastrigin, f6 Ackley, f7 Schwefel (the remaining
- *     variables: sphere);</li>
+ *     variables: sphere)</li>
  *   <li>partially separable without a separable subcomponent (20 rotated subcomponents):
- *     f8 elliptic, f9 Rastrigin, f10 Ackley, f11 Schwefel;</li>
+ *     f8 elliptic, f9 Rastrigin, f10 Ackley, f11 Schwefel</li>
  *   <li>overlapping: f12 Rosenbrock, f13 Schwefel with conforming and f14 Schwefel with
- *     conflicting overlapping subcomponents (neighbouring subcomponents share 5 variables);</li>
- *   <li>fully non-separable: f15 Schwefel.</li>
+ *     conflicting overlapping subcomponents (neighbouring subcomponents share 5 variables)</li>
+ *   <li>fully non-separable: f15 Schwefel</li>
  * </ol>
  * The functions have 1000 variables, f13 and f14 have 905. The values are those of the official
- *   C++ code, with its data in full precision; the variables are not checked against the bounds,
+ *   C++ code, with its data in full precision. The variables are not checked against the bounds,
  *   as in the C++ code. A function is immutable and can be evaluated by several threads at once.
  *
  * Ported from the CEC 2013 LSGO benchmark, Copyright 2013 Mohammad N. Omidvar and Xiaodong Li,
@@ -53,7 +53,7 @@ public final class LsgoFunction {
 
     /**
      * @param number the number of the function, 1 to 15.
-     * @return the function; its data are read once.
+     * @return the function. Its data are read once.
      */
     public static LsgoFunction of(final int number) {
         if (number < 1 || number > FUNCTION_COUNT) {
@@ -93,8 +93,8 @@ public final class LsgoFunction {
     /**
      * The groups of interacting variables of the function: the rotated subcomponents of f4 to
      *   f11, f13 and f14, in the order of the subcomponents. The remaining variables of f4 to f7
-     *   are separable and form no subcomponent; in f13 and f14, neighbouring subcomponents share
-     *   5 variables. f1 to f3 are fully separable, f12 and f15 fully non-separable; they have no
+     *   are separable and form no subcomponent. In f13 and f14, neighbouring subcomponents share
+     *   5 variables. f1 to f3 are fully separable, f12 and f15 fully non-separable. They have no
      *   subcomponents.
      *
      * @return the 0-based indices of the variables of every subcomponent, in the order in which
@@ -122,7 +122,7 @@ public final class LsgoFunction {
     }
 
     /**
-     * @param x the variables x_1 to x_D; not changed.
+     * @param x the variables x_1 to x_D, which are not changed.
      * @return the value of the function (to be minimised, 0 at the optimum).
      */
     public double value(final double[] x) {

@@ -17,11 +17,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Compares the functions with the values of the official C++ code (reference-values.csv, written
- *   by reference/create-reference-values.sh; the points are explained in reference-values.cpp).
+ *   by reference/create-reference-values.sh). The points are explained in reference-values.cpp.
  */
 public class LsgoFunctionTest {
     /**
-     * The C++ code uses the platform's libm, the plugin EvoalMath; the elementary functions differ
+     * The C++ code uses the platform's libm, the plugin EvoalMath. The elementary functions differ
      *   by a few ulp, which the transformations and sums carry into the value. The largest
      *   relative difference of the reference values is 1.3e-13 (f10 at grid-3).
      */

@@ -1,6 +1,6 @@
 /*
  * JNI functions of the binding that COCO's CocoJNI.c does not implement, in its style. They call
- *   functions of COCO's public C API (coco.h); build-native.sh compiles this file together with
+ *   functions of COCO's public C API (coco.h), and build-native.sh compiles this file together with
  *   CocoJNI.c, which contains COCO's C code. Part of the EvoAl benchmark suites (licence: see
  *   LICENSE.md of the repository).
  */

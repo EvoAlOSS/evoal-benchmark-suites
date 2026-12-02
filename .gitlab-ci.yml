@@ -5,8 +5,8 @@ variables:
   # -U: checks for newer snapshots of EvoAl in every run, although the local repository is cached
   MAVEN_CLI_OPTS: "-s ci/settings.xml --batch-mode --errors --fail-at-end --show-version -U $MAVEN_OPTS"
 
-  # Java 25 like evoal-core; with glibc (not Alpine's musl), as the native library of the COCO binding
-  #   needs it
+  # Java 25 like evoal-core and with glibc (not Alpine's musl), as the native library of the COCO
+  #   binding needs it
   EVOAL_IMAGE: library/maven:3.9.12-eclipse-temurin-25
 
   # builds the native library of the COCO binding for Linux x86_64 on Ubuntu 22.04, so it needs
@@ -54,7 +54,7 @@ binding:native-linux:
       - src/de.evoal.benchmark.coco.binding/src/main/resources/de/evoal/benchmark/coco/binding/lib/linux-x86_64
 
 # Builds the native library of the COCO binding for macOS arm64 on a Mac runner (shell executor),
-#   which needs a JDK 25 and a C compiler (Xcode command line tools); the job prints them first. It may
+#   which needs a JDK 25 and a C compiler (Xcode command line tools). The job prints them first. It may
 #   fail (e.g. if the Mac runners cannot prepare their shell): benchmarks:verify then uses the committed
 #   library of native/prebuilt if it was built from the current sources (native/use-prebuilt.sh).
 binding:native-macos:
@@ -107,7 +107,7 @@ benchmarks:verify:
         - src/*/target/surefire-reports/TEST-*.xml
         - src/*/target/failsafe-reports/TEST-*.xml
     # the test reports, the logs and outputs of the EvoAl runs, the plugin folders and EvoAl's licence
-    #   texts (for benchmarks:package); not the EvoAl runtime of the integration tests
+    #   texts (for benchmarks:package), but not the EvoAl runtime of the integration tests
     paths:
       - src/*/target/surefire-reports
       - src/*/target/failsafe-reports

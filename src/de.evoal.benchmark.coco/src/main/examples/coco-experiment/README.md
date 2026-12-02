@@ -9,7 +9,7 @@ the 24 noiseless BBOB functions with COCO's 15 default instances in the dimensio
 into figures and tables, also in comparison with the archived results of published algorithms.
 
 The example runs two experiments, random search and an evolutionary algorithm (EA), and compares
-them with `cocopp`. Each gets a budget of 100 * D evaluations per problem; real experiments use
+them with `cocopp`. Each gets a budget of 100 * D evaluations per problem. Real experiments use
 far more, e.g. 10^4 * D.
 
 ## Files
@@ -40,7 +40,7 @@ COCO writes the data to `exdata/random-search` and `exdata/ea` (a second run get
 `exdata/random-search-001` etc. Delete `exdata/` before running again, or the post-processing
 reads the first run). Further arguments of `01-run-experiment.sh` go to both experiments, e.g.
 `-Bcoco:suite-options="function_indices: 1-5"` for the first five functions only. The run is
-random; `EVOAL_SEED=42 ./01-run-experiment.sh` repeats a run.
+random. `EVOAL_SEED=42 ./01-run-experiment.sh` repeats a run.
 
 ## What to look at
 
@@ -49,7 +49,7 @@ Open `ppdata/index.html` in a browser:
 - the empirical cumulative distribution functions (ECDF) of the runtimes: the fraction of
   targets that an algorithm reached after a number of evaluations, over all functions and per
   group of functions (separable, ill-conditioned, multi-modal, …). The higher a curve, the
-  better;
+  better.
 - per function, the expected running time to reach each target.
 
 With 100 * D evaluations, the EA gets closer to the optimum than random search on almost all

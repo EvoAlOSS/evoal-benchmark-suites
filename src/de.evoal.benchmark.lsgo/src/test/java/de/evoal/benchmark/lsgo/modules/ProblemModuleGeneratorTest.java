@@ -18,7 +18,7 @@ import de.evoal.benchmark.lsgo.functions.LsgoFunction;
 
 /**
  * Checks the problem modules that the build generates into the classes (see
- *   {@link ProblemModuleGenerator}); {@code ProblemModulesIT} runs them with EvoAl.
+ *   {@link ProblemModuleGenerator}). {@code ProblemModulesIT} runs them with EvoAl.
  */
 public class ProblemModuleGeneratorTest {
     private static final Pattern FEATURE = Pattern.compile("data 'x:(\\d+)'");

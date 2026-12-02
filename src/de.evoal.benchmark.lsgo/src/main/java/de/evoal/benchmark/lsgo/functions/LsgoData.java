@@ -136,8 +136,8 @@ record LsgoData(double lowerBound,
             final BufferedReader reader = new BufferedReader(new InputStreamReader(stream, StandardCharsets.US_ASCII));
             for (String line = reader.readLine(); line != null; line = reader.readLine()) {
                 if (line.startsWith("version https://git-lfs")) {
-                    // the data are stored with Git LFS; without it, a checkout has the pointer files only
-                    throw new IllegalStateException(name + " is a Git LFS pointer, not the data; build the plugin from a "
+                    // the data are stored with Git LFS, and without it, a checkout has the pointer files only
+                    throw new IllegalStateException(name + " is a Git LFS pointer, not the data. Build the plugin from a "
                             + "checkout with Git LFS (git lfs install, git lfs pull).");
                 }
                 if (!line.isBlank()) {

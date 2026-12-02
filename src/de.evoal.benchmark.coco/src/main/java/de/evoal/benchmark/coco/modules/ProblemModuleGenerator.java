@@ -21,9 +21,9 @@ import de.evoal.benchmark.coco.main.CocoSuites;
  *   {@code d<D>.ddl} with the variables 'x:0' to 'x:<D-1>' in [-5, 5] and the value 'y:0', and
  *   the OL module {@code d<D>.ol} with the problem 'bbob-d<D>' for the COCO experiment. The build
  *   runs it (process-classes) with the templates of {@code src/main/templates}, so the modules are
- *   part of the plugin's jar; JMustache is only needed at build time.
+ *   part of the plugin's jar. JMustache is only needed at build time.
  *
- * Usage: {@code ProblemModuleGenerator <template folder> <output folder>}; the output folder is
+ * Usage: {@code ProblemModuleGenerator <template folder> <output folder>}. The output folder is
  *   the folder of the package {@code de.evoal.benchmark.coco.bbob}.
  */
 public final class ProblemModuleGenerator {

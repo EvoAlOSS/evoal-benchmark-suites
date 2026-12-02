@@ -83,8 +83,8 @@ public class LsgoOptimisationFunction extends OptimisationFunctionImpl {
     /**
      * {@inheritDoc}
      * <p>
-     * The function and the features are set in {@link #init} and only read by {@link #evaluate};
-     *   the function itself is immutable.
+     * The function and the features are set in {@link #init} and only read by {@link #evaluate}.
+     *   The function itself is immutable.
      */
     @Override
     public boolean isThreadSafe() {
