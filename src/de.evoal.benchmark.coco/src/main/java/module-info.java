@@ -14,6 +14,7 @@ module de.evoal.benchmark.coco {
     // CDI related dependencies
     requires jakarta.inject;
     requires jakarta.cdi;
+    requires jakarta.annotation;
 
     // logging
     requires org.slf4j;

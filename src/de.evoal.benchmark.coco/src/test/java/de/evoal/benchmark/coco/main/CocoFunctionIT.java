@@ -82,9 +82,8 @@ public class CocoFunctionIT {
         final List<String> lines = Files.readAllLines(output.resolve("search/candidates-per-iteration.csv"), StandardCharsets.UTF_8);
         Assertions.assertEquals(1 + 6, lines.size(), "3 candidates in each of the iterations 0 and 1");
 
-        final Suite suite = new Suite("bbob", "instances: " + instance, "");
-        try {
-            final Problem problem = suite.getProblemByFuncDimInst(function, dimension, instance);
+        try (Suite suite = new Suite("bbob", "instances: " + instance, "");
+             Problem problem = suite.getProblemByFuncDimInst(function, dimension, instance)) {
             for (final String line : lines.subList(1, lines.size())) {
                 final double[] values = Arrays.stream(line.split(",")).mapToDouble(Double::parseDouble).toArray();
                 final double[] x = Arrays.copyOfRange(values, 2, 2 + dimension);
@@ -93,9 +92,62 @@ public class CocoFunctionIT {
                 }
                 Assertions.assertEquals(problem.evaluateFunction(x)[0], values[values.length - 1], "value of " + problem.getId());
             }
-        } finally {
-            suite.finalizeSuite();
         }
+    }
+
+    @Test
+    public void everyRunFreesItsProblemAndTheNextRunCreatesItsOwn() throws Exception {
+        final Path folder = work("coco-function-runs");
+        Files.writeString(folder.resolve("search.ol"), """
+                import "definitions" from 'de.evoal.core.math';
+                import "definitions" from 'de.evoal.optimisation.core';
+                import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+
+                import "data" from 'de.evoal.benchmark.coco.bbob.d2';
+
+                module 'search' {
+                    specify problem 'bbob' {
+                        search for data 'x:0', data 'x:1'
+
+                        map with 'coco-function' {
+                            function := 3;
+                            'instance' := 1;
+                        }
+
+                        and minimise data 'y:0'
+                    }
+
+                    configure 'random-search' for 'bbob' {
+                        'samples-per-iteration' := 3;
+                        'initialisation' := 'random-population' {};
+                        'comparator' := 'numeric-comparator' {};
+                        'optimisation-function' := 'problem-function' {};
+                        'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 2; } ];
+                    }
+                }
+                """, StandardCharsets.UTF_8);
+
+        final int exitCode = EvoalRun.run(folder,
+                "-Bcore:main=heuristic-search-evaluation",
+                "-Bcore:logging=INFO",
+                "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                "-Boptimisation:evaluation-iterations=3",
+                "-Boptimisation:optimisation-configuration-file=search.ol");
+        Assertions.assertEquals(0, exitCode, EvoalRun.logEnd(folder));
+
+        // every run creates the function with its suite and problem and frees both at its end
+        final String log = Files.readString(EvoalRun.log(folder), StandardCharsets.UTF_8);
+        Assertions.assertEquals(3, occurrences(log, "Using COCO problem bbob_f003_i01_d02"), EvoalRun.logEnd(folder));
+        Assertions.assertEquals(3, occurrences(log, "Freeing 2 COCO objects at the end of the run."), EvoalRun.logEnd(folder));
+    }
+
+    private static int occurrences(final String text, final String part) {
+        int count = 0;
+        for (int index = text.indexOf(part); index >= 0; index = text.indexOf(part, index + part.length())) {
+            count++;
+        }
+        return count;
     }
 
     @Test

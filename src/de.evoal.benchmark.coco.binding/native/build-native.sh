@@ -55,7 +55,10 @@ trap 'rm -rf "$WORK"' EXIT
 OUTPUT="$MODULE/src/main/resources/de/evoal/benchmark/coco/binding/lib/$PLATFORM"
 mkdir -p "$OUTPUT"
 
-cc -O2 "${FLAGS[@]}" \
+# -ffp-contract=off: no fused multiply-add for a*b+c. Apple clang contracts on arm64 by default,
+#   GCC on x86-64 has no FMA instructions without -mfma, so without the flag the macOS library would
+#   round differently from the Linux library (as for the LSGO reference values).
+cc -O2 -ffp-contract=off "${FLAGS[@]}" \
    -I "$WORK" -I "$SOURCES" -I "$JAVA_HOME/include" -I "$JAVA_HOME/include/$OS_INCLUDE" \
    -o "$OUTPUT/$LIBRARY" \
    "$SOURCES/de_evoal_benchmark_coco_binding_CocoJNI.c" "$SOURCES/evoal_jni_extensions.c" -lm

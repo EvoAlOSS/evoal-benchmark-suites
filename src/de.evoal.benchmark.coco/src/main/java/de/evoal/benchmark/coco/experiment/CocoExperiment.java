@@ -96,7 +96,7 @@ public class CocoExperiment implements MainClass {
                 + " algorithm_info: " + quoted(algorithmInfo);
 
         try {
-            CocoJNI.cocoSetLogLevel("warning");
+            CocoJNI.evoalSetLogLevel("warning");
             final Observer observer = new Observer(suiteName, observerOptions);
 
             runThenFinalise(() -> {
@@ -179,22 +179,27 @@ public class CocoExperiment implements MainClass {
         // COCO reads the value of a key up to the next letter, so the dimension comes last
         final String options = (suiteOptions.trim() + " dimensions: " + dimension).trim();
         final Suite suite = new Suite(suiteName, suiteInstance, options);
-        final Benchmark benchmark = new Benchmark(suite, observer);
 
         final long[] run = { firstRun };
-        state.startConfiguration();
-        runThenFinalise(() -> runner.evaluate(configurationFolder, () -> {
-            for (Problem problem = benchmark.getNextProblem(); problem != null; problem = benchmark.getNextProblem()) {
-                log.info("Running problem {} ({}), run {}.", problem.getId(), problem.getName(), run[0]);
+        // everything after the suite's creation runs guarded, so the suite is closed before the observer
+        runThenFinalise(() -> {
+            final Benchmark benchmark = new Benchmark(suite, observer);
+            state.startConfiguration();
+            runner.evaluate(configurationFolder, () -> {
+                Problem problem;
+                while ((problem = benchmark.getNextProblem()) != null) {
+                    log.info("Running problem {} ({}), run {}.", problem.getId(), problem.getName(), run[0]);
 
-                state.setCurrent(problem);
-                runner.run(configuration, RunParameters.single(run[0]++, new File(configurationFolder, problem.getId())));
+                    state.setCurrent(problem);
+                    final File problemFolder = new File(configurationFolder, problem.getId());
+                    runner.run(configuration, RunParameters.single(run[0]++, problemFolder));
 
-                log.info("Problem {}: {} evaluations, final target {}.", problem.getId(), problem.getEvaluations(),
-                         problem.isFinalTargetHit() ? "hit" : "not hit");
-            }
-            state.setCurrent(null);
-        }), suite::finalizeSuite);
+                    log.info("Problem {}: {} evaluations, final target {}.", problem.getId(), problem.getEvaluations(),
+                             problem.isFinalTargetHit() ? "hit" : "not hit");
+                }
+                state.setCurrent(null);
+            });
+        }, suite::finalizeSuite);
 
         final long numberOfRuns = run[0] - firstRun;
         if (numberOfRuns == 0) {

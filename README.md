@@ -160,11 +160,14 @@ of the repository. The READMEs of the modules have the details.
    the binding's own code, so `src/main/c` must not hold changes of COCO's files: a fix of COCO's
    code goes upstream or into `evoal_jni_extensions.c`. Check the diff of
    `de_evoal_benchmark_coco_binding_CocoJNI.c` for new, removed or changed JNI functions and compare
-   them with the natives of `CocoJNI.java` and `evoal_jni_extensions.c`.
+   them with the natives of `CocoJNI.java` and `evoal_jni_extensions.c`. The extensions hold the
+   string-releasing `evoalGetSuite`, `evoalGetObserver` and `evoalSetLogLevel` (if COCO's versions
+   change, these follow) and `JNI_OnLoad` (fails to link if COCO's JNI code gets its own).
 2. **Java classes of the binding.** The script does not update them. They come from COCO's Java
    example (`code-experiments/build/java` of the release) but are changed: package, loader with
    `evoal.coco.library`, `CocoPlatform`, the null check of `Suite`, the order in
-   `Benchmark.finalizeBenchmark`, no `Timing`. Merge the changes of the release into them instead of
+   `Benchmark.finalizeBenchmark`, the ownership and closing of `Suite`, `Problem` and `Observer`, the
+   `evoal` natives, no `Timing`. Merge the changes of the release into them instead of
    copying over them. A new class that `CocoJNI.java` needs goes into the `META-INF/native-sources`
    includes of the binding's `pom.xml`, and into `native/sources-sha256.sh` if it has natives.
 3. **Input checks.** `CocoSuites` and `CocoObservers` of the COCO plugin reject the inputs on which
@@ -175,15 +178,17 @@ of the repository. The READMEs of the modules have the details.
 4. **Build and tests.** `src/de.evoal.benchmark.coco.binding/native/build-native.sh`, then
    `mvn -f src/pom.xml clean verify -Devoal.coco.library.required=true` (as in the pipeline, the tests
    of the binding then fail instead of skipping without the library). All tests pass, among them
-   `CocoBindingTest`, `CocoFunctionIT` and `CocoExperimentIT`.
+   `CocoBindingTest`, `BbobValuesTest`, `CocoFunctionIT`, `CocoExperimentIT` and
+   `CocoExperimentLocaleIT`. If COCO changed the BBOB functions, regenerate the values of
+   `BbobValuesTest` on Linux (`BbobValues`, see the binding's README).
 5. **Version and licence.** The COCO version in `src/main/resources/META-INF/evoal/credits.json` of
    the COCO plugin, in the binding's README and in the usage line of `update-coco.sh`. If COCO's
    licence or its exceptions changed, the binding's `LICENSE` and the credits as well.
 6. **Post-processing.** The `cocopp` of the release in `ci/cocopp-requirements.txt` (a new data format
    needs it), resolved as the file describes, and its version in the README of the COCO plugin.
    `cocopp` reads the data of the integration tests.
-7. **macOS library.** `src/de.evoal.benchmark.coco.binding/native/update-prebuilt.sh` on a Mac. Commit `libCocoJNI.dylib` (Git LFS) and
-   `SOURCES.sha256` together with the sources.
+7. **macOS library.** `src/de.evoal.benchmark.coco.binding/native/update-prebuilt.sh` on a Mac. Commit `libCocoJNI.dylib` (Git LFS),
+   `SOURCES.sha256` and `LIBRARY.sha256` together with the sources.
 8. **Pipeline.** `binding:native-linux` builds the Linux library, `benchmarks:verify` is green (it
    uses the committed macOS library only if its hash fits the sources) and `benchmarks:cocopp`
    post-processes the data.
@@ -232,7 +237,13 @@ same version, twice a year. There are no releases of the suites alone. A fix bet
 with the next one, or with a patch release of the whole train (e.g. `2027.4.1`).
 
 1. **Before.** `release` holds the state to release (the nightly merge of `develop`, or a merge request
-   by hand), and its pipeline, with the smoke test, is green.
+   by hand), and its pipeline, with the smoke test, is green. On a Mac (the Mac runners fail, so no
+   pipeline loads the committed macOS library): in a checkout of `release` with Git LFS, remove the
+   binding's library folder (`src/main/resources/de/evoal/benchmark/coco/binding/lib`), run
+   `native/use-prebuilt.sh` of the binding, then
+   `mvn -f src/pom.xml verify -Devoal.coco.library.required=true`. The binding's tests, among them
+   `BbobValuesTest` (the values of the macOS library against those of the Linux library), must run and
+   pass.
 2. **EvoAl.** evoal-core is tagged `<version>` (e.g. `2027.4.0`), and its tag pipeline has deployed
    EvoAl to the registry path of the tag and published its packages.
 3. **Tag.** Tag the head of `release` with the same `<version>`. The tag must be protected (the

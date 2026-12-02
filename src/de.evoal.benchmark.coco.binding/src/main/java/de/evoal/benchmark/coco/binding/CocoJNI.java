@@ -19,6 +19,14 @@ import java.nio.file.StandardCopyOption;
  *   ({@code java.io.tmpdir}), because the JVM loads libraries from files only. On other
  *   platforms, loading fails with an {@link UnsatisfiedLinkError} that says how to build the
  *   library.
+ * <p>
+ * When the library is loaded, it sets the C library's {@code LC_NUMERIC} to {@code "C"} for the
+ *   whole process ({@code JNI_OnLoad}), so COCO writes and reads numbers with a decimal point in
+ *   every locale. The other categories stay as the environment sets them.
+ * <p>
+ * The functions with the prefix {@code evoal} are the binding's own versions of COCO's functions
+ *   of the same purpose, which release the strings they get. COCO's versions stay declared, as
+ *   {@code update-coco.sh} replaces the C code that implements them.
  */
 public class CocoJNI {
 	/**
@@ -92,16 +100,52 @@ public class CocoJNI {
 	}
 
 	/* Native methods */
+
+	/**
+	 * COCO's function, which does not release the string. Use {@link #evoalSetLogLevel(String)}.
+	 */
 	public static native void cocoSetLogLevel(String logLevel);
 
+	/**
+	 * Sets COCO's log level ({@code error}, {@code warning}, {@code info} or {@code debug}) and
+	 *   releases the string, unlike COCO's {@link #cocoSetLogLevel(String)}.
+	 */
+	public static native void evoalSetLogLevel(String logLevel);
+
 	// Observer
+
+	/**
+	 * COCO's function, which does not release the strings. Use
+	 *   {@link #evoalGetObserver(String, String)}.
+	 */
 	public static native long cocoGetObserver(String observerName, String observerOptions);
+
+	/**
+	 * Creates a COCO observer and releases the strings, unlike COCO's
+	 *   {@link #cocoGetObserver(String, String)}.
+	 *
+	 * @return the pointer of the observer
+	 */
+	public static native long evoalGetObserver(String observerName, String observerOptions);
 	public static native void cocoFinalizeObserver(long observerPointer);
 	public static native long cocoProblemAddObserver(long problemPointer, long observerPointer);
 	public static native long cocoProblemRemoveObserver(long problemPointer, long observerPointer);
 
 	// Suite
+
+	/**
+	 * COCO's function, which does not release the strings. Use
+	 *   {@link #evoalGetSuite(String, String, String)}.
+	 */
 	public static native long cocoGetSuite(String suiteName, String suiteInstance, String suiteOptions);
+
+	/**
+	 * Creates a COCO suite and releases the strings, unlike COCO's
+	 *   {@link #cocoGetSuite(String, String, String)}.
+	 *
+	 * @return the pointer of the suite, or 0 if COCO cannot create it
+	 */
+	public static native long evoalGetSuite(String suiteName, String suiteInstance, String suiteOptions);
 	public static native void cocoFinalizeSuite(long suitePointer);
 	public static native long cocoSuiteGetNumberOfProblems(long suitePointer);
 
@@ -109,6 +153,13 @@ public class CocoJNI {
 	public static native long cocoSuiteGetNextProblem(long suitePointer, long observerPointer);
 	public static native long cocoSuiteGetProblem(long suitePointer, long problemIndex);
 	public static native long cocoSuiteGetProblemByFuncDimInst(long suitePointer, long function, long dimension, long instance);
+
+	/**
+	 * Frees a problem that belongs to the caller ({@code coco_problem_free}): a problem of
+	 *   {@link #cocoSuiteGetProblemByFuncDimInst} or {@link #cocoSuiteGetProblem}. A problem of
+	 *   {@link #cocoSuiteGetNextProblem} belongs to its suite, which frees it itself.
+	 */
+	public static native void cocoProblemFree(long problemPointer);
 
 	// Functions
 	public static native double[] cocoEvaluateFunction(long problemPointer, double[] x);

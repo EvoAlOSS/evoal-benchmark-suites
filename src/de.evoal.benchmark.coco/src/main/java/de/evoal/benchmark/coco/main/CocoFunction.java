@@ -11,6 +11,7 @@ import org.eclipse.emf.ecore.EStructuralFeature;
 
 import de.evoal.benchmark.coco.binding.Problem;
 import de.evoal.benchmark.coco.binding.Suite;
+import de.evoal.core.api.cdi.ScopeControl;
 import de.evoal.core.api.utils.AttributeHelper;
 import de.evoal.models.core.ecore.Space;
 import de.evoal.models.core.ecore.TypedEObject;
@@ -23,6 +24,11 @@ import lombok.extern.slf4j.Slf4j;
  * The optimisation function 'coco-function': evaluates a problem of a COCO suite, given by its
  *   function and instance. Its dimension is the number of search features, which are the variables
  *   x_1 to x_D in the order of the problem's {@code search for}. The problem is not observed.
+ * <p>
+ * The function's COCO suite and problem live in native memory. EvoAl creates the function once per
+ *   run and never destroys it, so the function registers them with the run-scoped
+ *   {@link CocoNativeObjects}, which frees them at the end of the run (the problem first). The
+ *   function therefore has to be created in a run.
  */
 @Dependent
 @Named("de.evoal.benchmark.coco.optimisation.coco-function")
@@ -37,6 +43,12 @@ public class CocoFunction extends OptimisationFunctionImpl {
 
     @Inject @Named("optimisation-space")
     private Space optimisationSpace;
+
+    @Inject
+    private ScopeControl scopes;
+
+    @Inject
+    private CocoNativeObjects nativeObjects;
 
     private Problem problem;
 
@@ -57,10 +69,19 @@ public class CocoFunction extends OptimisationFunctionImpl {
         // COCO ends the process for other suites and dimensions
         CocoSuites.checkSuite("'suite' of 'coco-function'", suiteName);
         CocoSuites.checkDimension(dimension, "the number of search features of the problem");
+        if (!scopes.isRunActive()) {
+            throw new IllegalStateException("'coco-function' frees its COCO problem at the end of the run, "
+                    + "so it has to be created in a run.");
+        }
 
         try {
-            final Suite suite = new Suite(suiteName, "instances: " + instance, "dimensions: " + dimension + " function_indices: " + function);
+            // registered before the problem, so it is closed after it
+            final String options = "dimensions: " + dimension + " function_indices: " + function;
+            final Suite suite = nativeObjects.register(new Suite(suiteName, "instances: " + instance, options));
             problem = suite.getProblemByFuncDimInst(function, dimension, instance);
+            if (problem != null) {
+                nativeObjects.register(problem);
+            }
         } catch (final Exception e) {
             throw new IllegalStateException("Cannot create the COCO suite '" + suiteName + "'.", e);
         }
