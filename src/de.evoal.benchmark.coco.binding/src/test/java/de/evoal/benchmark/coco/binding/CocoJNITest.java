@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Assertions;
-import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -53,13 +52,7 @@ public class CocoJNITest {
 
     @BeforeAll
     static void libraryOfThePlatformExists() throws Exception {
-        final Path classes = folderOf(CocoJNI.class);
-        final String library = System.mapLibraryName("CocoJNI");
-        final String platform = CocoJNI.platform();
-        builtLibrary = classes.resolve("de/evoal/benchmark/coco/binding/lib/" + platform + "/" + library);
-
-        final boolean libraryExists = Files.isRegularFile(builtLibrary);
-        Assumptions.assumeTrue(libraryExists, "no native library " + builtLibrary);
+        builtLibrary = NativeLibraryHelper.requireLibraryOfThePlatform();
     }
 
     /**

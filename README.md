@@ -77,6 +77,19 @@ schedule on `main`) against the snapshot of evoal-core's `develop` deployed last
 EvoAl that breaks the plugins shows up by the next morning. Maven checks for newer snapshots of EvoAl in
 every run (`-U`).
 
+Only `benchmarks:verify` runs Maven, so only it caches the local Maven repository. It requires the
+native library of the COCO binding (`-Devoal.coco.library.required=true`): without it, the tests of the
+binding fail and name the missing library.
+
+`benchmarks:cocopp` installs `cocopp`, its packages and the tools that build it at the versions of
+`ci/cocopp-requirements.txt`, so that a new release of `cocopp`, `matplotlib`, `numpy` or `setuptools` does
+not change the job unnoticed. The image
+follows Python 3.12. The file says how to update the versions, e.g. after a new COCO version.
+
+The artefacts expire after 30 days, also the folder `evoal/` of `benchmarks:package`. GitLab keeps the
+artefacts of the latest successful pipeline of every branch longer (project setting "Keep artifacts
+from most recent successful jobs"), so the newest `evoal/` of `main` stays available.
+
 ## Licences
 
 The plugins are licensed under the Apache License 2.0 (see `LICENSE.md`), like EvoAl. The binding
