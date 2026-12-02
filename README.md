@@ -162,13 +162,22 @@ of the repository. The READMEs of the modules have the details.
 ### A new COCO release
 
 1. **C sources.** `src/de.evoal.benchmark.coco.binding/native/update-coco.sh <tag>` (e.g. `v2.6.3`)
-   replaces COCO's files in `src/main/c` of the binding completely. Only `evoal_jni_extensions.c` is
-   the binding's own code, so `src/main/c` must not hold changes of COCO's files: a fix of COCO's
-   code goes upstream or into `evoal_jni_extensions.c`. Check the diff of
-   `de_evoal_benchmark_coco_binding_CocoJNI.c` for new, removed or changed JNI functions and compare
-   them with the natives of `CocoJNI.java` and `evoal_jni_extensions.c`. The extensions hold the
-   string-releasing `evoalGetSuite`, `evoalGetObserver` and `evoalSetLogLevel` (if COCO's versions
-   change, these follow) and `JNI_OnLoad` (fails to link if COCO's JNI code gets its own).
+   replaces COCO's files in `src/main/c` of the binding completely (`coco.c` without COCO's runtime
+   `coco_runtime_c.c`). The files `evoal_*` are the binding's own code and stay, so `src/main/c` must
+   not hold changes of COCO's files: a fix of COCO's code goes upstream or into the binding's files.
+   - **Runtime.** Compare `code-experiments/src/coco_runtime_c.c` of the release with the version
+     that `evoal_coco_runtime.c` names and take its changes over (the binding's runtime replaces it).
+   - **JNI functions.** Check the diff of `de_evoal_benchmark_coco_binding_CocoJNI.c` for new,
+     removed or changed JNI functions and compare them with the natives of `CocoJNI.java` and
+     `evoal_jni_extensions.c`. Every JNI function of COCO needs its rename, `#undef` and guard in
+     `evoal_jni.c` (`build-native.sh` fails without them). COCO's JNI code must not hold
+     `Get*Critical` regions around calls to COCO, as a COCO error would leave them open.
+   - **Extensions.** They hold the string-releasing `evoalGetSuite`, `evoalGetObserver` and
+     `evoalSetLogLevel` (if COCO's versions change, these follow) and `JNI_OnLoad` (fails to link if
+     COCO's JNI code gets its own).
+   - **Suite.** The guard of `cocoSuiteGetNextProblem` in `evoal_jni.c` clears
+     `suite->current_problem` after an error: check that `coco_suite_get_next_problem` still frees
+     the current problem before it creates the next one.
 2. **Java classes of the binding.** The script does not update them. They come from COCO's Java
    example (`code-experiments/build/java` of the release) but are changed: package, loader with
    `evoal.coco.library`, `CocoPlatform`, the null check of `Suite`, the order in
@@ -179,14 +188,14 @@ of the repository. The READMEs of the modules have the details.
    `CocoJNI.java` needs goes into the `META-INF/native-sources` includes of the binding's `pom.xml`,
    and into `native/sources-sha256.sh` if it has natives.
 3. **Input checks.** `CocoSuites` and `CocoObservers` of the COCO plugin reject the inputs on which
-   COCO would end the JVM. They mirror COCO's internals, so check them against the new `coco.c`: the
-   suites and their dimensions, the year rule of `bbob`, the option keys of the suite and the
-   observer, the buffer sizes, `COCO_MAX_INSTANCES` and the suffixes `-001` to `-998` of
-   `coco_create_unique_directory`.
+   COCO would fail or write beyond its buffers. They mirror COCO's internals, so check them against
+   the new `coco.c`: the suites and their dimensions, the year rule of `bbob`, the option keys of the
+   suite and the observer, the buffer sizes, `COCO_MAX_INSTANCES` and the suffixes `-001` to `-998`
+   of `coco_create_unique_directory`.
 4. **Build and tests.** `src/de.evoal.benchmark.coco.binding/native/build-native.sh`, then
    `mvn -f src/pom.xml clean verify -Devoal.coco.library.required=true` (as in the pipeline, the tests
    of the binding then fail instead of skipping without the library). All tests pass, among them
-   `CocoBindingTest`, `BbobValuesTest`, `CocoFunctionIT`, `CocoExperimentIT` and
+   `CocoBindingTest`, `CocoExceptionTest`, `BbobValuesTest`, `CocoFunctionIT`, `CocoExperimentIT` and
    `CocoExperimentLocaleIT`. If COCO changed the BBOB functions, regenerate the values of
    `BbobValuesTest` on Linux (`BbobValues`, see the binding's README).
 5. **Version and licence.** The COCO version in `src/main/resources/META-INF/evoal/credits.json` of

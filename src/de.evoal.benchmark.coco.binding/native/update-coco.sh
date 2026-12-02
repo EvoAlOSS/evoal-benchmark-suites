@@ -2,9 +2,11 @@
 #
 # Replaces the C sources of the binding with those of a COCO release: the amalgamation of COCO's
 #   C code (coco.c, coco.h) as COCO's own build creates it for its Java example (do.py
-#   build-java, release mode: without #line directives), and COCO's JNI code (CocoJNI.c) with the
-#   function names of the binding's package. COCO's VERSION and REVISION files record the release.
-#   Afterwards, build-native.sh builds the native library.
+#   build-java, release mode: without #line directives), but without COCO's runtime
+#   (coco_runtime_c.c), which the binding replaces with evoal_coco_runtime.c, and COCO's JNI code
+#   (CocoJNI.c) with the function names of the binding's package. COCO's VERSION and REVISION files
+#   record the release. The binding's own files (evoal_*) stay as they are. Afterwards,
+#   build-native.sh builds the native library.
 #
 # Needs bash, git and python3.
 #
@@ -35,8 +37,8 @@ sys.path.insert(0, os.getcwd())
 import do
 
 version = do.git_version(pep440=True)
-do.amalgamate(do.CORE_FILES + ['code-experiments/src/coco_runtime_c.c'],
-              'code-experiments/build/java/coco.c', True, {"COCO_VERSION": version})
+# COCO's Java build adds code-experiments/src/coco_runtime_c.c, the binding has its own runtime
+do.amalgamate(do.CORE_FILES, 'code-experiments/build/java/coco.c', True, {"COCO_VERSION": version})
 do.expand_file('code-experiments/src/coco.h', 'code-experiments/build/java/coco.h', {'COCO_VERSION': version})
 do.write_file(do.git_revision(), 'code-experiments/build/java/REVISION')
 do.write_file(do.git_version(), 'code-experiments/build/java/VERSION')

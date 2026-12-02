@@ -70,7 +70,7 @@ public class CocoFunction extends OptimisationFunctionImpl {
         objective = CocoProblems.singleObjective(optimisationSpace);
 
         final int dimension = variables.size();
-        // COCO ends the process for other suites and dimensions
+        // COCO fails for other suites and dimensions with its own message
         CocoSuites.checkSuite("'suite' of 'coco-function'", suiteName);
         CocoSuites.checkDimension(dimension, "the number of search features of the problem");
         if(!scopes.isRunActive()) {

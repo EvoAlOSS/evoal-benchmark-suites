@@ -7,19 +7,27 @@ and its JNI code. The plugin `benchmark.coco` ships it.
 ## COCO's sources
 
 `src/main/c` contains COCO's C code as one file (`coco.c`, `coco.h`, the amalgamation that COCO's build
-creates for its Java example) and COCO's JNI code (`de_evoal_benchmark_coco_binding_CocoJNI.c`, COCO's
-`CocoJNI.c` with the function names of this package). `VERSION` and `REVISION` name the COCO release
-(currently 2.6.3). `evoal_jni_extensions.c` is the binding's own C code:
+creates for its Java example, but without COCO's runtime `coco_runtime_c.c`) and COCO's JNI code
+(`de_evoal_benchmark_coco_binding_CocoJNI.c`, COCO's `CocoJNI.c` with the function names of this
+package). `VERSION` and `REVISION` name the COCO release (currently 2.6.3). The files `evoal_*` are the
+binding's own C code:
 
-- the JNI functions that COCO's JNI code lacks (`cocoSuiteGetNumberOfProblems`,
-  `cocoSuiteGetProblemByFuncDimInst`, `cocoRecommendSolution`, `cocoProblemFree`),
-- `evoalGetSuite`, `evoalGetObserver` and `evoalSetLogLevel`, COCO's `cocoGetSuite`,
-  `cocoGetObserver` and `cocoSetLogLevel` with the Java strings released after the call (COCO's
-  versions never release them and stay unused),
-- `JNI_OnLoad`, which sets the C library's `LC_NUMERIC` to `"C"` when the JVM loads the library (see
-  "Native library").
+- `evoal_coco_runtime.c`: the binding's COCO runtime, derived from COCO's `coco_runtime_c.c` (see
+  "COCO's errors").
+- `evoal_jni.c`: the exported JNI functions of COCO's JNI code, each behind a guard. It includes
+  COCO's JNI code (which includes `coco.c`) and the runtime, so `build-native.sh` compiles it instead
+  of COCO's JNI code.
+- `evoal_guard.h`: the guard of the JNI functions.
+- `evoal_jni_extensions.c`:
+  - the JNI functions that COCO's JNI code lacks (`cocoSuiteGetNumberOfProblems`,
+    `cocoSuiteGetProblemByFuncDimInst`, `cocoRecommendSolution`, `cocoProblemFree`),
+  - `evoalGetSuite`, `evoalGetObserver` and `evoalSetLogLevel`, COCO's `cocoGetSuite`,
+    `cocoGetObserver` and `cocoSetLogLevel` with the Java strings released after the call (COCO's
+    versions never release them and stay unused),
+  - `JNI_OnLoad`, which sets the C library's `LC_NUMERIC` to `"C"` when the JVM loads the library (see
+    "Native library").
 
-`update-coco.sh` replaces COCO's files only, so these functions need no patch of COCO's code.
+`update-coco.sh` replaces COCO's files only, so the binding's code needs no patch of COCO's code.
 
 `native/update-coco.sh <tag>` replaces COCO's files with those of another release (needs bash, git and
 Python 3):
@@ -57,8 +65,9 @@ mvn -f ../pom.xml verify
 ```
 
 Without a library of the platform, the tests of the binding that load it skip (`CocoBindingTest`,
-`CocoJNITest`). With the system property `evoal.coco.library.required=true` they fail instead, so that
-a build without the library does not pass unnoticed. The pipeline sets it in `benchmarks:verify`.
+`CocoExceptionTest`, `CocoJNITest`). With the system property `evoal.coco.library.required=true` they
+fail instead, so that a build without the library does not pass unnoticed. The pipeline sets it in
+`benchmarks:verify`.
 
 The Mac runners may fail, so `binding:native-macos` is allowed to fail. The repository therefore
 contains a macOS library built on a Mac, `native/prebuilt/macos-aarch64/libCocoJNI.dylib` (Git LFS),
@@ -128,12 +137,52 @@ code. The values a problem read at its creation (id, name, dimension, bounds, in
 The plugin's `'coco-function'` registers its suite and problem with a run-scoped bean, which closes
 them at the end of the run.
 
+## COCO's errors
+
+COCO reports its errors through `coco_error`, e.g. a result folder that it cannot create, or a second
+bbob observer while the logger of another one is open. COCO's own runtime prints "COCO FATAL ERROR"
+and ends the process, which would end the JVM. The binding's runtime (`evoal_coco_runtime.c`) jumps
+back to the JNI function instead (`siglongjmp`), which throws a `CocoException` with COCO's message
+and returns. Every exported JNI function is guarded for this: `evoal_jni.c` renames COCO's JNI
+functions with `#define` before it includes COCO's JNI code and defines the exported functions as
+guards around them, and the functions of `evoal_jni_extensions.c` guard their calls themselves
+(`evoal_guard.h`). The guard is per thread, and between a JNI function and `coco_error` there is only
+C code (COCO calls no Java code).
+
+- The objects can be closed as usual after an error. What the failed call allocated in C (memory, an
+  open file) stays allocated.
+- Further calls work after errors that leave COCO's state as it was, e.g. a second bbob observer
+  while another one is open. A problem whose observer failed should not be evaluated again: COCO
+  leaves the observer's state half changed (e.g. the bbob logger initialises again and writes its
+  entry twice), so its data could come out wrong.
+- If `Benchmark.getNextProblem` fails, COCO has freed the previous problem already: its wrapper is
+  closed, and the guard clears the suite's current problem, so closing the suite does not free it
+  again. COCO moved on to the next problem before it failed, so the next call returns the problem
+  after the failed one.
+- What COCO wrote before the error stays on disk. The data of the problem that failed can be
+  incomplete, so `cocopp` may not read them.
+- A bbob logger that fails while it is freed stays open for COCO (`bbob_logger_is_open` is
+  process-wide), so every later bbob observer in the same JVM fails with "The current bbob_logger
+  (observer) must be closed before a new one is opened".
+- A failed `assert` of COCO's code still ends the process (`abort`).
+- The message is COCO's, with every byte that is not part of a valid modified UTF-8 sequence of at
+  most 3 bytes replaced by `?` (the text of `strerror` follows the C library's locale).
+- COCO detects some invalid options only after it wrote beyond its buffers (`coco_vstrdupf`,
+  `sscanf("%s")`), so the plugin keeps checking the options before COCO gets them.
+
+`build-native.sh` fails if the JNI functions of COCO's JNI code and the renames and guards of
+`evoal_jni.c` differ, so a new JNI function of a COCO release cannot stay unguarded. The functions of
+`evoal_jni_extensions.c` are not checked: a new one needs its guard by hand. `CocoExceptionTest` runs
+into COCO's errors.
+
 ## Licence
 
 COCO's code is distributed under the 3-clause BSD licence (see `LICENSE`), with the exceptions that
 `LICENSE` lists. Two of them are part of `coco.c` and therefore of the native library: Brent's method
 (`brentq`, from SciPy, 3-clause BSD licence) and the AVL tree of libavl (GNU Lesser General Public
-License 3.0 or later). The plugin `benchmark.coco` names all three in its credits.
+License 3.0 or later). The plugin `benchmark.coco` names all three in its credits. The binding's
+`evoal_coco_runtime.c` is derived from COCO's `coco_runtime_c.c` and keeps COCO's copyright and licence
+notice.
 
 ## Rebuilding the native library with a changed libavl
 

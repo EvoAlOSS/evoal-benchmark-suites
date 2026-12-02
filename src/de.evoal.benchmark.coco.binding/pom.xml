@@ -77,6 +77,8 @@
 				<configuration>
 					<!-- the binding loads its native library -->
 					<argLine>--enable-native-access=ALL-UNNAMED,de.evoal.benchmark.coco.binding</argLine>
+					<!-- COCO writes the data of its observers into exdata of the working folder (CocoExceptionTest) -->
+					<workingDirectory>${project.build.directory}/surefire-work</workingDirectory>
 				</configuration>
 			</plugin>
 		</plugins>

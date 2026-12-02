@@ -20,7 +20,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Checks that the inputs of COCO's observer that end the process or overflow COCO's buffers are
+ * Checks that the inputs of COCO's observer on which COCO fails or overflows its buffers are
  *   rejected before COCO gets them.
  */
 public class CocoObserversTest {

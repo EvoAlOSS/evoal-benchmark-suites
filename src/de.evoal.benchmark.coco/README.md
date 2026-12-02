@@ -47,7 +47,8 @@ memory, and the function frees them at the end of every run (e.g. of every repet
 of `heuristic-search-evaluation`).
 
 The suite has to be `bbob`, and the number of search features one of the BBOB dimensions. EvoAl checks
-both before COCO gets them, because COCO would end the process without EvoAl's log.
+both before COCO gets them, so the message names the parameter. An error of COCO's C code during a run
+fails the run with COCO's message (a `CocoException` of the binding).
 
 ## The COCO experiment
 
@@ -99,14 +100,19 @@ with the same folder are rejected. The parameters:
 | `-Bcoco:suite-instance` | `instances: <numbers>` with fewer than 1000 numbers (e.g. `instances: 1-15`) or `year: <year>` from 2009 | COCO's default |
 | `-Bcoco:suite-options` | `function_indices: <numbers>` and `instance_indices: <numbers>`, each with fewer than 1000 numbers, e.g. `function_indices: 1-5 instance_indices: 1-3` (the experiment sets the dimension) | none |
 
-COCO's C code ends the process on many invalid inputs, without EvoAl's log, and copies the parameters
-into buffers of fixed size. It also finds its option keys anywhere in its option strings, so a value
+COCO's C code fails on many invalid inputs with messages that do not name EvoAl's parameters, and
+copies the parameters into buffers of fixed size, some of which it checks only after writing beyond
+them. It also finds its option keys anywhere in its option strings, so a value
 must not contain a key of COCO's observer, e.g. `precision_x` or `result_folder`. The experiment
 therefore checks these parameters, the dimensions and folders of all configurations and COCO's data
 folder `exdata` before COCO starts, and fails with a message that names the parameter. If a run fails, the
 experiment still finalises the suite and the observer, so COCO writes the data of the problems that ran.
 The data of the failed problem ends with its last evaluation, so the data of a failed experiment is
-incomplete. Input and output errors of COCO during the runs, e.g. a full disk, still end the process.
+incomplete. An error of COCO's C code during the runs, e.g. a result folder that COCO cannot create,
+fails the experiment with "The COCO experiment failed." and COCO's message in its causes (a
+`CocoException` of the binding) instead of ending the process, and the experiment finalises the suite
+and the observer as for every failure. A full disk mostly goes unnoticed, as COCO does not check its
+writes. A failed `assert` of COCO's code still ends the process.
 
 COCO writes its numbers with a decimal point in every locale of the process: the binding sets the C
 library's `LC_NUMERIC` to `"C"` (without it, a German locale would give decimal commas, which `cocopp`
@@ -147,10 +153,12 @@ A release contains the examples in `examples/`.
 problems from 2 to 40 dimensions with `'coco-function'`, whose values must be those of COCO at the
 candidates, and an experiment in dimensions 2 and 3 (functions 1 and 2, instances 1 and 2) whose COCO
 data must contain every problem with the budget of evaluations. Further tests check that invalid inputs
-fail with EvoAl's message instead of COCO's "COCO FATAL ERROR", and that COCO's data contains the
-problem of a run that failed (`CocoExperimentCleanUpIT`, with COCO's C code and a run that fails after
-some evaluations). `CocoExperimentLocaleIT` runs an experiment under `de_DE.UTF-8` and checks the
-decimal points of COCO's data. It skips without the locale, unless `-Devoal.coco.locale.required=true`
+fail with EvoAl's message, which names the parameter, instead of COCO's own, and that COCO's data
+contains the problem of a run that failed (`CocoExperimentCleanUpIT`, with COCO's C code and a run that
+fails after some evaluations). The same test replaces COCO's result folder by a file after the first
+problem, so that the experiment fails with COCO's error instead of ending the JVM.
+`CocoExperimentLocaleIT` runs an experiment under `de_DE.UTF-8` and checks the decimal points of COCO's
+data. It skips without the locale, unless `-Devoal.coco.locale.required=true`
 (set in the pipeline, which installs the locale).
 
 ## Licence

@@ -28,6 +28,11 @@ import java.nio.file.StandardCopyOption;
  *   of the same purpose, which release the strings they get. COCO's versions stay declared, as
  *   {@code update-coco.sh} replaces the C code that implements them. The pointers are those of COCO's
  *   C structures ({@code coco_observer_t}, {@code coco_suite_t}, {@code coco_problem_t}).
+ * <p>
+ * Every native function throws a {@link CocoException} when COCO reports an error during the call
+ *   ({@code coco_error}), instead of ending the process as COCO's own runtime does. The native code
+ *   guards each call for this ({@code evoal_guard.h}). A failed COCO {@code assert} still ends the
+ *   process.
  */
 public class CocoJNI {
     private static final String LIBRARY_FOLDER = "/de/evoal/benchmark/coco/binding/lib/";

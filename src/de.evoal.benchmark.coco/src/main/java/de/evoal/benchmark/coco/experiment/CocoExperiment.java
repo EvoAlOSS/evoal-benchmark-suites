@@ -143,7 +143,8 @@ public class CocoExperiment implements MainClass {
         final String algorithmName = valueOr(CocoBlackboardEntries.ALGORITHM_NAME, "EvoAl");
         final String algorithmInfo = valueOr(CocoBlackboardEntries.ALGORITHM_INFO, "");
 
-        // COCO ends the process on invalid inputs, so they are checked before COCO gets them
+        // COCO fails on invalid inputs with its own messages or overflows its buffers, so they are checked before
+        // COCO gets them
         CocoSuites.checkSuite(CocoBlackboardEntries.SUITE, suiteName);
         CocoSuites.checkSuiteInstance(CocoBlackboardEntries.SUITE_INSTANCE, suiteInstance);
         CocoSuites.checkSuiteOptions(CocoBlackboardEntries.SUITE_OPTIONS, suiteOptions);

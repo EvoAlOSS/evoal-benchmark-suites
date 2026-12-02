@@ -99,7 +99,7 @@ public class CocoFunctionIT {
                     "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
                     "-Boptimisation:optimisation-configuration-file=search.ol");
 
-            // then: COCO itself would end the process with "COCO FATAL ERROR" and without EvoAl's log
+            // then: COCO itself would fail with its own message, which does not name EvoAl's parameter
             final Path logFile = EvoalRun.log(folder);
             final String log = Files.readString(logFile, StandardCharsets.UTF_8);
             Assertions.assertNotEquals(0, exitCode, "EvoAl must fail");
