@@ -15,7 +15,7 @@
 
 	<groupId>de.evoal.benchmark</groupId>
 	<artifactId>benchmark.coco</artifactId>
-	<version>2027.4.0-rc1-SNAPSHOT</version>
+	<version>${revision}</version>
 	<name>EvoAl - Benchmark - COCO (BBOB)</name>
 
 	<dependencies>

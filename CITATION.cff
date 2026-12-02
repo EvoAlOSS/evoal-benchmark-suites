@@ -1,0 +1,106 @@
+cff-version: 1.2.0
+title: EvoAl Benchmark Suites
+message: >-
+  If you use the benchmark suites, please cite EvoAl and the benchmarks you use (COCO, BBOB,
+  CEC 2013 LSGO). The plugins' credits list them as well (bin/evoal-credits.sh).
+type: software
+authors:
+  - given-names: Bernhard J.
+    family-names: Berger
+    email: bernhard.berger@tuhh.de
+    affiliation: Hamburg University of Technology
+    orcid: 'https://orcid.org/0000-0001-6093-9229'
+url: 'https://www.evoal.de'
+keywords:
+  - optimisation
+  - benchmarking
+  - black-box optimisation
+  - COCO
+  - BBOB
+  - CEC 2013 LSGO
+license: Apache-2.0
+preferred-citation:
+  type: conference-paper
+  title: "EvoAl - Codeless Domain-Optimisation"
+  authors:
+    - given-names: Bernhard Johannes
+      family-names: Berger
+      orcid: 'https://orcid.org/0000-0001-6093-9229'
+    - given-names: Christina
+      family-names: Plump
+      orcid: 'https://orcid.org/0000-0003-0392-6397'
+    - given-names: Lauren
+      family-names: Paul
+      orcid: 'https://orcid.org/0009-0008-9225-8880'
+    - given-names: Rolf
+      family-names: Drechsler
+      orcid: 'https://orcid.org/0000-0002-9872-1740'
+  collection-title: "Proceedings of the Genetic and Evolutionary Computation Conference Companion"
+  conference:
+    name: "GECCO '24 Companion: Genetic and Evolutionary Computation Conference Companion"
+    city: Melbourne
+    country: AU
+  publisher:
+    name: ACM
+    city: "New York, NY"
+  start: 1640
+  end: 1648
+  year: 2024
+  month: 7
+  doi: 10.1145/3638530.3664154
+references:
+  - type: article
+    title: "COCO: A Platform for Comparing Continuous Optimizers in a Black-Box Setting"
+    authors:
+      - family-names: Hansen
+        given-names: Nikolaus
+      - family-names: Auger
+        given-names: Anne
+      - family-names: Ros
+        given-names: Raymond
+      - family-names: Mersmann
+        given-names: Olaf
+      - family-names: Tušar
+        given-names: Tea
+      - family-names: Brockhoff
+        given-names: Dimo
+    journal: Optimization Methods and Software
+    volume: 36
+    issue: 1
+    start: 114
+    end: 144
+    year: 2021
+    doi: 10.1080/10556788.2020.1808977
+  - type: report
+    title: "Real-Parameter Black-Box Optimization Benchmarking 2009: Noiseless Functions Definitions"
+    authors:
+      - family-names: Hansen
+        given-names: Nikolaus
+      - family-names: Finck
+        given-names: Steffen
+      - family-names: Ros
+        given-names: Raymond
+      - family-names: Auger
+        given-names: Anne
+    institution:
+      name: INRIA
+    number: RR-6829
+    year: 2009
+  - type: report
+    title: "Benchmark Functions for the CEC'2013 Special Session and Competition on Large-Scale Global Optimization"
+    authors:
+      - family-names: Li
+        given-names: Xiaodong
+      - family-names: Tang
+        given-names: Ke
+      - family-names: Omidvar
+        given-names: Mohammad N.
+      - family-names: Yang
+        given-names: Zhenyu
+      - family-names: Qin
+        given-names: Kai
+    institution:
+      name: Evolutionary Computation and Machine Learning Group, RMIT University
+      city: Melbourne
+      country: AU
+    year: 2013
