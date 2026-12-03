@@ -65,7 +65,7 @@ with the version of `.mvn/maven.config` to its command.
 
 Then build the plugins without `-U`, which would replace the installed snapshot with a newer one of
 the registry. The
-[developer documentation](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core/-/wikis/Developer/Documentation/Getting-Started)
+[developer documentation](https://evoal.de/docs/developer/documentation/getting-started/)
 of EvoAl describes its build.
 
 The COCO binding needs the native library of the platform, Linux x86_64 or macOS arm64. On macOS
