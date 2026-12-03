@@ -26,7 +26,7 @@ Every configuration uses:
 
 - `cma-es-bipop-d{2,3,5,10}.ol`, `cma-es-ipop-d…`, `sep-cma-es-ipop-d…`: one configuration per
   variant and dimension.
-- `01-run-experiments.sh`: runs the three experiments (`bin/evoal-coco-experiment.sh`), about 15
+- `01-run-experiments.sh`: runs the three experiments (`bin/evoal-coco-experiment.sh`), 10 to 15
   minutes in total. Further arguments go to all of them, e.g.
   `"-Bcoco:suite-options=function_indices: 1-5"`.
 - `02-post-process.sh`: runs `cocopp` for every variant together with its archived entry
@@ -65,7 +65,7 @@ run gets `exdata/<variant>-001`.
   optimum lies on the boundary, i.e. f5, the linear slope.
 - **MaxIter:** the archived runs ended every CMA-ES run after at most
   100 + 50 (n + 3)^2 / sqrt(lambda) iterations, or 100 + 300 n sqrt(n / lambda) for sep-CMA-ES.
-  Since #3 the configurations use the same limits (see "Rerun with the iteration limits").
+  Since #3 the configurations use the same limits (see "The runs of 2026-11-21").
 - **Implementations:**
   - The archived entries used cmaes.m 3.30 (BIPOP) and 3.40 (IPOP), whose default parameters
     differ in details from the tutorial (2023) that EvoAl follows.
@@ -76,57 +76,61 @@ run gets `exdata/<variant>-001`.
 
 ## Result
 
-First run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with CMA-ES, without the
-iteration limits, 16 minutes on a laptop). `03-compare.py` counts per function group and dimension the functions with a
-significant difference at some target (`+` EvoAl better, `-` worse):
+Run with `EVOAL_SEED=42` (2026-12-03, evoal-core `develop` `579a0163`, 10 minutes on a laptop),
+with the run numbers that follow from the problem (evoal-benchmark-suites#14) and the macOS library
+built with `-ffp-contract=off` (#11). `03-compare.py` counts per function group and dimension the
+functions with a significant difference at some target (`+` EvoAl better, `-` worse):
 
 | BIPOP vs. BIPOP-CMA-ES 2009 | D = 2 | D = 3 | D = 5 | D = 10 |
 |---|---|---|---|---|
 | separable (f1-f5) | 0+ 1- | 0+ 1- | 0+ 1- | 0+ 2- |
-| moderate (f6-f9) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 0- |
-| ill-conditioned (f10-f14) | 0+ 0- | 0+ 0- | 1+ 1- | 1+ 3- |
-| multi-modal (f15-f19) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
+| moderate (f6-f9) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 2- |
+| ill-conditioned (f10-f14) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 2- |
+| multi-modal (f15-f19) | 0+ 1- | 0+ 0- | 0+ 1- | 0+ 3- |
 | weakly structured (f20-f24) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
 
 | IPOP vs. IPOP-CMA-ES 2010 | D = 2 | D = 3 | D = 5 | D = 10 |
 |---|---|---|---|---|
 | separable (f1-f5) | 0+ 1- | 0+ 1- | 0+ 2- | 0+ 2- |
-| moderate (f6-f9) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 0- |
-| ill-conditioned (f10-f14) | 0+ 0- | 0+ 0- | 1+ 1- | 0+ 4- |
-| multi-modal (f15-f19) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 3- |
+| moderate (f6-f9) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
+| ill-conditioned (f10-f14) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 3- |
+| multi-modal (f15-f19) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
 | weakly structured (f20-f24) | 0+ 0- | 0+ 0- | 0+ 0- | 0+ 1- |
 
 | sep-CMA-ES vs. IPOP-SEP-CMA-ES 2009 | D = 2 | D = 3 | D = 5 | D = 10 |
 |---|---|---|---|---|
-| separable (f1-f5) | 0+ 1- | 1+ 2- | 0+ 1- | 0+ 2- |
-| moderate (f6-f9) | 0+ 3- | 0+ 2- | 0+ 3- | 0+ 3- |
+| separable (f1-f5) | 0+ 1- | 1+ 1- | 0+ 1- | 0+ 2- |
+| moderate (f6-f9) | 0+ 3- | 0+ 3- | 0+ 3- | 0+ 3- |
 | ill-conditioned (f10-f14) | 0+ 4- | 0+ 5- | 0+ 5- | 0+ 5- |
-| multi-modal (f15-f19) | 0+ 2- | 0+ 3- | 0+ 4- | 0+ 5- |
-| weakly structured (f20-f24) | 0+ 1- | 0+ 1- | 0+ 1- | 0+ 1- |
+| multi-modal (f15-f19) | 0+ 2- | 0+ 4- | 0+ 5- | 0+ 4- |
+| weakly structured (f20-f24) | 0+ 1- | 0+ 0- | 0+ 1- | 0+ 0- |
 
 **BIPOP and IPOP agree with the archive on most functions up to D = 5.** The significant
-differences have identified causes:
+differences:
 
-- **f5 (linear slope), all dimensions, 3 to 16 times slower:** the optimum lies on the boundary
+- **f5 (linear slope), all dimensions, 2.7 to 16 times slower:** the optimum lies on the boundary
   of [-5, 5]^D, which EvoAl's bound mapping approaches quadratically. The archived runs were
   unbounded.
-- **f10 and f11 (ellipsoid, discus), D >= 5, 1.3 to 1.9 times slower:** the bounds as well.
+- **f10 and f11 (ellipsoid, discus), D = 10, 1.2 to 1.6 times slower:** the bounds as well.
   `04-pycma-checks.py bounds` shows it with pycma on these functions in D = 10 (median
   evaluations to 1e-8, 15 instances):
 
   | setting | f10 | f11 |
   |---|---|---|
-  | unbounded, x0 in [-4, 4]^D (as the archive: 5985, 5684) | 5860 | 5400 |
-  | bounds [-5, 5], x0 in [-5, 5]^D (as EvoAl: 7115, 8582) | 6590 | 8890 |
+  | unbounded, x0 in [-4, 4]^D (as the archive, BIPOP: 5985, 5684) | 5860 | 5400 |
+  | bounds [-5, 5], x0 in [-5, 5]^D (as EvoAl, BIPOP: 6616, 6848) | 6590 | 8890 |
   | unbounded, step-size parameters of the tutorial | 5860 | 5470 |
 
-  With the same bounds, pycma is as slow as EvoAl. The tutorial's c_sigma and d_sigma, in
-  which EvoAl differs from pycma, change nothing.
-- **f1 (sphere), D = 10, 1.1 to 1.4 times slower:** the initial mean drawn in [-5, 5]^D.
-
-**Open: IPOP in D = 10** is slower on the multi-modal f15 (about 4 times) and f19, and on
-f12, f14, f18 and f20 at single targets. BIPOP is not. The iteration limit of the archived runs
-does not explain it (see the rerun below). The cause is investigated in evoal-core#317.
+  With the same bounds, pycma needs as many evaluations as EvoAl on f10 and more on f11, so the
+  bounds, not the implementation, make the difference to the archive. The tutorial's c_sigma and
+  d_sigma, in which EvoAl differs from pycma, change nothing.
+- **f1 (sphere), D = 10 (IPOP also D = 5), 1.1 to 1.4 times slower:** the initial mean drawn in
+  [-5, 5]^D.
+- **f15 (Rastrigin), BIPOP in D = 5 and 10 about 3.5 to 3.9 times slower, IPOP in D = 10 3.8 to 6.9
+  times:** open, investigated in evoal-core#317. The iteration limit of the archived runs does not
+  explain it (see the runs of 2026-11-21 below).
+- **Single targets:** in D = 10 f8, f9, f17, f18 and f20 (BIPOP), f9, f14 and f20 (IPOP), and in
+  D = 2 f17 (BIPOP), 1.2 to 2.2 times slower.
 
 **sep-CMA-ES cannot be compared with IPOP-SEP-CMA-ES 2009 on non-separable functions:** that
 entry used "mixed strategies" in its first run, a diagonal covariance matrix for
@@ -145,14 +149,22 @@ entry used "mixed strategies" in its first run, a diagonal covariance matrix for
 
 A purely diagonal CMA-ES does not solve rotated ill-conditioned functions, the archived entry
 does. On the separable functions f1-f5, where both strategies are the same, EvoAl's
-sep-CMA-ES agrees with the archive except f5 (bounds, see above) and f1 in D = 3 at one
-target (and is better on f2 in D = 3).
+sep-CMA-ES agrees with the archive except f5 (bounds, see above) and f1 in D = 10 (the initial
+mean), and it is better on f2 in D = 3.
 
-### Rerun with the iteration limits
+### The runs of 2026-11-21
 
-Run with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop` with `'maximum-iterations'`, 15
-minutes on a laptop). **The significant differences are the same as in the first run**, for
-all three variants, groups and dimensions: the tables above hold unchanged.
+Two earlier runs with `EVOAL_SEED=42` (2026-11-21, evoal-core `develop`, 15 and 16 minutes on a
+laptop) numbered the runs consecutively across the experiment, so their problems had other random
+numbers, and the macOS library was built before #11. They showed the same causes. The counts of
+significant functions differed from the tables above by at most two functions per group and
+dimension (e.g. BIPOP in D = 5: one ill-conditioned function better and one worse, no multi-modal
+one, IPOP in D = 10: three multi-modal functions worse). In those runs only IPOP was slower on f15
+in D = 10, and IPOP was also slower on f19: with 15 runs per function, the random numbers decide
+whether a difference of this size is significant.
+
+The first of them ran without the iteration limits, the second with them. **The significant
+differences were the same in both**, for all three variants, groups and dimensions:
 
 - BIPOP and IPOP: the limit ended runs only on f12 and f19. All other data are identical.
 - sep-CMA-ES: the limit ends many more runs (f8-f12, f14, f16-f19, f21-f23), because
