@@ -9,8 +9,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Checks that the inputs that end the process in COCO's C code are rejected before COCO gets
- *   them, and that the valid inputs pass.
+ * Checks that the inputs on which COCO's C code fails are rejected before COCO gets them, and
+ *   that the valid inputs pass.
  */
 public class CocoSuitesTest {
     private static final String PARAMETER = "coco:test";

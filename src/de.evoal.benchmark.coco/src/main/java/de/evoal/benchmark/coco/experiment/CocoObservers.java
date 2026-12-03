@@ -7,8 +7,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * The inputs of COCO's observer, checked before COCO's C code gets them. COCO ends the process
- *   ({@code exit()}) if it cannot create its data folder. It copies the options into buffers of
+ * The inputs of COCO's observer, checked before COCO's C code gets them. COCO fails (a
+ *   {@code CocoException} of the binding) if it cannot create its data folder. It copies the options into buffers of
  *   fixed size without checking their length, and it finds its option keys anywhere in the
  *   option string, also inside the values of other keys.
  */
@@ -20,7 +20,7 @@ final class CocoObservers {
 
     /**
      * The last suffix that COCO appends to an existing result folder ({@code -001} to
-     *   {@code -998}). COCO ends the process if all of them exist.
+     *   {@code -998}). COCO fails if all of them exist.
      */
     private static final int LAST_SUFFIX = 998;
 

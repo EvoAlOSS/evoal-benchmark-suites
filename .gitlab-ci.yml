@@ -31,8 +31,11 @@ variables:
   EVOAL_REGISTRY: ""
 
   # the public copy on GitHub (EvoAlOSS/evoal-benchmark-suites) and a private scratch repository for
-  #   test tags. Set in the project's CI variables together with GITHUB_TOKEN (masked, protected, with
-  #   access to both). Without them the jobs that write to GitHub do not run.
+  #   test tags, which also gets develop and release (with their Git LFS objects, github:lfs). Set in
+  #   the project's CI variables together with GITHUB_TOKEN (masked, protected, with access to both).
+  #   Without them the jobs that write to GitHub do not run. github:lfs picks its repositories in its
+  #   rules (GITHUB_LFS_REPOSITORIES), release:github sets GITHUB_REPOSITORY to the scratch repository
+  #   for test tags.
   GITHUB_REPOSITORY: ""
   GITHUB_TEST_REPOSITORY: ""
 
@@ -130,14 +133,22 @@ benchmarks:verify:
     paths:
       - .m2/repository
   script:
+    # a German locale for CocoExperimentLocaleIT (COCO's data must hold decimal points in every locale)
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends locales > /dev/null
+    - locale-gen de_DE.UTF-8
+    # the script of github:lfs, which runs only on develop, release and tags, with a stub git
+    - bash ci/push-lfs-to-github-test.sh
+    # the checks of the committed macOS library, then the library itself
+    - bash src/de.evoal.benchmark.coco.binding/native/use-prebuilt-test.sh
     - bash src/de.evoal.benchmark.coco.binding/native/use-prebuilt.sh
     # a tag: the version and registry of the tag, release and test tags: the registry of release
     #   (Maven takes no property for the parent core.plugin and the registry path)
     - if [ -n "$EVOAL_VERSION_OPTS" ]; then bash ci/change-version-number.sh "$CI_COMMIT_TAG"; fi
     - if [ -n "$EVOAL_REGISTRY" ]; then bash ci/change-version-number.sh --registry "$EVOAL_REGISTRY"; fi
     # evoal.coco.library.required: the tests of the binding fail without the native library of the
-    #   platform instead of skipping
-    - mvn $MAVEN_CLI_OPTS $EVOAL_VERSION_OPTS -f $BENCHMARKS_POM -Devoal.coco.library.required=true verify
+    #   platform instead of skipping, evoal.coco.locale.required: CocoExperimentLocaleIT fails without
+    #   the German locale
+    - mvn $MAVEN_CLI_OPTS $EVOAL_VERSION_OPTS -f $BENCHMARKS_POM -Devoal.coco.library.required=true -Devoal.coco.locale.required=true verify
   artifacts:
     when: always
     expire_in: "30 days"
@@ -220,31 +231,39 @@ benchmarks:smoke-test:
     - if [ -n "$EVOAL_VERSION_OPTS" ]; then export EVOAL_PACKAGE_VERSION="$CI_COMMIT_TAG"; fi
     - bash ci/smoke-test.sh evoal
 
-# Pushes the Git LFS objects of develop, release and tags to the public copy on GitHub. The push mirror
-#   of GitLab copies the code over SSH, which does not transfer Git LFS objects.
+# Pushes the Git LFS objects of develop, release and tags to GitHub. The push mirrors of GitLab copy the
+#   code over SSH, which does not transfer Git LFS objects, and GitHub refuses a push that refers to a
+#   Git LFS object it does not have. develop, release and release tags go to the public copy and to
+#   the scratch repository (both mirrors copy them, and a release tag also makes up for a push to the
+#   scratch repository that the release pipeline missed), a test tag to the scratch repository.
 github:lfs:
   stage: release
   needs: []
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "schedule"
       when: never
-    # test tags go to the scratch repository
     - if: $CI_COMMIT_TAG =~ /-test\.[0-9]+$/ && $GITHUB_TEST_REPOSITORY != ""
       variables:
-        GITHUB_REPOSITORY: $GITHUB_TEST_REPOSITORY
+        GITHUB_LFS_REPOSITORIES: $GITHUB_TEST_REPOSITORY
     - if: $CI_COMMIT_TAG =~ /-test\.[0-9]+$/ || $GITHUB_REPOSITORY == ""
       when: never
-    - if: $CI_COMMIT_TAG
-    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "release"
+    # the public copy first, the scratch repository only if it is set
+    - if: $CI_COMMIT_TAG || $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "release"
+      variables:
+        GITHUB_LFS_REPOSITORIES: $GITHUB_REPOSITORY $GITHUB_TEST_REPOSITORY
   tags:
     - docker
   image: library/alpine:3.22
   variables:
     # the objects of the whole history
     GIT_DEPTH: "0"
+    # the GitHub repositories, separated by spaces, set by the rules above. A rule that sets none makes
+    #   the script fail.
+    GITHUB_LFS_REPOSITORIES: ""
   script:
     - apk add --no-cache bash git git-lfs
-    - bash ci/push-lfs-to-github.sh
+    # unquoted, so that the shell splits the list into one argument per repository
+    - bash ci/push-lfs-to-github.sh $GITHUB_LFS_REPOSITORIES
 
 # The archive of the release of a tag, kept with the tag's pipeline.
 release:archive:
