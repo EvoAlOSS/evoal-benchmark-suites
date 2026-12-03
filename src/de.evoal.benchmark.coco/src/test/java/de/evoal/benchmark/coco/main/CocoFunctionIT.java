@@ -161,6 +161,56 @@ public class CocoFunctionIT {
                                     EvoalRun.logEnd(folder));
         }
 
+        @ParameterizedTest(name = "function := {0}")
+        @CsvSource({"25, 'is 25, but must be <='", "0, 'is 0, but must be >='"})
+        public void functionOutsideBbobFailsInTheValidation(final int function, final String violation)
+                throws Exception {
+            // given
+            final Path folder = work("coco-function-f" + function);
+            writeSearch(folder, """
+                    import "definitions" from 'de.evoal.core.math';
+                    import "definitions" from 'de.evoal.optimisation.core';
+                    import "definitions" from 'de.evoal.benchmark.coco.optimisation';
+                    import "definitions" from 'de.evoal.optimisation.random_search.optimisation';
+
+                    import "data" from 'de.evoal.benchmark.coco.bbob.d2';
+
+                    module 'search' {
+                        specify problem 'bbob' {
+                            search for data 'x:0', data 'x:1'
+
+                            map with 'coco-function' {
+                                function := %d;
+                                'instance' := 1;
+                            }
+
+                            and minimise data 'y:0'
+                        }
+
+                        configure 'random-search' for 'bbob' {
+                            'samples-per-iteration' := 3;
+                            'initialisation' := 'random-population' {};
+                            'comparator' := 'numeric-comparator' {};
+                            'optimisation-function' := 'problem-function' {};
+                            'stopping-criteria' := [ 'iteration-count' { 'maximum-iterations' := 1; } ];
+                        }
+                    }
+                    """.formatted(function));
+
+            // when
+            final int exitCode = EvoalRun.run(folder,
+                    "-Bcore:main=heuristic-search",
+                    "-Boptimisation:evaluation-output-folder=" + EvoalRun.OUTPUT_FOLDER,
+                    "-Boptimisation:optimisation-configuration-file=search.ol");
+
+            // then: the validation of the configuration rejects it (exit code 3), before COCO gets it
+            final Path logFile = EvoalRun.log(folder);
+            final String log = Files.readString(logFile, StandardCharsets.UTF_8);
+            Assertions.assertEquals(3, exitCode, EvoalRun.logEnd(folder));
+            Assertions.assertTrue(log.contains(violation), EvoalRun.logEnd(folder));
+            Assertions.assertFalse(log.contains("BBOB has the functions"), EvoalRun.logEnd(folder));
+        }
+
         @ParameterizedTest(name = "f{0} i{1} d{2}")
         @CsvSource({"1, 1, 2", "7, 3, 5", "24, 2, 10", "15, 6, 40"})
         public void searchGetsTheValuesOfCoco(final int function, final int instance, final int dimension)

@@ -60,8 +60,8 @@ public class CocoBlackboardEntries implements BlackboardEntries {
      */
     @Commandline(main = "coco-experiment", name = "coco:suite-instance",
                  doc = "COCO's suite instance: 'year: <year>' from 2009, e.g. 'year: 2009', or "
-                       + "'instances: <numbers>' with fewer than 1000 numbers, e.g. 'instances: 1-15' (default: "
-                       + "COCO's default).")
+                       + "'instances: <numbers>' with fewer than 1000 numbers from 1 to 999, e.g. 'instances: 1-15' "
+                       + "(default: COCO's default).")
     public static final String SUITE_INSTANCE = "coco:suite-instance";
 
     /**

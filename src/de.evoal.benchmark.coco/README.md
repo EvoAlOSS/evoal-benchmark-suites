@@ -40,6 +40,8 @@ module 'search' {
 }
 ```
 
+`function` is 1 to 24, the functions of `bbob`, which the validation of the configuration checks.
+`'instance'` has no upper limit: the instance number seeds the shift and the rotation of the function.
 `instance` is a keyword of EvoAl's languages, so the attribute is written in quotes. COCO's C code is not
 known to be thread-safe, so EvoAl evaluates the problem one candidate after another. A single problem
 writes no COCO data. That is what the experiment is for. Its COCO suite and problem live in native
@@ -85,11 +87,28 @@ module 'd10' {
 bin/evoal-coco-experiment.sh <folder> d2.ol,d3.ol,d5.ol,d10.ol output -Bcoco:result-folder=random-search
 ```
 
-Every problem gets one run with its own random numbers (run 0, 1, 2, …). There are no restarts.
-COCO writes its data to `exdata/<result folder>` in the folder (an existing folder gets `-001`,
-`-002`, … up to `-998`), EvoAl's statistics go to `output/<configuration>/<problem id>`. The folder of a
-configuration is its file name without `.ol` (`ea.v2.d2.ol` gets `ea.v2.d2`), and two configurations
-with the same folder are rejected. The parameters:
+Every problem gets one run with its own random numbers (a suite instance that repeats an instance gives it
+more runs, see below). There are no restarts. COCO writes its data to `exdata/<result folder>` in the
+folder (an existing folder gets `-001`, `-002`, … up to `-998`), EvoAl's statistics go to
+`output/<configuration>/<problem id>`. The folder of a configuration is its file name without `.ol`
+(`ea.v2.d2.ol` gets `ea.v2.d2`), and two configurations with the same folder are rejected, as are two
+configurations of the same dimension.
+
+The run number of a problem, from which EvoAl derives the random numbers of its run with the seed,
+follows from the problem: `dimension · 10^6 + function · 10^3 + instance`, e.g. run 5007003 for
+function 7, instance 3 in dimension 5. Other filters, another suite instance or another order of the
+configurations do not change it. So a single problem can be run again with the random numbers it had
+in the experiment: the same seed (`EVOAL_SEED`), the configuration of its dimension, and the suite
+options that select it, e.g. `-Bcoco:suite-instance=instances: 3` and
+`-Bcoco:suite-options=function_indices: 7`.
+
+A suite instance can run an instance more than once: `year: 2009` is `1-5,1-5,1-5` (three runs per
+instance, as in the BBOB 2009 setup), and `instances: 1,1` is valid as well. The runs of an instance
+after the first are its repetitions: repetition k adds `k · 10^8` to the run number (105007003 for the
+second run of the example) and writes to `output/<configuration>/<problem id>-repetition-<k>`. The
+experiment counts the repetitions in the runs it runs, so `instance_indices` that leave out an earlier
+run of the instance give a later run a smaller repetition (`year: 2009` with `instance_indices: 6-15`
+runs repetitions 0 and 1, not 1 and 2). The parameters:
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
@@ -97,7 +116,7 @@ with the same folder are rejected. The parameters:
 | `-Bcoco:algorithm-name` | name of the algorithm in COCO's data and `cocopp`'s figures, without `"` and `:` | `EvoAl` |
 | `-Bcoco:algorithm-info` | description of the algorithm, without `"` and `:` | empty |
 | `-Bcoco:suite` | COCO suite, only `bbob` | `bbob` |
-| `-Bcoco:suite-instance` | `instances: <numbers>` with fewer than 1000 numbers (e.g. `instances: 1-15`) or `year: <year>` from 2009 | COCO's default |
+| `-Bcoco:suite-instance` | `instances: <numbers>` with fewer than 1000 numbers from 1 to 999 (e.g. `instances: 1-15`, the run numbers have three digits for the instance) or `year: <year>` from 2009 | COCO's default |
 | `-Bcoco:suite-options` | `function_indices: <numbers>` and `instance_indices: <numbers>`, each with fewer than 1000 numbers, e.g. `function_indices: 1-5 instance_indices: 1-3` (the experiment sets the dimension) | none |
 
 COCO's C code fails on many invalid inputs with messages that do not name EvoAl's parameters, and
@@ -157,6 +176,8 @@ fail with EvoAl's message, which names the parameter, instead of COCO's own, and
 contains the problem of a run that failed (`CocoExperimentCleanUpIT`, with COCO's C code and a run that
 fails after some evaluations). The same test replaces COCO's result folder by a file after the first
 problem, so that the experiment fails with COCO's error instead of ending the JVM.
+`CocoRunNumbersTest` and `CocoExperimentRunNumbersIT` check that the run number of a problem follows from
+its problem id, also with other filters, another order of the configurations and repeated instances.
 `CocoExperimentLocaleIT` runs an experiment under `de_DE.UTF-8` and checks the decimal points of COCO's
 data. It skips without the locale, unless `-Devoal.coco.locale.required=true`
 (set in the pipeline, which installs the locale).

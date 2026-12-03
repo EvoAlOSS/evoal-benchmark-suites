@@ -81,6 +81,14 @@ public class CocoSuitesTest {
     @Nested
     @DisplayName("given a suite instance")
     class SuiteInstance {
+        @ParameterizedTest
+        @ValueSource(strings = {"instances: 1000", "instances: 990-1000", "instances: 5,1000",
+                                "instances: 1,2000-2001"})
+        public void instanceNumbersAbove999AreRejected(final String instance) {
+            // when / then: the run numbers of the experiment have three digits for the instance
+            assertRejected("not between 1 and 999", () -> CocoSuites.checkSuiteInstance(PARAMETER, instance));
+        }
+
         @Test
         public void instanceNumbersOfThousandCharactersAreRejected() {
             // given: 499 instance numbers, but more than 999 characters
@@ -93,7 +101,7 @@ public class CocoSuitesTest {
         @ParameterizedTest
         @ValueSource(strings = {"year: 2008", "year: 1", "year: -1", "year: 02010", "year: abc", "year: 20090",
                                 "year 2008 instances: 1-5", "instances: 1-5 year: 2008", "year: 2009 instances: 1-5",
-                                "instances: 1-1000", "instances: 1-500,501-1000", "instances: 0", "instances: 5-1",
+                                "instances: 1-1000", "instances: 1-999,1", "instances: 0", "instances: 5-1",
                                 "instances: 99999999999999999999", "instances: 1-", "instances: -5", "instances:",
                                 "BBOB"})
         public void otherInstanceIsRejected(final String instance) {
@@ -103,7 +111,7 @@ public class CocoSuitesTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"", " ", "year: 2009", "year:2009", "year: 2030", "instances: 1-15", "instances: 1-999",
-                                "instances: 1-5,7,9-10", " instances: 3 "})
+                                "instances: 1-5,7,9-10", " instances: 3 ", "instances: 999", "instances: 5,1-5,999"})
         public void validInstanceIsAccepted(final String instance) {
             // when / then
             Assertions.assertDoesNotThrow(() -> CocoSuites.checkSuiteInstance(PARAMETER, instance));
@@ -147,7 +155,9 @@ public class CocoSuitesTest {
         @ValueSource(strings = {"", " ", "function_indices: 1-5", "function_indices:1", "instance_indices: 1-3",
                                 "function_indices: 1-5 instance_indices: 1-3",
                                 "instance_indices: 2 function_indices: 1,3",
-                                " function_indices: 1-24,1-24 "})
+                                " function_indices: 1-24,1-24 ",
+                                // positions, not instance numbers: no limit of 999 on their values
+                                "function_indices: 1-24 instance_indices: 1-15", "instance_indices: 1000-1500"})
         public void validOptionsAreAccepted(final String options) {
             // when / then
             Assertions.assertDoesNotThrow(() -> CocoSuites.checkSuiteOptions(PARAMETER, options));
