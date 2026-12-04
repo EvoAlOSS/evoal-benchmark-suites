@@ -190,7 +190,9 @@ benchmarks:cocopp:
     paths:
       - ppdata
 
-# Assembles the plugins in the layout of an EvoAl release (folder evoal/).
+# Assembles the plugins in the layout of an EvoAl release (folder evoal/) and packs it as the archive of
+#   a release, evoal-benchmark-suites-<tag or branch>.zip, with fixed file modes, which it checks
+#   (ci/create-archive.sh). It runs in every pipeline, so that a wrong mode shows before a tag.
 benchmarks:package:
   stage: release
   needs:
@@ -201,6 +203,10 @@ benchmarks:package:
   image: $EVOAL_IMAGE
   script:
     - bash ci/create-release.sh
+    # zip stores the file modes (jar does not), zipinfo (in unzip) checks them
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends zip unzip
+    # named after the tag of a release, otherwise after the branch
+    - bash ci/create-archive.sh evoal "evoal-benchmark-suites-${CI_COMMIT_TAG:-$CI_COMMIT_REF_SLUG}.zip"
   artifacts:
     name: "benchmarks-$CI_COMMIT_REF_NAME-$CI_COMMIT_SHORT_SHA-release"
     when: on_success
@@ -209,8 +215,10 @@ benchmarks:package:
     expire_in: "30 days"
     paths:
       - evoal
+      - evoal-benchmark-suites-*.zip
 
-# Installs the plugins into EvoAl's Linux package and runs an example of each plugin from the
+# Installs the plugins from the archive of benchmarks:package into EvoAl's Linux package, as a user
+#   would, checks that the scripts are executable and runs an example of each plugin from the
 #   installation (ci/smoke-test.sh), on release and tags: the package of the tag, otherwise evoal-core's
 #   nightly package.
 benchmarks:smoke-test:
@@ -229,7 +237,7 @@ benchmarks:smoke-test:
     - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl libopenblas0 unzip
     # EvoAl's package of the tag, or the nightly package (evoal-core's release) for release and test tags
     - if [ -n "$EVOAL_VERSION_OPTS" ]; then export EVOAL_PACKAGE_VERSION="$CI_COMMIT_TAG"; fi
-    - bash ci/smoke-test.sh evoal
+    - bash ci/smoke-test.sh "evoal-benchmark-suites-${CI_COMMIT_TAG:-$CI_COMMIT_REF_SLUG}.zip"
 
 # Pushes the Git LFS objects of develop, release and tags to GitHub. The push mirrors of GitLab copy the
 #   code over SSH, which does not transfer Git LFS objects, and GitHub refuses a push that refers to a
@@ -265,7 +273,8 @@ github:lfs:
     # unquoted, so that the shell splits the list into one argument per repository
     - bash ci/push-lfs-to-github.sh $GITHUB_LFS_REPOSITORIES
 
-# The archive of the release of a tag, kept with the tag's pipeline.
+# Keeps the archive of the release of a tag (made and checked by benchmarks:package) with the tag's
+#   pipeline, once the smoke test has passed.
 release:archive:
   stage: release
   needs:
@@ -279,8 +288,7 @@ release:archive:
     - docker
   image: $EVOAL_IMAGE
   script:
-    # jar (of the JDK) instead of zip, which the image lacks, without a manifest
-    - jar --create --no-manifest --file "evoal-benchmark-suites-$CI_COMMIT_TAG.zip" evoal
+    - test -f "evoal-benchmark-suites-$CI_COMMIT_TAG.zip"
   artifacts:
     expire_in: never
     paths:
