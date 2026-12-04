@@ -65,7 +65,7 @@ with the version of `.mvn/maven.config` to its command.
 
 Then build the plugins without `-U`, which would replace the installed snapshot with a newer one of
 the registry. The
-[developer documentation](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core/-/wikis/Developer/Documentation/Getting-Started)
+[developer documentation](https://evoal.de/docs/developer/documentation/getting-started/)
 of EvoAl describes its build.
 
 The COCO binding needs the native library of the platform, Linux x86_64 or macOS arm64. On macOS
@@ -191,13 +191,17 @@ of the repository. The READMEs of the modules have the details.
    COCO would fail or write beyond its buffers. They mirror COCO's internals, so check them against
    the new `coco.c`: the suites and their dimensions, the year rule of `bbob`, the option keys of the
    suite and the observer, the buffer sizes, `COCO_MAX_INSTANCES` and the suffixes `-001` to `-998`
-   of `coco_create_unique_directory`.
+   of `coco_create_unique_directory`. The run numbers of the experiment (`CocoRunNumbers`) parse the
+   problem id `bbob_f<function>_i<instance>_d<dimension>` of the suite `bbob` (`problem_id_template`
+   in `coco.c`): check the format, and that the years of `suite_bbob_get_instances_by_year` stay at
+   instance numbers up to 999.
 4. **Build and tests.** `src/de.evoal.benchmark.coco.binding/native/build-native.sh`, then
    `mvn -f src/pom.xml clean verify -Devoal.coco.library.required=true` (as in the pipeline, the tests
    of the binding then fail instead of skipping without the library). All tests pass, among them
-   `CocoBindingTest`, `CocoExceptionTest`, `BbobValuesTest`, `CocoFunctionIT`, `CocoExperimentIT` and
-   `CocoExperimentLocaleIT`. If COCO changed the BBOB functions, regenerate the values of
-   `BbobValuesTest` on Linux (`BbobValues`, see the binding's README).
+   `CocoBindingTest`, `CocoExceptionTest`, `BbobValuesTest`, `CocoFunctionIT`, `CocoExperimentIT`,
+   `CocoExperimentLocaleIT`, `CocoRunNumbersTest` and `CocoExperimentRunNumbersIT` (the problem ids).
+   If COCO changed the BBOB functions, regenerate the values of `BbobValuesTest` on Linux
+   (`BbobValues`, see the binding's README).
 5. **Version and licence.** The COCO version in `src/main/resources/META-INF/evoal/credits.json` of
    the COCO plugin, in the binding's README and in the usage line of `update-coco.sh`. If COCO's
    licence or its exceptions changed, the binding's `LICENSE` and the credits as well.

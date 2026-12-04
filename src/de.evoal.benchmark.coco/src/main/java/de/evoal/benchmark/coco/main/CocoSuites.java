@@ -29,6 +29,18 @@ public final class CocoSuites {
     private static final String INDEX_KEYS = "function_indices|instance_indices";
 
     /**
+     * The largest number of {@code function_indices:} and {@code instance_indices:}: COCO reads
+     *   them as ints.
+     */
+    private static final long LARGEST_INDEX = Integer.MAX_VALUE;
+
+    /**
+     * The largest instance number of {@code instances:}. COCO has no limit, but the run numbers of
+     *   the experiment have three digits for the instance ({@code CocoRunNumbers}).
+     */
+    public static final int LARGEST_INSTANCE = 999;
+
+    /**
      * COCO copies the value of {@code instances:} into a buffer of 1000 characters without
      *   checking its length.
      */
@@ -107,16 +119,19 @@ public final class CocoSuites {
     }
 
     /**
-     * Checks the numbers of a key: positive, ranges ascending, fewer than 1000 numbers.
+     * Checks the numbers of a key: from 1 to the largest number, ranges ascending, fewer than
+     *   1000 numbers.
      *
      * @param parameter The parameter whose value contains the key.
      * @param key The key, e.g. {@code instances}.
      * @param numbers The numbers and ranges of the key.
+     * @param largest The largest number of the key.
      */
-    private static void checkNumbers(final String parameter, final String key, final String numbers) {
+    private static void checkNumbers(final String parameter, final String key, final String numbers,
+                                     final long largest) {
         long count = 0;
         for(final String range : numbers.split(",")) {
-            count += countNumbers(parameter, key, range);
+            count += countNumbers(parameter, key, range, largest);
         }
 
         if(count > MAXIMUM_NUMBER_OF_INSTANCES) {
@@ -144,7 +159,7 @@ public final class CocoSuites {
     /**
      * Checks COCO's suite instance: empty, {@code year: <year>} with a year from
      *   {@value #FIRST_YEAR} on, or {@code instances: <numbers>} with fewer than 1000
-     *   instance numbers, e.g. {@code instances: 1-5,7}.
+     *   instance numbers from 1 to {@value #LARGEST_INSTANCE}, e.g. {@code instances: 1-5,7}.
      *
      * @param parameter The parameter of the suite instance, e.g. {@code coco:suite-instance}.
      * @param instance The suite instance.
@@ -174,7 +189,8 @@ public final class CocoSuites {
                                                    + "most " + MAXIMUM_LENGTH_OF_INSTANCES + ".");
             }
 
-            checkNumbers(parameter, "instances", numbers);
+            // the run numbers of the experiment have three digits for the instance
+            checkNumbers(parameter, "instances", numbers, LARGEST_INSTANCE);
 
             return;
         }
@@ -223,10 +239,10 @@ public final class CocoSuites {
         }
 
         final String firstNumbers = matcher.group(2);
-        checkNumbers(parameter, firstKey, firstNumbers);
+        checkNumbers(parameter, firstKey, firstNumbers, LARGEST_INDEX);
         if(secondKey != null) {
             final String secondNumbers = matcher.group(4);
-            checkNumbers(parameter, secondKey, secondNumbers);
+            checkNumbers(parameter, secondKey, secondNumbers, LARGEST_INDEX);
         }
     }
 
@@ -245,7 +261,8 @@ public final class CocoSuites {
     /**
      * @return The count of numbers of a range ({@code 1-15}) or a single number.
      */
-    private static long countNumbers(final String parameter, final String key, final String range) {
+    private static long countNumbers(final String parameter, final String key, final String range,
+                                     final long largest) {
         final Matcher matcher = RANGE.matcher(range);
         if(!matcher.matches()) {
             throw new IllegalStateException("'" + range + "' is not a range of numbers.");
@@ -253,8 +270,8 @@ public final class CocoSuites {
 
         final String first = matcher.group(1);
         final String last = matcher.group(2) == null ? first : matcher.group(2);
-        final long firstNumber = toNumber(parameter, key, first);
-        final long lastNumber = toNumber(parameter, key, last);
+        final long firstNumber = toNumber(parameter, key, first, largest);
+        final long lastNumber = toNumber(parameter, key, last, largest);
         if(firstNumber > lastNumber) {
             throw new IllegalArgumentException("The range " + range + " of '" + key + "' (" + parameter
                                                + ") is descending.");
@@ -265,16 +282,16 @@ public final class CocoSuites {
 
     /**
      * @return The number.
-     * @throws IllegalArgumentException if it is 0 or does not fit into an int.
+     * @throws IllegalArgumentException if it is 0 or larger than the largest number.
      */
-    private static long toNumber(final String parameter, final String key, final String number) {
+    private static long toNumber(final String parameter, final String key, final String number, final long largest) {
         // numbers with more digits do not fit into a long, and they are too large anyway
         final boolean tooLong = number.length() > 18;
         final long value = tooLong ? Long.MAX_VALUE : Long.parseLong(number);
-        final boolean outOfRange = value < 1 || value > Integer.MAX_VALUE;
+        final boolean outOfRange = value < 1 || value > largest;
         if(outOfRange) {
             throw new IllegalArgumentException("The number " + number + " of '" + key + "' (" + parameter
-                                               + ") is not between 1 and " + Integer.MAX_VALUE + ".");
+                                               + ") is not between 1 and " + largest + ".");
         }
 
         return value;

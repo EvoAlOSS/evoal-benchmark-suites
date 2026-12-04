@@ -40,7 +40,11 @@ import de.evoal.benchmark.coco.main.CocoSuites;
  * The configurations are for the problems of the dimensions
  *   ({@code de.evoal.benchmark.coco.bbob.d<D>.'bbob-d<D>'}), which evaluate the problem the
  *   experiment currently runs ('coco-experiment-problem'). Every problem gets one run with its own
- *   run number, so its own random numbers. The budget is the configuration's (COCO's convention: a
+ *   run number, which follows from the problem ({@link CocoRunNumbers}), so its random numbers do
+ *   not depend on the other problems, the filters of the suite or the order of the
+ *   configurations. A suite instance that repeats an instance number (e.g. {@code year: 2009})
+ *   runs the problem once per repetition, each with its own run number and folder. Every
+ *   configuration has a dimension of its own. The budget is the configuration's (COCO's convention: a
  *   multiple of the dimension, 'evaluation-budget'). The outputs of EvoAl's statistics writers go to
  *   {@code <output folder>/<configuration>/<problem id>}.
  */
@@ -70,14 +74,25 @@ public class CocoExperiment implements MainClass {
     private CocoExperimentState state;
 
     /**
-     * Sets up every configuration and checks that BBOB has the dimension of its problem, so a
-     *   wrong configuration fails before the first run.
+     * Sets up every configuration and checks that BBOB has the dimension of its problem and that
+     *   no other configuration has it, so a wrong configuration fails before the first run. Two
+     *   configurations of one dimension would run its problems with the same run numbers, so with
+     *   the same random numbers, and COCO would count them as separate runs.
      */
     private void checkDimensions(final List<String> configurations) {
+        final Map<Integer, String> configurationsByDimension = new HashMap<>();
         for(final String configurationFile : configurations) {
             runner.setUp(configurationFile);
             final int dimension = searchSpace.get().size();
             CocoSuites.checkDimension(dimension, "the number of search features of " + configurationFile);
+
+            final String otherFile = configurationsByDimension.putIfAbsent(dimension, configurationFile);
+            if(otherFile != null) {
+                throw new IllegalArgumentException("The configurations " + otherFile + " and " + configurationFile
+                        + " (" + CocoBlackboardEntries.CONFIGURATIONS + ") have the same dimension " + dimension
+                        + ". The experiment takes one configuration per dimension: both would run its problems with "
+                        + "the same run numbers.");
+            }
         }
     }
 
@@ -115,6 +130,16 @@ public class CocoExperiment implements MainClass {
         final int lengthWithoutExtension = fileName.length() - OL_EXTENSION.length();
 
         return fileName.substring(0, lengthWithoutExtension);
+    }
+
+    /**
+     * @return the folder of a run of the problem in the folder of the configuration: the problem
+     *   id, and for a repetition of its function instance {@code <problem id>-repetition-<k>}
+     */
+    static File problemFolder(final File configurationFolder, final String problemId, final int repetition) {
+        final String folderName = repetition == 0 ? problemId : problemId + "-repetition-" + repetition;
+
+        return new File(configurationFolder, folderName);
     }
 
     /**
@@ -163,11 +188,10 @@ public class CocoExperiment implements MainClass {
             final Observer observer = new Observer(suiteName, observerOptions);
 
             runThenFinalise(() -> {
-                long runCounter = 0;
                 for(final String configurationFile : configurations) {
                     final File configurationFolder = configurationFolders.get(configurationFile);
-                    runCounter = runConfiguration(configurationFile, configurationFolder, suiteName, suiteInstance,
-                                                  suiteOptions, observer, runCounter);
+                    runConfiguration(configurationFile, configurationFolder, suiteName, suiteInstance, suiteOptions,
+                                     observer);
                 }
             }, observer::finalizeObserver);
         } catch(final Exception e) {
@@ -180,18 +204,17 @@ public class CocoExperiment implements MainClass {
     /**
      * Runs the configuration for every problem of the suite in its dimension. The runs of a
      *   configuration form one evaluation whose output folder is the folder of the
-     *   configuration, and every run writes into the folder of its problem. The suite is finalised
+     *   configuration, and every run writes into the folder of its problem
+     *   ({@link #problemFolder(File, String, int)}). The run number follows from the problem and
+     *   the repetition of its function instance ({@link CocoRunNumbers}). The suite is finalised
      *   also if a run fails, so COCO writes the data of the problem that ran.
-     *
-     * @return the run counter after the runs
      */
-    private long runConfiguration(final String configurationFile,
+    private void runConfiguration(final String configurationFile,
                                   final File configurationFolder,
                                   final String suiteName,
                                   final String suiteInstance,
                                   final String suiteOptions,
-                                  final Observer observer,
-                                  final long firstRun) throws Exception {
+                                  final Observer observer) throws Exception {
         final OptimisationModule configuration = runner.setUp(configurationFile);
         final int dimension = searchSpace.get().size();
 
@@ -202,7 +225,9 @@ public class CocoExperiment implements MainClass {
         final String options = (suiteOptions.trim() + " dimensions: " + dimension).trim();
         final Suite suite = new Suite(suiteName, suiteInstance, options);
 
-        final long[] run = { firstRun };
+        final long[] numberOfRuns = { 0 };
+        // the runs of a problem so far, for the repetitions of a function instance (e.g. year: 2009)
+        final Map<String, Integer> runsOfProblems = new HashMap<>();
         // everything after the suite's creation runs guarded, so the suite is closed before the observer
         runThenFinalise(() -> {
             final Benchmark benchmark = new Benchmark(suite, observer);
@@ -210,13 +235,18 @@ public class CocoExperiment implements MainClass {
             runner.evaluate(configurationFolder, () -> {
                 Problem problem = benchmark.getNextProblem();
                 while(problem != null) {
-                    log.info("Running problem {} ({}), run {}.", problem.getId(), problem.getName(), run[0]);
+                    final String problemId = problem.getId();
+                    final int problemDimension = problem.getDimension();
+                    final int repetition = runsOfProblems.merge(problemId, 1, Integer::sum) - 1;
+                    final long runNumber = CocoRunNumbers.runNumber(problemId, problemDimension, repetition);
+                    final String problemName = problem.getName();
+                    log.info("Running problem {} ({}), repetition {}, run {}.", problemId, problemName, repetition,
+                             runNumber);
 
                     state.setCurrent(problem);
-                    final String problemId = problem.getId();
-                    final File problemFolder = new File(configurationFolder, problemId);
-                    final RunParameters parameters = RunParameters.single(run[0], problemFolder);
-                    run[0]++;
+                    final File problemFolder = problemFolder(configurationFolder, problemId, repetition);
+                    final RunParameters parameters = RunParameters.single(runNumber, problemFolder);
+                    numberOfRuns[0]++;
                     runner.run(configuration, parameters);
 
                     log.info("Problem {}: {} evaluations, final target {}.", problemId, problem.getEvaluations(),
@@ -228,16 +258,13 @@ public class CocoExperiment implements MainClass {
             });
         }, suite::finalizeSuite);
 
-        final long numberOfRuns = run[0] - firstRun;
-        if(numberOfRuns == 0) {
+        if(numberOfRuns[0] == 0) {
             log.warn("The COCO suite '{}' has no problems in dimension {} ({}): {} did not run.", suiteName, dimension,
                      suiteOptions, configurationFile);
         } else if(!state.isProblemUsed()) {
             log.warn("{} does not evaluate 'coco-experiment-problem', so COCO recorded no evaluations for its {} "
-                     + "problems.", configurationFile, numberOfRuns);
+                     + "problems.", configurationFile, numberOfRuns[0]);
         }
-
-        return run[0];
     }
 
     /**

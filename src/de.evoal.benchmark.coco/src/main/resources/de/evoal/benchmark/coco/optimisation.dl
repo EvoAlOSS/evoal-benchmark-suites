@@ -23,9 +23,11 @@ module de.evoal.benchmark.coco.optimisation {
         suite : string := "bbob";
 
         /**
-         * The number of the function in the suite (BBOB: 1 to 24).
+         * The number of the function in the suite: 1 to 24, the functions of the suite "bbob",
+         *   the only suite that the plugin supports.
          */
         @LowerBoundary { boundary := 1; }
+        @UpperBoundary { boundary := 24; }
         function : int;
 
         /**
