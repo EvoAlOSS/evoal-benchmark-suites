@@ -50,8 +50,8 @@ plugin and the committed macOS library of the COCO binding. Install it before cl
 
 The plugins are built against the EvoAl version in `.mvn/maven.config` (`-Drevision`, on `develop` the
 snapshot of evoal-core's `develop`). Maven gets EvoAl, also its
-snapshots, from the package registry of
-[evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core), which the poms name.
+snapshots, from the package registry of evoal-core on GitLab, which the poms name. The code of
+[evoal-core](https://github.com/EvoAlOSS/evoal-core) is on GitHub.
 To build against changes of EvoAl that are not in the registry yet, install EvoAl into the local Maven
 repository. In a clone of evoal-core, install the languages (only if they changed) and the runtime.
 `flatten:flatten` replaces the version variables in the installed poms. Without it, the plugins cannot
