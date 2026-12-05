@@ -15,7 +15,7 @@ run() {
     local info=$2
     shift 2
 
-    "${SHELL:-bash}" "$EVOAL_HOME/bin/evoal-coco-experiment.sh" . \
+    "$EVOAL_HOME/bin/evoal-coco-experiment.sh" . \
         "$variant-d2.ol,$variant-d3.ol,$variant-d5.ol,$variant-d10.ol" output \
         "-Bcoco:result-folder=$variant" "-Bcoco:algorithm-name=$variant" "-Bcoco:algorithm-info=$info" \
         "$@"

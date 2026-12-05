@@ -1,6 +1,7 @@
 # build output
 target/
 /evoal/
+/evoal-benchmark-suites-*.zip
 
 # local checkout of numbbo/coco and its CMake build (the binding contains the amalgamated sources)
 /src/coco/

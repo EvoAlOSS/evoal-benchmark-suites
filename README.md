@@ -40,7 +40,7 @@ how pull requests are taken over.
 | `src/de.evoal.benchmark.coco` | Plugin with the BBOB functions of COCO and the COCO experiment (see its [README](src/de.evoal.benchmark.coco/README.md)). |
 | `src/de.evoal.benchmark.coco.binding` | Java binding of COCO with COCO's C code and the native library for Linux x86_64 and macOS arm64 (see its [README](src/de.evoal.benchmark.coco.binding/README.md)). |
 | `ci/create-release.sh` | Assembles the plugins in the layout of an EvoAl release. |
-| `ci/` | The scripts of the pipeline: release archive, smoke test, GitHub release, Git LFS copy, version of a tag, merge of `develop` into `release`. |
+| `ci/` | The scripts of the pipeline: release archive with checked file modes (`create-archive.sh`), smoke test, GitHub release, Git LFS copy, version of a tag, merge of `develop` into `release`. |
 
 ## How to build
 
@@ -50,8 +50,8 @@ plugin and the committed macOS library of the COCO binding. Install it before cl
 
 The plugins are built against the EvoAl version in `.mvn/maven.config` (`-Drevision`, on `develop` the
 snapshot of evoal-core's `develop`). Maven gets EvoAl, also its
-snapshots, from the package registry of
-[evoal-core](https://gitlab.informatik.uni-bremen.de/evoal/source/evoal-core), which the poms name.
+snapshots, from the package registry of evoal-core on GitLab, which the poms name. The code of
+[evoal-core](https://github.com/EvoAlOSS/evoal-core) is on GitHub.
 To build against changes of EvoAl that are not in the registry yet, install EvoAl into the local Maven
 repository. In a clone of evoal-core, install the languages (only if they changed) and the runtime.
 `flatten:flatten` replaces the version variables in the installed poms. Without it, the plugins cannot
@@ -117,19 +117,21 @@ The pipeline builds the native library of the COCO binding for Linux x86_64 (`bi
 Docker) and macOS arm64 (`binding:native-macos`, on a Mac runner, which may fail, and then the
 library committed in the binding is used, see its README). It compiles the modules and runs their
 tests and the integration tests (`benchmarks:verify`), checks that COCO's post-processing reads the
-data of the COCO experiment of the tests (`benchmarks:cocopp`) and assembles the plugins
-(`benchmarks:package`). It runs on pushes, merge requests, manual runs and tags, and every night
-(pipeline schedule on `develop`) against the snapshot of evoal-core's `develop` deployed last, so that a
-change in EvoAl that breaks the plugins shows up by the next morning. Maven checks for newer snapshots
-of EvoAl in every run (`-U`). As in evoal-core, the nightly schedule with `AUTOMATIC_MERGE` merges
-`develop` into `release` through a merge request (`auto merge`, `ci/auto-merge-branches.sh`).
+data of the COCO experiment of the tests (`benchmarks:cocopp`), assembles the plugins and packs them
+as the archive of a release (`benchmarks:package`). It runs on pushes, merge requests, manual runs and
+tags, and every night (pipeline schedule on `develop`) against the snapshot of evoal-core's `develop`
+deployed last, so that a change in EvoAl that breaks the plugins shows up by the next morning. Maven
+checks for newer snapshots of EvoAl in every run (`-U`). As in evoal-core, the nightly schedule with
+`AUTOMATIC_MERGE` merges `develop` into `release` through a merge request (`auto merge`,
+`ci/auto-merge-branches.sh`).
 
 `release`, merge requests into it and test tags build against evoal-core's `release` (its registry path
 `release`, `ci/change-version-number.sh --registry release`), the branch that evoal-core's nightly
-package comes from. On `release` and tags, `benchmarks:smoke-test` installs the plugins into EvoAl's
-Linux package (of the tag, otherwise evoal-core's nightly package) and runs `lsgo-linkage-crossover`
-and a COCO experiment from the installation (`ci/smoke-test.sh`). A tag builds against EvoAl's release
-of the same version and
+package comes from. On `release` and tags, `benchmarks:smoke-test` installs the plugins from the
+archive into EvoAl's Linux package (of the tag, otherwise evoal-core's nightly package), as described
+in "Releases and issues", checks that the scripts in `bin/` and `examples/` are executable, and runs
+`lsgo-linkage-crossover` and a COCO experiment from the installation by their paths
+(`ci/smoke-test.sh`). A tag builds against EvoAl's release of the same version and
 publishes the release on GitHub (`release:archive`, `release:github`, see "Making a release"). Two
 push mirrors of GitLab copy the code of `develop`, `release` and the tags to GitHub over SSH, one to
 the public copy and one to the scratch repository (see "Making a release"). `github:lfs` copies their
@@ -149,10 +151,18 @@ binding fail and name the missing library.
 not change the job unnoticed. The image
 follows Python 3.12. The file says how to update the versions, e.g. after a new COCO version.
 
-The artefacts expire after 30 days, also the folder `evoal/` of `benchmarks:package`. GitLab keeps the
-artefacts of the latest successful pipeline of every branch longer (project setting "Keep artifacts
-from most recent successful jobs"), so the newest `evoal/` of `develop` stays available. The archive of
-a release does not expire.
+`benchmarks:package` packs the archive in every pipeline (`ci/create-archive.sh`), named after the tag
+or the branch, so that a wrong file mode shows before a tag. `jar` stores no file modes, so the job
+installs `zip` and packs with fixed modes: folders and executables 755, other files 644. It fails if a
+script (`*.sh`) is not `-rwxr-xr-x` or an entry is writable for group or others, e.g. a script that
+lost its execute bit in git. The check follows the one of evoal-core's packages
+(`ci/create-and-upload-release.sh`). The examples call EvoAl's launchers directly, so that their
+shebang chooses bash, and need the executable scripts of EvoAl 2027.4.0 or later.
+
+The artefacts expire after 30 days, also the folder `evoal/` and the archive of `benchmarks:package`.
+GitLab keeps the artefacts of the latest successful pipeline of every branch longer (project setting
+"Keep artifacts from most recent successful jobs"), so the newest `evoal/` of `develop` stays
+available. The archive of a release does not expire (`release:archive`).
 
 ## Updating COCO, LSGO and EvoAl
 
