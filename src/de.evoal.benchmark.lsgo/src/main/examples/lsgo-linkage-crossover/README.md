@@ -43,11 +43,11 @@ repeats the run of the plugin's integration tests, which compare the output with
   - `preserved-before-building-block-n` and `rate-before-building-block-n`: the same for the
     uniform crossover alone, before the linkage step.
 
-  The rate is 1.0 for every block in every generation. In the first generation, the rate before
-  the linkage step is 0.0: the uniform crossover cuts every block (25 to 100 variables) apart,
-  and the linkage step repairs all of them. Later it rises, because the parents of the small
-  population more and more often carry the same values in a block, which every crossover
-  preserves.
+  The rate is 1.0 for every block in every generation. Before the linkage step it is lower: the
+  uniform crossover cuts a block (25 to 100 variables) apart, unless the crossover is skipped
+  (probability 0.1) or both parents carry the same values in the block, which every crossover
+  preserves. The linkage step repairs every cut block. The rate before it varies between the
+  generations, it is higher when the parents of the small population share more blocks.
 - `output/search/best-candidate-so-far.csv`: the best value of f13 so far.
 
 ## Try next
