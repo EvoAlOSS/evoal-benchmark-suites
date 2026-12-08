@@ -12,8 +12,21 @@ import de.evoal.core.api.cdi.Commandline;
 @ApplicationScoped
 @Named("coco-entries")
 public class CocoBlackboardEntries implements BlackboardEntries {
-    // the order of the parameters in --help: core lists them in the order of their declaration,
-    //   so they are not sorted by name
+    /**
+     * The algorithm description in COCO's data.
+     */
+    @Commandline(main = "coco-experiment", name = "coco:algorithm-info",
+                 doc = "A description of the algorithm in COCO's data, without '\"' and ':' (default: empty).")
+    public static final String ALGORITHM_INFO = "coco:algorithm-info";
+
+    /**
+     * The algorithm name in COCO's data.
+     */
+    @Commandline(main = "coco-experiment", name = "coco:algorithm-name",
+                 doc = "The name of the algorithm in COCO's data and in cocopp's figures, without '\"' and ':' "
+                       + "(default: EvoAl).")
+    public static final String ALGORITHM_NAME = "coco:algorithm-name";
+
     /**
      * The algorithm configurations, one per dimension.
      */
@@ -32,21 +45,6 @@ public class CocoBlackboardEntries implements BlackboardEntries {
                        + "name of letters, digits, '.', '_' and '-' (default: evoal). COCO appends -001, -002, ... "
                        + "if the folder exists.")
     public static final String RESULT_FOLDER = "coco:result-folder";
-
-    /**
-     * The algorithm name in COCO's data.
-     */
-    @Commandline(main = "coco-experiment", name = "coco:algorithm-name",
-                 doc = "The name of the algorithm in COCO's data and in cocopp's figures, without '\"' and ':' "
-                       + "(default: EvoAl).")
-    public static final String ALGORITHM_NAME = "coco:algorithm-name";
-
-    /**
-     * The algorithm description in COCO's data.
-     */
-    @Commandline(main = "coco-experiment", name = "coco:algorithm-info",
-                 doc = "A description of the algorithm in COCO's data, without '\"' and ':' (default: empty).")
-    public static final String ALGORITHM_INFO = "coco:algorithm-info";
 
     /**
      * The COCO suite.
