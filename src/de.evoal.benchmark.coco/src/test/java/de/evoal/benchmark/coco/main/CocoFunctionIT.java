@@ -242,7 +242,7 @@ public class CocoFunctionIT {
 
                             and minimise data 'y:0'
 
-                            document ['candidates-per-iteration' {}].
+                            document := ['candidates-per-iteration' {}];
                         }
 
                         configure 'random-search' for 'bbob' {
