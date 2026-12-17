@@ -41,17 +41,18 @@ public final class CocoSuites {
     public static final int LARGEST_INSTANCE = 999;
 
     /**
-     * COCO copies the value of {@code instances:} into a buffer of 1000 characters without
-     *   checking its length.
+     * COCO copies the suite instance and the suite options with {@code coco_strdupf}, which ends the
+     *   process if a string has 220 characters or more. This is below the sizes of COCO's buffers
+     *   for the values (1000 characters for {@code instances:}, {@code COCO_PATH_MAX + 1} for the
+     *   options).
      */
-    private static final int MAXIMUM_LENGTH_OF_INSTANCES = 999;
+    private static final int MAXIMUM_LENGTH_FOR_COCO = 219;
 
     /**
-     * COCO copies the values of the suite options into buffers of {@code COCO_PATH_MAX + 1}
-     *   characters without checking their length. {@code COCO_PATH_MAX} is 1024 on macOS and
-     *   4096 on Linux.
+     * The experiment passes the suite options with {@code " dimensions: <dimension>"} (15
+     *   characters at most) appended, see {@link #MAXIMUM_LENGTH_FOR_COCO}.
      */
-    private static final int MAXIMUM_LENGTH_OF_OPTIONS = 1024;
+    private static final int MAXIMUM_LENGTH_OF_OPTIONS = MAXIMUM_LENGTH_FOR_COCO - 15;
 
     /**
      * COCO fails for 1000 or more numbers in {@code instances:},
@@ -159,13 +160,21 @@ public final class CocoSuites {
     /**
      * Checks COCO's suite instance: empty, {@code year: <year>} with a year from
      *   {@value #FIRST_YEAR} on, or {@code instances: <numbers>} with fewer than 1000
-     *   instance numbers from 1 to {@value #LARGEST_INSTANCE}, e.g. {@code instances: 1-5,7}.
+     *   instance numbers from 1 to {@value #LARGEST_INSTANCE}, e.g. {@code instances: 1-5,7}, at
+     *   most {@value #MAXIMUM_LENGTH_FOR_COCO} characters.
      *
      * @param parameter The parameter of the suite instance, e.g. {@code coco:suite-instance}.
      * @param instance The suite instance.
-     * @throws IllegalArgumentException if the suite instance has another form.
+     * @throws IllegalArgumentException if the suite instance has another form or is too long for
+     *   COCO.
      */
     public static void checkSuiteInstance(final String parameter, final String instance) {
+        // COCO gets the suite instance as it is
+        if(instance.length() > MAXIMUM_LENGTH_FOR_COCO) {
+            throw new IllegalArgumentException("The COCO suite instance (" + parameter + ") has " + instance.length()
+                                               + " characters. COCO reads at most " + MAXIMUM_LENGTH_FOR_COCO + ".");
+        }
+
         final String trimmed = instance.trim();
         if(trimmed.isEmpty()) {
             return;
@@ -183,12 +192,6 @@ public final class CocoSuites {
         final Matcher instances = INSTANCES.matcher(trimmed);
         if(instances.matches()) {
             final String numbers = instances.group(1);
-            if(numbers.length() > MAXIMUM_LENGTH_OF_INSTANCES) {
-                throw new IllegalArgumentException("The instance numbers of the COCO suite instance (" + parameter
-                                                   + ") have " + numbers.length() + " characters. COCO reads at "
-                                                   + "most " + MAXIMUM_LENGTH_OF_INSTANCES + ".");
-            }
-
             // the run numbers of the experiment have three digits for the instance
             checkNumbers(parameter, "instances", numbers, LARGEST_INSTANCE);
 
@@ -203,8 +206,9 @@ public final class CocoSuites {
     /**
      * Checks COCO's suite options: empty, or {@code function_indices: <numbers>} and
      *   {@code instance_indices: <numbers>}, each at most once and with fewer than 1000 numbers,
-     *   e.g. {@code function_indices: 1-5 instance_indices: 1-3}. The experiment sets the
-     *   dimension, so the options cannot select dimensions.
+     *   e.g. {@code function_indices: 1-5 instance_indices: 1-3}, at most
+     *   {@value #MAXIMUM_LENGTH_OF_OPTIONS} characters without the spaces around them. The
+     *   experiment sets the dimension, so the options cannot select dimensions.
      *
      * @param parameter The parameter of the suite options, e.g. {@code coco:suite-options}.
      * @param options The suite options.
@@ -212,13 +216,14 @@ public final class CocoSuites {
      *   COCO.
      */
     public static void checkSuiteOptions(final String parameter, final String options) {
-        if(options.length() >= MAXIMUM_LENGTH_OF_OPTIONS) {
-            throw new IllegalArgumentException("The COCO suite options (" + parameter + ") have " + options.length()
-                                               + " characters. COCO reads at most "
-                                               + (MAXIMUM_LENGTH_OF_OPTIONS - 1) + ".");
+        // the experiment passes the trimmed options and the dimension
+        final String trimmed = options.trim();
+        if(trimmed.length() > MAXIMUM_LENGTH_OF_OPTIONS) {
+            throw new IllegalArgumentException("The COCO suite options (" + parameter + ") have " + trimmed.length()
+                                               + " characters without the spaces around them. With the dimension, "
+                                               + "COCO reads at most " + MAXIMUM_LENGTH_OF_OPTIONS + ".");
         }
 
-        final String trimmed = options.trim();
         if(trimmed.isEmpty()) {
             return;
         }

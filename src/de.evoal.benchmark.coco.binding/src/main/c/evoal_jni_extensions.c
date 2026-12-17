@@ -1,13 +1,15 @@
 /*
- * JNI functions of the binding that COCO's CocoJNI.c does not implement, in its style. They call
- *   functions of COCO's public C API (coco.h), and build-native.sh compiles this file together with
- *   evoal_jni.c, which contains COCO's C code. Each call to COCO is guarded (evoal_guard.h), so a
- *   COCO error throws a CocoException. Part of the EvoAl benchmark suites (licence: see LICENSE.md
- *   of the repository).
+ * JNI functions of the binding that COCO's CocoJNI.c does not implement or that replace COCO's, in
+ *   its style. They call functions of COCO's public C API (coco.h), and build-native.sh compiles this
+ *   file together with evoal_jni.c, which contains COCO's C code. Each call to COCO is guarded
+ *   (evoal_guard.h), so a COCO error throws a CocoException. Part of the EvoAl benchmark suites
+ *   (licence: see LICENSE.md of the repository).
  *
- * The functions with the prefix evoal replace COCO's functions of the same purpose, which do not
- *   release the strings they get from Java. update-coco.sh replaces CocoJNI.c with every COCO
- *   update, but never this file.
+ * cocoRecommendSolution replaces COCO's function of the same name, which neither releases the array
+ *   after a COCO error nor handles a failed GetDoubleArrayElements. evoal_jni.c renames COCO's
+ *   version, which stays unused. The functions with the prefix evoal replace COCO's functions of the
+ *   same purpose, which do not release the strings they get from Java. update-coco.sh replaces
+ *   CocoJNI.c with every COCO update, but never this file.
  */
 #include <locale.h>
 
@@ -16,58 +18,6 @@
 #include "coco.h"
 #include "evoal_guard.h"
 #include "de_evoal_benchmark_coco_binding_CocoJNI.h"
-
-/*
- * Class:     CocoJNI
- * Method:    cocoSuiteGetNumberOfProblems
- * Signature: (J)J
- */
-JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetNumberOfProblems
-(JNIEnv *jenv, jclass interface_cls, jlong jsuite_pointer) {
-
-  coco_suite_t *suite = NULL;
-  jlong result;
-  evoal_guard_t guard;
-
-  if (interface_cls == NULL) {
-    jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
-    (*jenv)->ThrowNew(jenv, Exception, "Exception in cocoSuiteGetNumberOfProblems\n");
-  }
-
-  suite = (coco_suite_t *) jsuite_pointer;
-  EVOAL_GUARD(jenv, guard, 0);
-  result = (jlong) coco_suite_get_number_of_problems(suite);
-  evoal_guard_leave(&guard);
-  return result;
-}
-
-/*
- * Class:     CocoJNI
- * Method:    cocoSuiteGetProblemByFuncDimInst
- * Signature: (JJJJ)J
- */
-JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetProblemByFuncDimInst
-(JNIEnv *jenv, jclass interface_cls, jlong jsuite_pointer, jlong jfunction, jlong jdimension, jlong jinstance) {
-
-  coco_suite_t *suite = NULL;
-  coco_problem_t *problem = NULL;
-  evoal_guard_t guard;
-
-  if (interface_cls == NULL) {
-    jclass Exception = (*jenv)->FindClass(jenv, "java/lang/Exception");
-    (*jenv)->ThrowNew(jenv, Exception, "Exception in cocoSuiteGetProblemByFuncDimInst\n");
-  }
-
-  suite = (coco_suite_t *) jsuite_pointer;
-  EVOAL_GUARD(jenv, guard, 0);
-  problem = coco_suite_get_problem_by_function_dimension_instance(suite, (size_t) jfunction, (size_t) jdimension,
-                                                                  (size_t) jinstance);
-  evoal_guard_leave(&guard);
-  if (problem == NULL)
-    return 0;
-
-  return (jlong) problem;
-}
 
 /*
  * Class:     CocoJNI

@@ -62,7 +62,8 @@ public class CocoObserversTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"say \"hi\"", "sigma: 0.5", "x base_evaluation_triggers 1", "result_folder elsewhere"})
+        @ValueSource(strings = {"say \"hi\"", "sigma: 0.5", "x base_evaluation_triggers 1", "result_folder elsewhere",
+                                "with prefix", "two\nlines"})
         public void algorithmInfoWithDelimiterOrKeyIsRejected(final String algorithmInfo) {
             // when / then
             assertRejected(CocoBlackboardEntries.ALGORITHM_INFO,
@@ -90,7 +91,8 @@ public class CocoObserversTest {
 
         @ParameterizedTest
         @ValueSource(strings = {"say \"hi\"", "CMA-ES: default", "x base_evaluation_triggers 1",
-                                "uses target_precision"})
+                                "uses log_target_precision", "lin_target_precision", "my prefix", "outer_folder",
+                                "default settings", "two\nlines", "two\rlines"})
         public void algorithmNameWithDelimiterOrKeyIsRejected(final String algorithmName) {
             // when / then
             assertRejected(CocoBlackboardEntries.ALGORITHM_NAME,
@@ -125,9 +127,18 @@ public class CocoObserversTest {
         }
 
         @Test
+        public void longResultFolderIsAccepted() {
+            // given: with the options before the algorithm name 219 characters, COCO's limit
+            final String resultFolder = "r".repeat(187);
+
+            // when / then
+            Assertions.assertDoesNotThrow(() -> CocoObservers.checkOptions(resultFolder, "EvoAl", ""));
+        }
+
+        @Test
         public void longResultFolderIsRejected() {
             // given
-            final String resultFolder = "r".repeat(252);
+            final String resultFolder = "r".repeat(188);
 
             // when / then
             assertRejected(CocoBlackboardEntries.RESULT_FOLDER,
@@ -144,7 +155,7 @@ public class CocoObserversTest {
         }
 
         @ParameterizedTest
-        @ValueSource(strings = {"base_evaluation_triggers", "x-precision_x"})
+        @ValueSource(strings = {"base_evaluation_triggers", "x-precision_x", "prefix", "outer_folder"})
         public void resultFolderWithAnOptionKeyIsRejected(final String resultFolder) {
             // when / then
             assertRejected(CocoBlackboardEntries.RESULT_FOLDER,
@@ -239,7 +250,7 @@ public class CocoObserversTest {
             final Path resultFolder = dataFolder.resolve(RESULT_FOLDER);
             Files.createDirectory(resultFolder);
             for(int suffix = 1; suffix <= lastSuffix; suffix++) {
-                final String name = String.format("%s-%03d", RESULT_FOLDER, suffix);
+                final String name = String.format("%s-%04d", RESULT_FOLDER, suffix);
                 final Path nextFolder = dataFolder.resolve(name);
                 Files.createDirectory(nextFolder);
             }
@@ -248,7 +259,7 @@ public class CocoObserversTest {
         @Test
         public void freeNameAmongTheSuffixesIsAccepted() throws IOException {
             // given
-            createResultFolders(997);
+            createResultFolders(9997);
 
             // when / then
             Assertions.assertDoesNotThrow(() -> CocoObservers.checkDataFolder(dataFolder, RESULT_FOLDER));
@@ -257,7 +268,7 @@ public class CocoObserversTest {
         @Test
         public void noFreeNameIsRejected() throws IOException {
             // given
-            createResultFolders(998);
+            createResultFolders(9998);
 
             // when
             final IllegalStateException failure = Assertions.assertThrows(IllegalStateException.class,

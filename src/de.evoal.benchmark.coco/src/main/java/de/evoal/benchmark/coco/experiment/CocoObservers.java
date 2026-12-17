@@ -9,7 +9,8 @@ import java.util.regex.Pattern;
 /**
  * The inputs of COCO's observer, checked before COCO's C code gets them. COCO fails (a
  *   {@code CocoException} of the binding) if it cannot create its data folder. It copies the options into buffers of
- *   fixed size without checking their length, and it finds its option keys anywhere in the
+ *   fixed size without checking their length, it ends the process (a failed {@code assert}) if the
+ *   options before the first double quote are too long, and it finds its option keys anywhere in the
  *   option string, also inside the values of other keys.
  */
 final class CocoObservers {
@@ -19,10 +20,10 @@ final class CocoObservers {
     static final String DATA_FOLDER = "exdata";
 
     /**
-     * The last suffix that COCO appends to an existing result folder ({@code -001} to
-     *   {@code -998}). COCO fails if all of them exist.
+     * The last suffix that COCO appends to an existing result folder ({@code -0001} to
+     *   {@code -9998}). COCO fails if all of them exist.
      */
-    private static final int LAST_SUFFIX = 998;
+    private static final int LAST_SUFFIX = 9998;
 
     /**
      * COCO reads the algorithm description into a buffer of {@code 5 * COCO_PATH_MAX} bytes.
@@ -36,21 +37,26 @@ final class CocoObservers {
     private static final int MAXIMUM_BYTES_OF_ALGORITHM_NAME = 1023;
 
     /**
-     * The result folder is a folder name (at most 255 bytes on Linux and macOS), to which COCO
-     *   appends {@code -001} to {@code -998} if the folder exists. Its characters take one byte
-     *   each.
+     * COCO copies the options before the first double quote with {@code coco_strdupf}, which ends the
+     *   process if they have 220 characters or more. The experiment passes
+     *   {@code result_folder: <folder> algorithm_name: "<name>" ...}, so the result folder has at
+     *   most 219 - 32 characters (its characters take one byte each). As a folder name with COCO's
+     *   suffix {@code -0001} to {@code -9998} it could have 250.
      */
-    private static final int MAXIMUM_LENGTH_OF_RESULT_FOLDER = 251;
+    private static final int MAXIMUM_LENGTH_OF_RESULT_FOLDER = 187;
 
     /**
-     * The keys of the options of COCO's observer ({@code coco_observer}). COCO reads a key
-     *   wherever it occurs in the option string, so the values must not contain them.
+     * The keys of the options of COCO's observer ({@code coco_observer}) and of its bbob observer
+     *   ({@code prefix}). COCO reads a key wherever it occurs in the option string, so the values
+     *   must not contain them.
      */
     private static final List<String> OPTION_KEYS = List.of("algorithm_info", "algorithm_name",
-                                                            "base_evaluation_triggers", "log_discrete_as_int",
+                                                            "base_evaluation_triggers", "lin_target_precision",
+                                                            "log_discrete_as_int", "log_target_precision",
                                                             "number_evaluation_triggers",
-                                                            "number_target_triggers", "precision_f", "precision_g",
-                                                            "precision_x", "result_folder", "target_precision");
+                                                            "number_target_triggers", "outer_folder", "precision_f",
+                                                            "precision_g", "precision_x", "prefix", "result_folder",
+                                                            "settings");
 
     /**
      * A result folder: a folder name of letters, digits, {@code .}, {@code _} and {@code -}.
@@ -82,7 +88,7 @@ final class CocoObservers {
     /**
      * Checks that COCO can create the result folder in its data folder: the data folder is a
      *   writable and searchable folder, or it does not exist and its parent is one. The result
-     *   folder or one of the names that COCO tries after it ({@code -001} to {@code -998}) is
+     *   folder or one of the names that COCO tries after it ({@code -0001} to {@code -9998}) is
      *   free.
      *
      * @param dataFolder The data folder, {@value #DATA_FOLDER} in the working folder.
@@ -126,7 +132,7 @@ final class CocoObservers {
         }
 
         for(int suffix = 1; suffix <= LAST_SUFFIX; suffix++) {
-            final String name = String.format("%s-%03d", resultFolder, suffix);
+            final String name = String.format("%s-%04d", resultFolder, suffix);
             final Path nextFolder = dataFolder.resolve(name);
             if(!Files.exists(nextFolder, LinkOption.NOFOLLOW_LINKS)) {
                 return;
@@ -134,7 +140,7 @@ final class CocoObservers {
         }
 
         throw new IllegalStateException("COCO's data folder " + dataFolder + " has the result folders " + resultFolder
-                                        + " and " + resultFolder + "-001 to " + resultFolder + "-" + LAST_SUFFIX
+                                        + " and " + resultFolder + "-0001 to " + resultFolder + "-" + LAST_SUFFIX
                                         + ". Remove them or choose another result folder ("
                                         + CocoBlackboardEntries.RESULT_FOLDER + ").");
     }
@@ -156,8 +162,8 @@ final class CocoObservers {
      * @param algorithmInfo The algorithm description ({@code coco:algorithm-info}).
      * @throws IllegalArgumentException if the result folder is not a folder name of letters,
      *   digits, {@code .}, {@code _} and {@code -}, if the name or the description contains a
-     *   double quote or a colon, if a value contains a key of COCO's observer options or if it
-     *   is too long for COCO.
+     *   double quote, a colon or a line break, if a value contains a key of COCO's observer options
+     *   or if it is too long for COCO.
      */
     static void checkOptions(final String resultFolder, final String algorithmName, final String algorithmInfo) {
         final boolean isFolderName = RESULT_FOLDER.matcher(resultFolder).matches()
@@ -182,13 +188,21 @@ final class CocoObservers {
 
     /**
      * Checks a value that COCO reads between double quotes: COCO would end it at a double quote,
-     *   and a colon would make the word before it a key of the option string.
+     *   and a colon would make the word before it a key of the option string. COCO writes the name
+     *   and the description into a line of its {@code .info} files each, so a line break would
+     *   break the file for {@code cocopp}.
      */
     private static void checkText(final String parameter, final String value, final long maximumBytes) {
         final boolean hasDelimiter = value.contains("\"") || value.contains(":");
         if(hasDelimiter) {
             throw new IllegalArgumentException("The value (" + parameter + ") contains a double quote or a colon, "
                                                + "which COCO's option string does not allow.");
+        }
+
+        final boolean hasLineBreak = value.contains("\n") || value.contains("\r");
+        if(hasLineBreak) {
+            throw new IllegalArgumentException("The value (" + parameter + ") contains a line break, which would "
+                                               + "break the line of COCO's data that holds it.");
         }
 
         checkKeys(parameter, value);

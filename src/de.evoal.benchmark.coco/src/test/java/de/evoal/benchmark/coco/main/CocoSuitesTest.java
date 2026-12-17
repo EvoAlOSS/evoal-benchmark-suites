@@ -29,17 +29,15 @@ public class CocoSuitesTest {
     }
 
     /**
-     * @return {@code <key>: 1001,1002,...}, a value of more than 999 characters with fewer than
-     *   1000 numbers.
+     * @return {@code <key>: <first>,1,1,...} with the given length, e.g. {@code instances: 10,1,1}.
      */
-    private static String longNumbers(final String key) {
-        final StringBuilder numbers = new StringBuilder(key + ": 1001");
-        for(int number = 1002; number < 1500; number++) {
-            numbers.append(',')
-                   .append(number);
-        }
+    private static String numbersOfLength(final String key, final String first, final int length) {
+        final String start = key + ": " + first;
+        final int ones = (length - start.length()) / 2;
+        final String numbers = start + ",1".repeat(ones);
+        Assertions.assertEquals(length, numbers.length(), numbers);
 
-        return numbers.toString();
+        return numbers;
     }
 
     @Nested
@@ -90,12 +88,21 @@ public class CocoSuitesTest {
         }
 
         @Test
-        public void instanceNumbersOfThousandCharactersAreRejected() {
-            // given: 499 instance numbers, but more than 999 characters
-            final String instance = longNumbers("instances");
+        public void instanceOf219CharactersIsAccepted() {
+            // given: 104 instance numbers
+            final String instance = numbersOfLength("instances", "10", 219);
 
             // when / then
-            assertRejected("characters", () -> CocoSuites.checkSuiteInstance(PARAMETER, instance));
+            Assertions.assertDoesNotThrow(() -> CocoSuites.checkSuiteInstance(PARAMETER, instance));
+        }
+
+        @Test
+        public void instanceOf220CharactersIsRejected() {
+            // given: 104 instance numbers, but COCO's coco_strdupf ends the process from 220 characters on
+            final String instance = numbersOfLength("instances", "100", 220);
+
+            // when / then
+            assertRejected("220 characters", () -> CocoSuites.checkSuiteInstance(PARAMETER, instance));
         }
 
         @ParameterizedTest
@@ -122,12 +129,21 @@ public class CocoSuitesTest {
     @DisplayName("given suite options")
     class SuiteOptions {
         @Test
-        public void optionsOfThousandCharactersAreRejected() {
-            // given
-            final String options = "function_indices: 1" + ",1".repeat(510);
+        public void optionsOf204CharactersAreAccepted() {
+            // given: the experiment appends " dimensions: 40", which makes 219 characters
+            final String options = " " + numbersOfLength("function_indices", "10", 204) + " ";
 
             // when / then
-            assertRejected("characters", () -> CocoSuites.checkSuiteOptions(PARAMETER, options));
+            Assertions.assertDoesNotThrow(() -> CocoSuites.checkSuiteOptions(PARAMETER, options));
+        }
+
+        @Test
+        public void optionsOf205CharactersAreRejected() {
+            // given
+            final String options = numbersOfLength("function_indices", "100", 205);
+
+            // when / then
+            assertRejected("205 characters", () -> CocoSuites.checkSuiteOptions(PARAMETER, options));
         }
 
         @ParameterizedTest

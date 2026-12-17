@@ -169,12 +169,12 @@ public class CocoExperimentIT {
             Assertions.assertTrue(Files.isDirectory(data), "COCO's result folder " + data);
 
             for(final int function : List.of(1, 2)) {
-                // COCO numbers the info files of a function: bbobexp_f<function>_i<n>.info
+                // COCO writes one info file per function: bbobexp_f<function>.info
                 final List<Path> infos;
                 try(Stream<Path> files = Files.list(data)) {
                     infos = files.filter(file -> file.getFileName()
                                                      .toString()
-                                                     .matches("bbobexp_f" + function + "_i\\d+\\.info"))
+                                                     .matches("bbobexp_f" + function + "\\.info"))
                                  .toList();
                 }
                 Assertions.assertEquals(1, infos.size(), "info file of f" + function + " in " + data);

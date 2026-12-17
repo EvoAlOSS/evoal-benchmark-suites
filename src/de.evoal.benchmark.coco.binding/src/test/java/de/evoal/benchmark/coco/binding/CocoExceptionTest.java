@@ -24,12 +24,12 @@ import org.junit.jupiter.api.Test;
  * Checks that COCO's errors ({@code coco_error}) throw a {@link CocoException} instead of ending
  *   the JVM, and that the objects stay usable and close afterwards. COCO writes the data of its
  *   observers into {@code exdata} of the working folder, which surefire sets to a folder below
- *   {@code target}. The tests close suite and observer also when they fail, so no bbob logger stays
- *   open in the JVM (COCO allows one at a time).
+ *   {@code target}. The tests close suite and observer also when they fail, so no problem stays
+ *   observed (a bbob observer observes one problem at a time).
  */
 public class CocoExceptionTest {
-    private static final String OPEN_LOGGER_MESSAGE = "The current bbob_logger (observer) must be closed before a new"
-            + " one is opened";
+    private static final String OBSERVED_PROBLEM_MESSAGE = "logger_bbob(): The observed problem must be closed before"
+            + " a new problem can be observed";
 
     @BeforeAll
     static void libraryOfThePlatformExists() throws Exception {
@@ -108,7 +108,7 @@ public class CocoExceptionTest {
                 Assertions.assertThrows(CocoException.class, () -> problem.evaluateFunction(new double[] {0, 0}));
             }
 
-            // when: COCO allows one bbob logger at a time, so the first one is closed
+            // when: a new observer after the first one is closed
             try(Observer observer = new Observer("bbob", "result_folder: " + uniqueResultFolder());
                 Suite suite = new Suite("bbob", "instances: 1", "dimensions: 2 function_indices: 1")) {
                 final Problem problem = new Benchmark(suite, observer).getNextProblem();
@@ -155,23 +155,20 @@ public class CocoExceptionTest {
     }
 
     @Nested
-    @DisplayName("given an open bbob logger and a second bbob observer")
-    class SecondBbobObserver {
-        private Observer firstObserver;
-
+    @DisplayName("given a bbob observer with an observed problem and a second suite with the observer")
+    class SecondSuiteOfABbobObserver {
         private Suite firstSuite;
 
-        private Benchmark second;
+        private Observer observer;
 
-        private Observer secondObserver;
+        private Benchmark second;
 
         private Suite secondSuite;
 
         @AfterEach
-        void closeSuitesAndObservers() {
+        void closeSuitesAndObserver() {
             // null if creating it failed
-            for(final AutoCloseable closeable : new AutoCloseable[] {firstSuite, secondSuite, firstObserver,
-                                                                     secondObserver}) {
+            for(final AutoCloseable closeable : new AutoCloseable[] {firstSuite, secondSuite, observer}) {
                 if(closeable != null) {
                     Assertions.assertDoesNotThrow(closeable::close);
                 }
@@ -189,12 +186,12 @@ public class CocoExceptionTest {
                 // then
                 final ExecutionException exception = Assertions.assertThrows(ExecutionException.class, problem::get);
                 Assertions.assertInstanceOf(CocoException.class, exception.getCause().getCause());
-                Assertions.assertEquals(OPEN_LOGGER_MESSAGE, exception.getCause().getCause().getMessage());
+                Assertions.assertEquals(OBSERVED_PROBLEM_MESSAGE, exception.getCause().getCause().getMessage());
             } finally {
                 executor.shutdownNow();
             }
 
-            // when: on the test thread, after the first logger is closed
+            // when: on the test thread, after the observed problem is freed with its suite
             firstSuite.close();
             final Problem problem = second.getNextProblem();
 
@@ -204,16 +201,16 @@ public class CocoExceptionTest {
 
         @Test
         public void nextProblemThrowsAndTheSuiteStaysUsable() throws Exception {
-            // when: COCO allows one bbob logger at a time
+            // when: a bbob observer observes one problem at a time
             final Exception first = Assertions.assertThrows(Exception.class, second::getNextProblem);
             final Exception again = Assertions.assertThrows(Exception.class, second::getNextProblem);
 
             // then
             Assertions.assertInstanceOf(CocoException.class, first.getCause());
-            Assertions.assertEquals(OPEN_LOGGER_MESSAGE, first.getCause().getMessage());
+            Assertions.assertEquals(OBSERVED_PROBLEM_MESSAGE, first.getCause().getMessage());
             Assertions.assertInstanceOf(CocoException.class, again.getCause());
 
-            // when: the first logger is closed, the suite goes on with its third problem
+            // when: the observed problem is freed with its suite, the second suite goes on with its third problem
             firstSuite.close();
             final Problem problem = second.getNextProblem();
 
@@ -223,14 +220,13 @@ public class CocoExceptionTest {
         }
 
         @BeforeEach
-        void openBbobLogger() throws Exception {
-            firstObserver = new Observer("bbob", "result_folder: " + uniqueResultFolder());
+        void observeAProblem() throws Exception {
+            observer = new Observer("bbob", "result_folder: " + uniqueResultFolder());
             firstSuite = new Suite("bbob", "instances: 1", "dimensions: 2 function_indices: 1");
-            new Benchmark(firstSuite, firstObserver).getNextProblem();
+            new Benchmark(firstSuite, observer).getNextProblem();
 
-            secondObserver = new Observer("bbob", "result_folder: " + uniqueResultFolder());
             secondSuite = new Suite("bbob", "instances: 1", "dimensions: 2 function_indices: 1-3");
-            second = new Benchmark(secondSuite, secondObserver);
+            second = new Benchmark(secondSuite, observer);
         }
     }
 
