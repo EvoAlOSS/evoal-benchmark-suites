@@ -26,6 +26,8 @@ import de.evoal.benchmark.coco.main.CocoExperimentState;
  * Creates the COCO experiment for the integration tests that run it in the process with COCO's C
  *   code and a runner of the test: the experiment gets its collaborators by reflection instead of
  *   CDI, so a test decides what the runs do.
+ * <p>
+ * The runners set up no configuration, so these tests need no {@code EVOAL_LANG_HOME}.
  */
 final class CocoExperimentHarness {
     private CocoExperimentHarness() {
