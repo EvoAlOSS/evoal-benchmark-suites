@@ -9,8 +9,8 @@ variables:
   #   binding needs it
   EVOAL_IMAGE: library/maven:3.9.12-eclipse-temurin-25
 
-  # builds the native library of the COCO binding for Linux x86_64 on Ubuntu 22.04, so it needs
-  #   glibc 2.33 only and runs on most distributions
+  # builds the native libraries of the COCO binding for Linux x86_64 and arm64 on Ubuntu 22.04, so they
+  #   need glibc 2.33 only and run on most distributions
   NATIVE_IMAGE: library/eclipse-temurin:25-jdk-jammy
 
   # COCO's post-processing (cocopp) reads the data of the COCO experiment of the integration tests.
@@ -85,11 +85,34 @@ binding:native-linux:
   image: $NATIVE_IMAGE
   script:
     - apt-get update -qq && apt-get install -y -qq gcc
+    # the checks of the build (check-library.sh with tiny libraries, check-guards.sh with changed
+    #   copies of the C sources), the cases of linux-aarch64 skip here as gcc builds for x86_64 only
+    - bash src/de.evoal.benchmark.coco.binding/native/check-library-test.sh
     - bash src/de.evoal.benchmark.coco.binding/native/build-native.sh
   artifacts:
     expire_in: "30 days"
     paths:
       - src/de.evoal.benchmark.coco.binding/src/main/resources/de/evoal/benchmark/coco/binding/lib/linux-x86_64
+
+# Cross-compiles the native library of the COCO binding for Linux arm64 (linux-aarch64) on the amd64
+#   runners, so that every pipeline has it. build-native.sh checks it (ELF for aarch64, the exports, no
+#   fused multiply-add instructions) and prints the glibc version it needs. No job here can load it,
+#   binding:test-linux-aarch64 tests it on an arm64 runner.
+binding:native-linux-aarch64:
+  stage: native
+  tags:
+    - docker
+  image: $NATIVE_IMAGE
+  script:
+    - apt-get update -qq && apt-get install -y -qq gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu
+    # the checks of the build with the cross compiler, among them the fused multiply-add check:
+    #   --require-cross fails instead of skipping the cases of linux-aarch64
+    - bash src/de.evoal.benchmark.coco.binding/native/check-library-test.sh --require-cross
+    - bash src/de.evoal.benchmark.coco.binding/native/build-native.sh linux-aarch64
+  artifacts:
+    expire_in: "30 days"
+    paths:
+      - src/de.evoal.benchmark.coco.binding/src/main/resources/de/evoal/benchmark/coco/binding/lib/linux-aarch64
 
 # Builds the native library of the COCO binding for macOS arm64 on a Mac runner (shell executor),
 #   which needs a JDK 25 and a C compiler (Xcode command line tools). The job prints them first. It may
@@ -120,6 +143,9 @@ benchmarks:verify:
   stage: verify
   needs:
     - job: "binding:native-linux"
+      artifacts: true
+    # the jar holds the library for Linux arm64 as well, which this job cannot load
+    - job: "binding:native-linux-aarch64"
       artifacts: true
     # optional: without its library, the committed one is used
     - job: "binding:native-macos"
@@ -166,6 +192,41 @@ benchmarks:verify:
       - src/*/target/evoal-runs
       - src/*/target/benchmark.*
       - src/target/evoal-licenses
+
+# Runs the tests of the COCO binding with the library of binding:native-linux-aarch64 on the arm64 group
+#   runner (tag arm64, protected refs only, runs only at times as it is started by hand), among
+#   them BbobValuesTest, which compares the values of the BBOB functions with those of the Linux x86_64
+#   library. Automatic on tags, by hand on develop and release, and never blocking: a tag pipeline waits
+#   for the runner until GitLab gives the job up. $EVOAL_IMAGE has an arm64 variant.
+binding:test-linux-aarch64:
+  stage: verify
+  needs:
+    - job: "binding:native-linux-aarch64"
+      artifacts: true
+  rules:
+    - if: $CI_COMMIT_TAG
+      allow_failure: true
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "release"
+      when: manual
+      allow_failure: true
+  tags:
+    - arm64
+  image: $EVOAL_IMAGE
+  variables:
+    # the job does not need the data of the LSGO plugin
+    GIT_LFS_SKIP_SMUDGE: "1"
+  script:
+    - uname -m
+    # a tag: the version of the tag, release and test tags: the registry of release (see benchmarks:verify)
+    - if [ -n "$EVOAL_VERSION_OPTS" ]; then bash ci/change-version-number.sh "$CI_COMMIT_TAG"; fi
+    - if [ -n "$EVOAL_REGISTRY" ]; then bash ci/change-version-number.sh --registry "$EVOAL_REGISTRY"; fi
+    - mvn $MAVEN_CLI_OPTS $EVOAL_VERSION_OPTS -f $BENCHMARKS_POM -pl de.evoal.benchmark.coco.binding -Devoal.coco.library.required=true verify
+  artifacts:
+    when: always
+    expire_in: "30 days"
+    reports:
+      junit:
+        - src/de.evoal.benchmark.coco.binding/target/surefire-reports/TEST-*.xml
 
 # Checks that COCO's post-processing reads the data of the COCO experiment of the integration tests
 #   (CocoExperimentIT) and keeps its output.

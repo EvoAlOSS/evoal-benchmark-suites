@@ -41,6 +41,11 @@ public class Problem implements AutoCloseable {
     private final int numberOfObjectives;
 
     /**
+     * The observer of the problem, {@code null} for a problem without an observer.
+     */
+    private final Observer observer;
+
+    /**
      * Whether the problem belongs to the caller, who frees it, or to its suite.
      */
     private final boolean ownedByCaller;
@@ -57,9 +62,10 @@ public class Problem implements AutoCloseable {
      *
      * @param pointer pointer to the coco_problem_t object
      * @param ownedByCaller whether the problem belongs to the caller (true) or to its suite (false)
+     * @param observer the observer of the problem, {@code null} for a problem without an observer
      * @throws Exception if COCO cannot return the values of the problem
      */
-    Problem(final long pointer, final boolean ownedByCaller) throws Exception {
+    Problem(final long pointer, final boolean ownedByCaller, final Observer observer) throws Exception {
         try {
             dimension = CocoJNI.cocoProblemGetDimension(pointer);
             numberOfObjectives = CocoJNI.cocoProblemGetNumberOfObjectives(pointer);
@@ -78,6 +84,7 @@ public class Problem implements AutoCloseable {
         }
         this.pointer = pointer;
         this.ownedByCaller = ownedByCaller;
+        this.observer = observer;
     }
 
     /**
@@ -254,6 +261,15 @@ public class Problem implements AutoCloseable {
         final int finalTargetHit = CocoJNI.cocoProblemIsFinalTargetHit(problemPointer);
 
         return finalTargetHit == 1;
+    }
+
+    /**
+     * @param observer an observer
+     * @return whether the observer observes the problem: the problem came from a {@link Benchmark}
+     *   with the observer
+     */
+    boolean isObservedBy(final Observer observer) {
+        return this.observer == observer;
     }
 
     /**

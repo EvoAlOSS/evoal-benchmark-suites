@@ -15,9 +15,9 @@ import java.nio.file.StandardCopyOption;
  *   loaded as it is, e.g. a library built with {@code native/build-native.sh} for another
  *   platform. Otherwise the library of the platform comes from the jar:
  *   {@code lib/<platform>/libCocoJNI.<so|dylib>} next to this class, with {@code <platform>}
- *   {@code linux-x86_64} or {@code macos-aarch64}. It is copied into a temporary folder
- *   ({@code java.io.tmpdir}), because the JVM loads libraries from files only. On other
- *   platforms, loading fails with an {@link UnsatisfiedLinkError} that says how to build the
+ *   {@code linux-x86_64}, {@code linux-aarch64} or {@code macos-aarch64}. It is copied into a
+ *   temporary folder ({@code java.io.tmpdir}), because the JVM loads libraries from files only. On
+ *   other platforms, loading fails with an {@link UnsatisfiedLinkError} that says how to build the
  *   library.
  * <p>
  * When the library is loaded, it sets the C library's {@code LC_NUMERIC} to {@code "C"} for the
@@ -90,6 +90,14 @@ public class CocoJNI {
      */
     public static native long cocoGetSuite(final String suiteName, final String suiteInstance,
                                            final String suiteOptions);
+
+    /**
+     * Tells the observer that the algorithm restarted on the problem ({@code coco_observer_signal_restart}).
+     *   The bbob and bbob-biobj observers log the next evaluation of the problem as a restart, the
+     *   others ignore it. The problem must be observed by the observer: COCO's loggers take the
+     *   problem's data as their own without a check.
+     */
+    public static native void cocoObserverSignalRestart(final long observerPointer, final long problemPointer);
 
     /**
      * Adds the observer to the problem ({@code coco_problem_add_observer}).
@@ -277,7 +285,8 @@ public class CocoJNI {
         try(InputStream stream = CocoJNI.class.getResourceAsStream(resource)) {
             if(stream == null) {
                 throw new UnsatisfiedLinkError("The COCO binding has no native library for the platform " + platform
-                        + " (" + resource + "). The supported platforms are linux-x86_64 and macos-aarch64. "
+                        + " (" + resource + "). The supported platforms are linux-x86_64, linux-aarch64 and "
+                        + "macos-aarch64. "
                         + "native/build-native.sh of the binding builds the library on another platform, the system "
                         + "property " + LIBRARY_PROPERTY + " names it.");
             }

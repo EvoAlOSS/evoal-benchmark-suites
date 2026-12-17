@@ -27,7 +27,7 @@ final class CocoPlatform {
 
     /**
      * @return the platform of the running JVM as the folder name of its library, e.g.
-     *   {@code linux-x86_64} or {@code macos-aarch64}.
+     *   {@code linux-x86_64}, {@code linux-aarch64} or {@code macos-aarch64}.
      */
     static String name() {
         final String osName = System.getProperty("os.name");

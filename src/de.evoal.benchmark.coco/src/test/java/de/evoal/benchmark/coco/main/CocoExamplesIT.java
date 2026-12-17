@@ -80,12 +80,12 @@ public class CocoExamplesIT {
             // then
             Assertions.assertEquals(0, exitCode, EvoalRun.logEnd(folder));
 
-            final Path info = folder.resolve("exdata").resolve(variant).resolve("bbobexp_f1_i1.info");
+            final Path info = folder.resolve("exdata").resolve(variant).resolve("bbobexp_f1.info");
             Assertions.assertTrue(Files.isRegularFile(info), "COCO's info file " + info);
             final String text = Files.readString(info, StandardCharsets.UTF_8);
             for(final int dimension : dimensions) {
                 // the restarts may end before the budget, e.g. on the sphere function
-                final Matcher matcher = Pattern.compile("_DIM" + dimension + "_i1\\.dat, 1:(\\d+)\\|").matcher(text);
+                final Matcher matcher = Pattern.compile("_DIM" + dimension + "\\.dat, 1:(\\d+)\\|").matcher(text);
                 Assertions.assertTrue(matcher.find(), "f1 in dimension " + dimension + ":\n" + text);
                 final String number = matcher.group(1);
                 final long evaluations = Long.parseLong(number);
@@ -117,13 +117,13 @@ public class CocoExamplesIT {
             // then
             Assertions.assertEquals(0, exitCode, EvoalRun.logEnd(folder));
 
-            final Path info = folder.resolve("exdata").resolve(algorithm).resolve("bbobexp_f1_i1.info");
+            final Path info = folder.resolve("exdata").resolve(algorithm).resolve("bbobexp_f1.info");
             Assertions.assertTrue(Files.isRegularFile(info), "COCO's info file " + info);
             final String text = Files.readString(info, StandardCharsets.UTF_8);
             for(final int dimension : List.of(2, 3, 5)) {
                 Assertions.assertTrue(text.contains("DIM = " + dimension),
                                       "f1 in dimension " + dimension + ":\n" + text);
-                Assertions.assertTrue(text.contains("_DIM" + dimension + "_i1.dat, 1:" + (100 * dimension) + "|"),
+                Assertions.assertTrue(text.contains("_DIM" + dimension + ".dat, 1:" + (100 * dimension) + "|"),
                                       "budget of 100 × " + dimension + " evaluations:\n" + text);
             }
         }

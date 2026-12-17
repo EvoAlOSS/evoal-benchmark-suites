@@ -1,6 +1,7 @@
 # Values of the BBOB functions at the points of BbobValues (instance 1), computed with the Linux
-#   library of the binding (native/build-native.sh in eclipse-temurin:25-jdk-jammy, COCO 2.6.3,
-#   -ffp-contract=off) in maven:3.9.12-eclipse-temurin-25 (glibc 2.39). Regenerate with
+#   x86_64 library of the binding (native/build-native.sh in eclipse-temurin:25-jdk-jammy, COCO 2.6.3,
+#   -ffp-contract=off) in maven:3.9.12-eclipse-temurin-25 (glibc 2.39). COCO 2.8.4 gives the same
+#   values, bit for bit. Regenerate with
 #   java -cp <test and main classes> de.evoal.benchmark.coco.binding.BbobValues > bbob-values.txt
 # Format: function dimension point value (hexadecimal double)
 1 2 0 0x1.438743aba6618p6
