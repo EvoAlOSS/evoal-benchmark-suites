@@ -133,8 +133,10 @@ benchmarks:verify:
     paths:
       - .m2/repository
   script:
-    # a German locale for CocoExperimentLocaleIT (COCO's data must hold decimal points in every locale)
-    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends locales > /dev/null
+    # libatomic1: needed by the Node.js of EvoAl, which a run starts to read its configuration
+    #   through evoal-lang, locales: a German locale for CocoExperimentLocaleIT (COCO's data must
+    #   hold decimal points in every locale)
+    - apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends libatomic1 locales > /dev/null
     - locale-gen de_DE.UTF-8
     # the script of github:lfs, which runs only on develop, release and tags, with a stub git
     - bash ci/push-lfs-to-github-test.sh
@@ -234,7 +236,9 @@ benchmarks:smoke-test:
   image: library/eclipse-temurin:25-jre-noble
   timeout: 30m
   script:
-    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl libopenblas0 unzip
+    # libatomic1: needed by the Node.js of EvoAl, which a run starts to read its configuration
+    #   through evoal-lang
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends ca-certificates curl libatomic1 libopenblas0 unzip
     # EvoAl's package of the tag, or the nightly package (evoal-core's release) for release and test tags
     - if [ -n "$EVOAL_VERSION_OPTS" ]; then export EVOAL_PACKAGE_VERSION="$CI_COMMIT_TAG"; fi
     - bash ci/smoke-test.sh "evoal-benchmark-suites-${CI_COMMIT_TAG:-$CI_COMMIT_REF_SLUG}.zip"
