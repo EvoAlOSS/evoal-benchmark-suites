@@ -8,8 +8,9 @@
 #   by their paths, so that the examples start EvoAl's launchers by their shebang. evoal-core's job
 #   evoal:package-smoke-test does the same for EvoAl.
 #
-# The package is evoal-core's package of the version EVOAL_PACKAGE_VERSION (the tag of a release),
-#   otherwise its nightly package (the branch release of evoal-core).
+# The package is evoal-core's Linux x86_64 package of the version EVOAL_PACKAGE_VERSION (the tag of a
+#   release), otherwise its nightly package (the branch release of evoal-core). ci/evoal-package.sh
+#   chooses and downloads it, as for ci/download-evoal-lang.sh.
 #
 # Needs bash, curl, unzip, Java 25 and libopenblas0 (EvoAl's statistics).
 #
@@ -22,24 +23,16 @@ if [ ! -f "$ARCHIVE" ]; then
     echo "The archive $ARCHIVE does not exist" >&2
     exit 1
 fi
-CORE_PACKAGES="${CI_API_V4_URL:-https://gitlab.informatik.uni-bremen.de/api/v4}/projects/30380/packages/generic"
 
-if [ -n "${EVOAL_PACKAGE_VERSION:-}" ]; then
-    PACKAGE_URL="$CORE_PACKAGES/evoal-release/$EVOAL_PACKAGE_VERSION/evoal-$EVOAL_PACKAGE_VERSION-linux-x86_64.zip"
-else
-    PACKAGE_URL="$CORE_PACKAGES/evoal-nightly/nightly/evoal-nightly-linux-x86_64.zip"
-fi
+# shellcheck source=ci/evoal-package.sh
+source "$(dirname "$0")/evoal-package.sh"
+PACKAGE_URL=$(evoal_package_url linux-x86_64)
 
 WORK=$(mktemp -d)
 cd "$WORK"
 
 echo "Downloading $PACKAGE_URL"
-# the job token in CI, as evoal-core's own smoke test does (the package registry may not be public)
-AUTHENTICATION=()
-if [ -n "${CI_JOB_TOKEN:-}" ]; then
-    AUTHENTICATION=(--header "JOB-TOKEN: $CI_JOB_TOKEN")
-fi
-curl --fail --silent --show-error --location "${AUTHENTICATION[@]}" --output evoal.zip "$PACKAGE_URL"
+evoal_download "$PACKAGE_URL" evoal.zip
 unzip -q evoal.zip
 EVOAL_HOME=$(find "$WORK" -mindepth 1 -maxdepth 1 -type d -name 'evoal-*' | head -1)
 export EVOAL_HOME
@@ -55,7 +48,9 @@ bash "$EVOAL_HOME/bin/evoal-credits.sh" release-files "$EVOAL_HOME"
 NOT_EXECUTABLE=$(find "$EVOAL_HOME/bin" "$EVOAL_HOME/examples" -name '*.sh' ! -perm -a+x)
 if [ -n "$NOT_EXECUTABLE" ]; then
     echo "Scripts that are not executable for everyone:" >&2
-    echo "$NOT_EXECUTABLE" | sed 's/^/  /' >&2
+    while IFS= read -r SCRIPT; do
+        echo "  $SCRIPT" >&2
+    done <<< "$NOT_EXECUTABLE"
     exit 1
 fi
 

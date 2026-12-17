@@ -85,9 +85,23 @@ library for Linux arm64 on Linux x86_64 (see the binding's README):
 src/de.evoal.benchmark.coco.binding/native/build-native.sh
 ```
 
+The integration tests run EvoAl with the plugins, and a run reads its configuration through
+`evoal-lang`, which EvoAl starts with Node.js. EvoAl's Maven artifacts have neither, so the
+environment variable `EVOAL_LANG_HOME` names a folder with `node/` and `language-server/` (a relative
+folder is resolved against the folder in which Maven is started).
+For a build against the snapshot of evoal-core's `develop`, `ci/download-evoal-lang.sh <folder>`
+downloads both as the pipeline does and prints the absolute path of the folder (its header says from
+where, and which token it may need outside the pipeline). When EvoAl is built from source as above,
+the variable names the folder `evoal/` that `ci/create-release.sh --with-node` writes in the clone of
+evoal-core (its header names the files it needs). An installation of EvoAl for the same platform fits
+only a build against its own version. Without the variable, or if its folder has no `node/bin/node`
+or no `language-server/evoal-lang.cjs`, every integration test that runs EvoAl fails before EvoAl
+starts, with a message that names the variable and its folder.
+
 Then build and test the plugins:
 
 ```shell
+export EVOAL_LANG_HOME=/absolute/path/to/evoal
 mvn -f src/pom.xml verify
 ```
 
@@ -125,14 +139,33 @@ that COCO's post-processing reads the data of the COCO experiment of the tests (
 assembles the plugins and packs them as the archive of a release (`benchmarks:package`). It runs on
 pushes, merge requests, manual runs and tags, and every night (pipeline schedule on `develop`) against
 the snapshot of evoal-core's `develop` deployed last, so that a change in EvoAl that breaks the plugins
-shows up by the next morning. Maven checks for newer snapshots of EvoAl in every run (`-U`). As in
-evoal-core, the nightly schedule with `AUTOMATIC_MERGE` merges `develop` into `release` through a merge
-request (`auto merge`, `ci/auto-merge-branches.sh`).
+shows up by the next morning. Maven checks for newer snapshots of EvoAl in every run (`-U`). Before
+Maven, `benchmarks:verify` downloads Node.js and `evoal-lang` for the integration tests into the
+folder `evoal-lang/` (not kept as an artefact) and sets `EVOAL_LANG_HOME` to it
+(`ci/download-evoal-lang.sh`). On `release`, merge requests into it and tags, both come from EvoAl's
+package that `benchmarks:smoke-test` also uses (`ci/evoal-package.sh`). Otherwise `evoal-lang` comes
+from `evoal-develop/develop/evoal-lang.zip` in evoal-core's package registry and Node.js from
+evoal-core's nightly package, so until evoal-core's next nightly merge Node.js can be older than the
+version that evoal-core's `develop` pins. evoal-core's `evoal:release` uploads the zip on every push to
+`develop` right after the deploy of the snapshot (evoal-core's `ci/upload-evoal-lang.sh`), so `evoal-lang` and
+the snapshot normally come from the same state. A deploy of evoal-core between the download and
+Maven's resolution of the snapshot can mix two states. The suites depend on this path: if evoal-core
+stops the upload or moves the zip, `benchmarks:verify` fails. The job log shows the source, the
+commit, version and pipeline of evoal-core that the zip comes from (its `evoal-develop.txt`) and the
+version of Node.js (`node --version`). After Maven, also when it fails,
+`ci/compare-evoal-lang-commit.sh` compares the commit of the snapshot (`git.commit.id` of the
+core.main jar) with that of the zip and warns in the job log if they differ, naming both: a rerun of
+the job usually helps then. The warning does not change the result of the job. Before the download,
+`ci/download-evoal-lang-test.sh` tests the script with a stub `curl`. As in evoal-core, the nightly
+schedule with `AUTOMATIC_MERGE` merges `develop` into `release` through a merge request (`auto merge`,
+`ci/auto-merge-branches.sh`).
 
 `release`, merge requests into it and test tags build against evoal-core's `release` (its registry path
 `release`, `ci/change-version-number.sh --registry release`), the branch that evoal-core's nightly
-package comes from. On `release` and tags, `benchmarks:smoke-test` installs the plugins from the
-archive into EvoAl's Linux package (of the tag, otherwise evoal-core's nightly package), as described
+package comes from. This path does not compare the nightly package with the snapshot of evoal-core's
+`release`, so a package and a snapshot from two states of evoal-core's `release` go unnoticed. On
+`release` and tags, `benchmarks:smoke-test` installs the plugins from the archive into EvoAl's Linux
+package (of the tag, otherwise evoal-core's nightly package), as described
 in "Releases and issues", checks that the scripts in `bin/` and `examples/` are executable, and runs
 `lsgo-linkage-crossover` and a COCO experiment from the installation by their paths
 (`ci/smoke-test.sh`). A tag builds against EvoAl's release of the same version and
@@ -269,7 +302,8 @@ of the LSGO plugin).
        src/de.evoal.benchmark.lsgo/src/main/resources/de/evoal/benchmark/lsgo/data
    ```
 2. **Reference values.** Compute them again, then run the tests of the plugin. `LsgoFunctionTest`
-   passes.
+   passes. The command also runs the integration tests, which need `EVOAL_LANG_HOME` (see "How to
+   build").
 
    ```shell
    src/de.evoal.benchmark.lsgo/reference/create-reference-values.sh lsgo_2013_benchmarks.zip \
@@ -289,9 +323,12 @@ release"). These steps are for a new snapshot of evoal-core's `develop`, e.g. af
    imports in the Java files that use it.
 3. **Changed outputs.** If EvoAl changed its outputs (e.g. the ids of individuals), the regression
    references of the LSGO examples change:
-   `mvn -U -f src/pom.xml verify -pl de.evoal.benchmark.lsgo -am -Devoal.regressions.update=true`.
-   Check the diff of `src/de.evoal.benchmark.lsgo/src/main/examples/*/expected/` and commit it.
-4. **Build and pipeline.** `mvn -U -f src/pom.xml clean verify` and the pipeline pass.
+   `mvn -U -f src/pom.xml verify -pl de.evoal.benchmark.lsgo -am -Devoal.regressions.update=true`
+   with `EVOAL_LANG_HOME` set to Node.js and `evoal-lang` of the new snapshot (see "How to build"), as
+   the references come from the integration tests. Check the diff of
+   `src/de.evoal.benchmark.lsgo/src/main/examples/*/expected/` and commit it.
+4. **Build and pipeline.** `mvn -U -f src/pom.xml clean verify` with `EVOAL_LANG_HOME` set to Node.js
+   and `evoal-lang` of the new snapshot (see "How to build") and the pipeline pass.
 
 ## Making a release
 

@@ -131,6 +131,8 @@
 						<evoal.plugin>${project.build.directory}/${project.artifactId}</evoal.plugin>
 						<evoal.regressions>${project.basedir}/src/main/examples</evoal.regressions>
 						<evoal.work>${project.build.directory}/evoal-runs</evoal.work>
+						<!-- the folder in which Maven was started, for a relative EVOAL_LANG_HOME (EvoalRun) -->
+						<evoal.start.folder>${user.dir}</evoal.start.folder>
 					</systemPropertyVariables>
 				</configuration>
 				<executions>
