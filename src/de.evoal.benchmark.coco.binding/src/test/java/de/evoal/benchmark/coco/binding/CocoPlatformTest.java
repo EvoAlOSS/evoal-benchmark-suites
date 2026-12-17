@@ -18,6 +18,8 @@ public class CocoPlatformTest {
         @CsvSource(delimiter = '|', value = {
                 "Linux    | amd64   | linux-x86_64",
                 "Linux    | x86_64  | linux-x86_64",
+                "Linux    | aarch64 | linux-aarch64",
+                "Linux    | arm64   | linux-aarch64",
                 "Mac OS X | aarch64 | macos-aarch64",
                 "Mac OS X | arm64   | macos-aarch64",
                 "Mac OS X | x86_64  | macos-x86_64",

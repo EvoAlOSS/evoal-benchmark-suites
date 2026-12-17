@@ -2,25 +2,33 @@
  * The exported JNI functions of COCO's JNI code (de_evoal_benchmark_coco_binding_CocoJNI.c, which
  *   update-coco.sh generates and which includes coco.c), each behind a guard (evoal_guard.h): a COCO
  *   error during the call throws a CocoException instead of ending the process. build-native.sh
- *   compiles this file instead of COCO's JNI code and fails if the list of COCO's JNI functions and
- *   the renames and guards below differ. Part of the EvoAl benchmark suites (licence: see
+ *   compiles this file instead of COCO's JNI code. Part of the EvoAl benchmark suites (licence: see
  *   LICENSE.md of the repository).
  *
  * COCO's functions get other names (coco_jni_<method>) before its JNI code is included, so that the
  *   guards can take theirs. COCO's JNI header, which its JNI code includes, then declares the renamed
  *   functions, so they are exported as well. Java binds the exact names of the guards.
+ *
+ * Every JNI function of COCO's JNI code is renamed and renamed back below, and exactly one of this
+ *   file and evoal_jni_extensions.c defines its guard: build-native.sh checks this rule. COCO's
+ *   cocoRecommendSolution stays unused, as evoal_jni_extensions.c has its own, which also releases
+ *   the array after a COCO error.
  */
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSetLogLevel coco_jni_cocoSetLogLevel
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoGetObserver coco_jni_cocoGetObserver
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemAddObserver coco_jni_cocoProblemAddObserver
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemRemoveObserver coco_jni_cocoProblemRemoveObserver
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoFinalizeObserver coco_jni_cocoFinalizeObserver
+#define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoObserverSignalRestart coco_jni_cocoObserverSignalRestart
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoGetSuite coco_jni_cocoGetSuite
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoFinalizeSuite coco_jni_cocoFinalizeSuite
+#define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetNumberOfProblems coco_jni_cocoSuiteGetNumberOfProblems
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetNextProblem coco_jni_cocoSuiteGetNextProblem
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetProblem coco_jni_cocoSuiteGetProblem
+#define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetProblemByFuncDimInst coco_jni_cocoSuiteGetProblemByFuncDimInst
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoEvaluateFunction coco_jni_cocoEvaluateFunction
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoEvaluateConstraint coco_jni_cocoEvaluateConstraint
+#define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoRecommendSolution coco_jni_cocoRecommendSolution
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemGetDimension coco_jni_cocoProblemGetDimension
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemGetNumberOfObjectives coco_jni_cocoProblemGetNumberOfObjectives
 #define Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemGetNumberOfConstraints coco_jni_cocoProblemGetNumberOfConstraints
@@ -42,12 +50,16 @@
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemAddObserver
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemRemoveObserver
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoFinalizeObserver
+#undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoObserverSignalRestart
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoGetSuite
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoFinalizeSuite
+#undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetNumberOfProblems
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetNextProblem
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetProblem
+#undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetProblemByFuncDimInst
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoEvaluateFunction
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoEvaluateConstraint
+#undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoRecommendSolution
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemGetDimension
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemGetNumberOfObjectives
 #undef Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoProblemGetNumberOfConstraints
@@ -142,6 +154,20 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoFinalize
 
 /*
  * Class:     CocoJNI
+ * Method:    cocoObserverSignalRestart
+ */
+JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoObserverSignalRestart
+(JNIEnv *jenv, jclass interface_cls, jlong jobserver_pointer, jlong jproblem_pointer) {
+
+  evoal_guard_t guard;
+
+  EVOAL_GUARD(jenv, guard, );
+  coco_jni_cocoObserverSignalRestart(jenv, interface_cls, jobserver_pointer, jproblem_pointer);
+  evoal_guard_leave(&guard);
+}
+
+/*
+ * Class:     CocoJNI
  * Method:    cocoGetSuite
  */
 JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoGetSuite
@@ -168,6 +194,22 @@ JNIEXPORT void JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoFinalize
   EVOAL_GUARD(jenv, guard, );
   coco_jni_cocoFinalizeSuite(jenv, interface_cls, jsuite_pointer);
   evoal_guard_leave(&guard);
+}
+
+/*
+ * Class:     CocoJNI
+ * Method:    cocoSuiteGetNumberOfProblems
+ */
+JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetNumberOfProblems
+(JNIEnv *jenv, jclass interface_cls, jlong jsuite_pointer) {
+
+  evoal_guard_t guard;
+  jlong result;
+
+  EVOAL_GUARD(jenv, guard, 0);
+  result = coco_jni_cocoSuiteGetNumberOfProblems(jenv, interface_cls, jsuite_pointer);
+  evoal_guard_leave(&guard);
+  return result;
 }
 
 /*
@@ -206,6 +248,23 @@ JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGe
 
   EVOAL_GUARD(jenv, guard, 0);
   result = coco_jni_cocoSuiteGetProblem(jenv, interface_cls, jsuite_pointer, jproblem_index);
+  evoal_guard_leave(&guard);
+  return result;
+}
+
+/*
+ * Class:     CocoJNI
+ * Method:    cocoSuiteGetProblemByFuncDimInst
+ */
+JNIEXPORT jlong JNICALL Java_de_evoal_benchmark_coco_binding_CocoJNI_cocoSuiteGetProblemByFuncDimInst
+(JNIEnv *jenv, jclass interface_cls, jlong jsuite_pointer, jlong jfunction, jlong jdimension, jlong jinstance) {
+
+  evoal_guard_t guard;
+  jlong result;
+
+  EVOAL_GUARD(jenv, guard, 0);
+  result = coco_jni_cocoSuiteGetProblemByFuncDimInst(jenv, interface_cls, jsuite_pointer, jfunction, jdimension,
+                                                     jinstance);
   evoal_guard_leave(&guard);
   return result;
 }

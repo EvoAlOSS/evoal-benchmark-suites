@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2013-2018 by the NumBBO/CoCO team. See AUTHORS file and remarks below for
+ * Copyright (c) 2013-2024 by the NumBBO/CoCO team. See AUTHORS file and remarks below for
  *   exceptions and more details.
  *
  * Distributed under the 3-clause BSD License:
@@ -29,12 +29,12 @@
  */
 
 /*
- * The binding's COCO runtime, derived from COCO's code-experiments/src/coco_runtime_c.c of COCO
- *   2.6.3, which says that language bindings may replace it. Changes of the EvoAl benchmark suites:
- *   inside a guarded JNI call (evoal_guard.h), coco_error keeps the message and jumps back to the
- *   guard, which throws it as a CocoException, instead of ending the process. Outside of guarded
- *   calls it ends the process as COCO's does. The guard functions are new. The other functions are
- *   COCO's.
+ * The binding's COCO runtime, derived from COCO's src/coco_runtime_c.c of COCO 2.8.4
+ *   (numbbo/coco-experiment), which says that language bindings may replace it. Changes of the
+ *   EvoAl benchmark suites: inside a guarded JNI call (evoal_guard.h), coco_error keeps the message
+ *   and jumps back to the guard, which throws it as a CocoException, instead of ending the process.
+ *   Outside of guarded calls it ends the process as COCO's does. The guard functions are new. The
+ *   other functions are COCO's.
  *
  * update-coco.sh leaves COCO's runtime out of coco.c, and evoal_jni.c includes this file after
  *   coco.c: it uses coco.c's static coco_log_level.

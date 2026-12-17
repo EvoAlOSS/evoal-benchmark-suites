@@ -1,6 +1,6 @@
 # COCO (BBOB)
 
-The plugin `benchmark.coco` makes the suites of the [COCO platform](https://github.com/numbbo/coco)
+The plugin `benchmark.coco` makes the suites of the [COCO platform](https://github.com/numbbo/coco-experiment)
 available in EvoAl, in particular the 24 noiseless functions of BBOB. COCO's own C code evaluates them
 (through the binding `coco.binding`), and COCO's observer writes the data that COCO's post-processing
 (`cocopp`) compares with the archived results of published algorithms.
@@ -89,7 +89,7 @@ bin/evoal-coco-experiment.sh <folder> d2.ol,d3.ol,d5.ol,d10.ol output -Bcoco:res
 
 Every problem gets one run with its own random numbers (a suite instance that repeats an instance gives it
 more runs, see below). There are no restarts. COCO writes its data to `exdata/<result folder>` in the
-folder (an existing folder gets `-001`, `-002`, … up to `-998`), EvoAl's statistics go to
+folder (an existing folder gets `-0001`, `-0002`, … up to `-9998`), EvoAl's statistics go to
 `output/<configuration>/<problem id>`. The folder of a configuration is its file name without `.ol`
 (`ea.v2.d2.ol` gets `ea.v2.d2`), and two configurations with the same folder are rejected, as are two
 configurations of the same dimension.
@@ -112,16 +112,16 @@ runs repetitions 0 and 1, not 1 and 2). The parameters:
 
 | Parameter | Meaning | Default |
 | --- | --- | --- |
-| `-Bcoco:result-folder` | folder below `exdata/`, a name of letters, digits, `.`, `_` and `-` | `evoal` |
-| `-Bcoco:algorithm-name` | name of the algorithm in COCO's data and `cocopp`'s figures, without `"` and `:` | `EvoAl` |
-| `-Bcoco:algorithm-info` | description of the algorithm, without `"` and `:` | empty |
+| `-Bcoco:result-folder` | folder below `exdata/`, a name of at most 187 letters, digits, `.`, `_` and `-` | `evoal` |
+| `-Bcoco:algorithm-name` | name of the algorithm in COCO's data and `cocopp`'s figures, without `"`, `:` and line breaks | `EvoAl` |
+| `-Bcoco:algorithm-info` | description of the algorithm in COCO's data, without `"`, `:` and line breaks | empty |
 | `-Bcoco:suite` | COCO suite, only `bbob` | `bbob` |
-| `-Bcoco:suite-instance` | `instances: <numbers>` with fewer than 1000 numbers from 1 to 999 (e.g. `instances: 1-15`, the run numbers have three digits for the instance) or `year: <year>` from 2009 | COCO's default |
-| `-Bcoco:suite-options` | `function_indices: <numbers>` and `instance_indices: <numbers>`, each with fewer than 1000 numbers, e.g. `function_indices: 1-5 instance_indices: 1-3` (the experiment sets the dimension) | none |
+| `-Bcoco:suite-instance` | `instances: <numbers>` with fewer than 1000 numbers from 1 to 999 (e.g. `instances: 1-15`, the run numbers have three digits for the instance) or `year: <year>` from 2009, at most 219 characters | COCO's default (`year: 2018` in COCO 2.8.4) |
+| `-Bcoco:suite-options` | `function_indices: <numbers>` and `instance_indices: <numbers>`, each with fewer than 1000 numbers, e.g. `function_indices: 1-5 instance_indices: 1-3`, at most 204 characters (the experiment sets the dimension) | none |
 
-COCO's C code fails on many invalid inputs with messages that do not name EvoAl's parameters, and
+COCO's C code fails on many invalid inputs with messages that do not name EvoAl's parameters,
 copies the parameters into buffers of fixed size, some of which it checks only after writing beyond
-them. It also finds its option keys anywhere in its option strings, so a value
+them, and ends the process (a failed `assert`) on option strings of 220 characters or more. It also finds its option keys anywhere in its option strings, so a value
 must not contain a key of COCO's observer, e.g. `precision_x` or `result_folder`. The experiment
 therefore checks these parameters, the dimensions and folders of all configurations and COCO's data
 folder `exdata` before COCO starts, and fails with a message that names the parameter. If a run fails, the

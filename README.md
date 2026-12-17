@@ -5,7 +5,7 @@ Plugins that make established benchmark suites for black-box optimisation availa
 results:
 
 - **COCO / BBOB:** the noiseless single-objective functions of the
-  [COCO platform](https://github.com/numbbo/coco). Results are written in COCO's format, so that
+  [COCO platform](https://github.com/numbbo/coco-experiment). Results are written in COCO's format, so that
   COCO's post-processing (`cocopp`) can compare them with other algorithms.
 - **CEC 2013 LSGO:** the 15 functions of the CEC 2013 special session on large-scale global
   optimisation. Most of them consist of groups of interacting variables, which makes them a
@@ -38,7 +38,7 @@ how pull requests are taken over.
 | `src/pom.xml` | Builds all modules. Its version is the version of EvoAl the plugins are built against (`${revision}`, see `.mvn/maven.config`). |
 | `src/de.evoal.benchmark.lsgo` | Plugin with the CEC 2013 LSGO functions (see its [README](src/de.evoal.benchmark.lsgo/README.md)). |
 | `src/de.evoal.benchmark.coco` | Plugin with the BBOB functions of COCO and the COCO experiment (see its [README](src/de.evoal.benchmark.coco/README.md)). |
-| `src/de.evoal.benchmark.coco.binding` | Java binding of COCO with COCO's C code and the native library for Linux x86_64 and macOS arm64 (see its [README](src/de.evoal.benchmark.coco.binding/README.md)). |
+| `src/de.evoal.benchmark.coco.binding` | Java binding of COCO with COCO's C code and the native library for Linux x86_64, Linux arm64 and macOS arm64 (see its [README](src/de.evoal.benchmark.coco.binding/README.md)). |
 | `ci/create-release.sh` | Assembles the plugins in the layout of an EvoAl release. |
 | `ci/` | The scripts of the pipeline: release archive with checked file modes (`create-archive.sh`), smoke test, GitHub release, Git LFS copy, version of a tag, merge of `develop` into `release`. |
 
@@ -68,7 +68,7 @@ the registry. The
 [developer documentation](https://evoal.de/docs/developer/documentation/getting-started/)
 of EvoAl describes its build.
 
-The COCO binding needs the native library of the platform, Linux x86_64 or macOS arm64. On macOS
+The COCO binding needs the native library of the platform, Linux x86_64, Linux arm64 or macOS arm64. On macOS
 arm64, `use-prebuilt.sh` copies the committed library into place, without a compiler:
 
 ```shell
@@ -76,9 +76,10 @@ src/de.evoal.benchmark.coco.binding/native/use-prebuilt.sh
 ```
 
 It refuses the committed library if the native sources changed since it was built. It also keeps a
-library that is already in place, e.g. from an earlier `build-native.sh`. On Linux x86_64, and on
-macOS after a change of the native sources, `build-native.sh` builds the library instead (needs a C
-compiler and a JDK, on macOS the Xcode command line tools):
+library that is already in place, e.g. from an earlier `build-native.sh`. On Linux, and on macOS after
+a change of the native sources, `build-native.sh` builds the library instead (needs a C compiler and a
+JDK, on macOS the Xcode command line tools). `build-native.sh linux-aarch64` cross-compiles the
+library for Linux arm64 on Linux x86_64 (see the binding's README):
 
 ```shell
 src/de.evoal.benchmark.coco.binding/native/build-native.sh
@@ -114,16 +115,19 @@ bash "$EVOAL_HOME"/bin/evoal-credits.sh release-files "$EVOAL_HOME"
 ## Continuous integration
 
 The pipeline builds the native library of the COCO binding for Linux x86_64 (`binding:native-linux`,
-Docker) and macOS arm64 (`binding:native-macos`, on a Mac runner, which may fail, and then the
-library committed in the binding is used, see its README). It compiles the modules and runs their
-tests and the integration tests (`benchmarks:verify`), checks that COCO's post-processing reads the
-data of the COCO experiment of the tests (`benchmarks:cocopp`), assembles the plugins and packs them
-as the archive of a release (`benchmarks:package`). It runs on pushes, merge requests, manual runs and
-tags, and every night (pipeline schedule on `develop`) against the snapshot of evoal-core's `develop`
-deployed last, so that a change in EvoAl that breaks the plugins shows up by the next morning. Maven
-checks for newer snapshots of EvoAl in every run (`-U`). As in evoal-core, the nightly schedule with
-`AUTOMATIC_MERGE` merges `develop` into `release` through a merge request (`auto merge`,
-`ci/auto-merge-branches.sh`).
+Docker), Linux arm64 (`binding:native-linux-aarch64`, cross-compiled in Docker) and macOS arm64
+(`binding:native-macos`, on a Mac runner, which may fail, and then the library committed in the binding
+is used, see its README). `binding:test-linux-aarch64` runs the tests of the binding with the arm64
+library on the arm64 group runner (tag `arm64`, protected refs only, runs only at times as it is
+started by hand): automatically on tags, by hand on `develop` and `release`, and allowed to fail. It
+compiles the modules and runs their tests and the integration tests (`benchmarks:verify`), checks
+that COCO's post-processing reads the data of the COCO experiment of the tests (`benchmarks:cocopp`),
+assembles the plugins and packs them as the archive of a release (`benchmarks:package`). It runs on
+pushes, merge requests, manual runs and tags, and every night (pipeline schedule on `develop`) against
+the snapshot of evoal-core's `develop` deployed last, so that a change in EvoAl that breaks the plugins
+shows up by the next morning. Maven checks for newer snapshots of EvoAl in every run (`-U`). As in
+evoal-core, the nightly schedule with `AUTOMATIC_MERGE` merges `develop` into `release` through a merge
+request (`auto merge`, `ci/auto-merge-branches.sh`).
 
 `release`, merge requests into it and test tags build against evoal-core's `release` (its registry path
 `release`, `ci/change-version-number.sh --registry release`), the branch that evoal-core's nightly
@@ -142,9 +146,10 @@ Mirroring repositories) updates it at once after the job has pushed the objects.
 tests the script of `github:lfs` with a stub `git` (`ci/push-lfs-to-github-test.sh`), as the job runs
 only on `develop`, `release` and tags.
 
-Only `benchmarks:verify` runs Maven, so only it caches the local Maven repository. It requires the
-native library of the COCO binding (`-Devoal.coco.library.required=true`): without it, the tests of the
-binding fail and name the missing library.
+Only `benchmarks:verify` caches the local Maven repository, `binding:test-linux-aarch64` runs Maven for
+the binding only. Both require the native library of the COCO binding
+(`-Devoal.coco.library.required=true`): without it, the tests of the binding fail and name the missing
+library.
 
 `benchmarks:cocopp` installs `cocopp`, its packages and the tools that build it at the versions of
 `ci/cocopp-requirements.txt`, so that a new release of `cocopp`, `matplotlib`, `numpy` or `setuptools` does
@@ -171,17 +176,24 @@ of the repository. The READMEs of the modules have the details.
 
 ### A new COCO release
 
-1. **C sources.** `src/de.evoal.benchmark.coco.binding/native/update-coco.sh <tag>` (e.g. `v2.6.3`)
-   replaces COCO's files in `src/main/c` of the binding completely (`coco.c` without COCO's runtime
-   `coco_runtime_c.c`). The files `evoal_*` are the binding's own code and stay, so `src/main/c` must
+1. **C sources.** `src/de.evoal.benchmark.coco.binding/native/update-coco.sh <tag>` (e.g. `v2.8.4`)
+   replaces COCO's files in `src/main/c` of the binding completely with those of
+   [numbbo/coco-experiment](https://github.com/numbbo/coco-experiment) (`coco.c` without COCO's runtime
+   `coco_runtime_c.c`). It bundles them with the definitions of COCO's build script
+   `scripts/fabricate` and fails if fabricate no longer has the names it calls (then adapt the script
+   to fabricate) or if COCO's version is not the tag's. Run it twice: the second run changes nothing.
+   The files `evoal_*` are the binding's own code and stay, so `src/main/c` must
    not hold changes of COCO's files: a fix of COCO's code goes upstream or into the binding's files.
-   - **Runtime.** Compare `code-experiments/src/coco_runtime_c.c` of the release with the version
-     that `evoal_coco_runtime.c` names and take its changes over (the binding's runtime replaces it).
+   - **Runtime.** Compare `src/coco_runtime_c.c` of the release with the version that
+     `evoal_coco_runtime.c` names and take its changes over (the binding's runtime replaces it).
    - **JNI functions.** Check the diff of `de_evoal_benchmark_coco_binding_CocoJNI.c` for new,
      removed or changed JNI functions and compare them with the natives of `CocoJNI.java` and
-     `evoal_jni_extensions.c`. Every JNI function of COCO needs its rename, `#undef` and guard in
-     `evoal_jni.c` (`build-native.sh` fails without them). COCO's JNI code must not hold
-     `Get*Critical` regions around calls to COCO, as a COCO error would leave them open.
+     `evoal_jni_extensions.c`. Every JNI function of COCO needs its rename and `#undef` in
+     `evoal_jni.c` and exactly one guard, in `evoal_jni.c` or, where the binding has its own version,
+     in `evoal_jni_extensions.c` (`build-native.sh` fails otherwise). A new native needs its
+     declaration in `CocoJNI.java` (the export check of `build-native.sh` fails otherwise). COCO's JNI
+     code must not hold `Get*Critical` regions around calls to COCO, as a COCO error would leave them
+     open.
    - **Extensions.** They hold the string-releasing `evoalGetSuite`, `evoalGetObserver` and
      `evoalSetLogLevel` (if COCO's versions change, these follow) and `JNI_OnLoad` (fails to link if
      COCO's JNI code gets its own).
@@ -189,7 +201,7 @@ of the repository. The READMEs of the modules have the details.
      `suite->current_problem` after an error: check that `coco_suite_get_next_problem` still frees
      the current problem before it creates the next one.
 2. **Java classes of the binding.** The script does not update them. They come from COCO's Java
-   example (`code-experiments/build/java` of the release) but are changed: package, loader with
+   example (`build/java` of the release) but are changed: package, loader with
    `evoal.coco.library`, `CocoPlatform`, the null check of `Suite`, the order in
    `Benchmark.finalizeBenchmark`, the ownership and closing of `Suite`, `Problem` and `Observer`, the
    `evoal` natives, no `Timing`, and they follow EvoAl's coding guideline (formatting, members
@@ -200,29 +212,49 @@ of the repository. The READMEs of the modules have the details.
 3. **Input checks.** `CocoSuites` and `CocoObservers` of the COCO plugin reject the inputs on which
    COCO would fail or write beyond its buffers. They mirror COCO's internals, so check them against
    the new `coco.c`: the suites and their dimensions, the year rule of `bbob`, the option keys of the
-   suite and the observer, the buffer sizes, `COCO_MAX_INSTANCES` and the suffixes `-001` to `-998`
-   of `coco_create_unique_directory`. The run numbers of the experiment (`CocoRunNumbers`) parse the
+   suite and the observer (also the keys of the observer `bbob`), the buffer sizes, the length limit of
+   the option strings (`coco_strdupf` in `coco_option_keys`), `COCO_MAX_INSTANCES` and the suffixes
+   `-0001` to `-9998` of `coco_create_unique_directory`. The run numbers of the experiment (`CocoRunNumbers`) parse the
    problem id `bbob_f<function>_i<instance>_d<dimension>` of the suite `bbob` (`problem_id_template`
    in `coco.c`): check the format, and that the years of `suite_bbob_get_instances_by_year` stay at
    instance numbers up to 999.
-4. **Build and tests.** `src/de.evoal.benchmark.coco.binding/native/build-native.sh`, then
+4. **Build and tests.** `src/de.evoal.benchmark.coco.binding/native/build-native.sh` (it checks the
+   library: file format, exports, no fused multiply-add on arm64, and it prints the glibc version that a
+   Linux library needs, which the binding's README names) and `native/check-library-test.sh` (it tests
+   these checks and the guard check `native/check-guards.sh`), then
    `mvn -f src/pom.xml clean verify -Devoal.coco.library.required=true` (as in the pipeline, the tests
    of the binding then fail instead of skipping without the library). All tests pass, among them
    `CocoBindingTest`, `CocoExceptionTest`, `BbobValuesTest`, `CocoFunctionIT`, `CocoExperimentIT`,
    `CocoExperimentLocaleIT`, `CocoRunNumbersTest` and `CocoExperimentRunNumbersIT` (the problem ids).
-   If COCO changed the BBOB functions, regenerate the values of `BbobValuesTest` on Linux
+   If COCO changed the BBOB functions, regenerate the values of `BbobValuesTest` on Linux x86_64
    (`BbobValues`, see the binding's README).
 5. **Version and licence.** The COCO version in `src/main/resources/META-INF/evoal/credits.json` of
-   the COCO plugin, in the binding's README and in the usage line of `update-coco.sh`. If COCO's
+   the COCO plugin, in the binding's README, in the comment of `evoal_coco_runtime.c`, in the header
+   of `bbob-values.txt` and in the usage line of `update-coco.sh`. If COCO's
    licence or its exceptions changed, the binding's `LICENSE` and the credits as well.
 6. **Post-processing.** The `cocopp` of the release in `ci/cocopp-requirements.txt` (a new data format
    needs it), resolved as the file describes, and its version in the README of the COCO plugin.
    `cocopp` reads the data of the integration tests.
-7. **macOS library.** `src/de.evoal.benchmark.coco.binding/native/update-prebuilt.sh` on a Mac. Commit `libCocoJNI.dylib` (Git LFS),
-   `SOURCES.sha256` and `LIBRARY.sha256` together with the sources.
-8. **Pipeline.** `binding:native-linux` builds the Linux library, `benchmarks:verify` is green (it
-   uses the committed macOS library only if its hash fits the sources) and `benchmarks:cocopp`
+7. **Pipeline.** `binding:native-linux` and `binding:native-linux-aarch64` build the Linux libraries
+   (the jobs print the glibc version they need), `benchmarks:verify` is green and `benchmarks:cocopp`
    post-processes the data.
+8. **arm64.** The tests of the binding with the library of `binding:native-linux-aarch64` on Linux
+   arm64: start `binding:test-linux-aarch64` on the arm64 group runner, or run them in a `linux/arm64`
+   container (on a Mac with Apple silicon, Docker runs it natively) with the library from the job's
+   artefact:
+
+   ```shell
+   docker run --rm --platform linux/arm64 -v "$PWD:/w" -w /w maven:3.9.12-eclipse-temurin-25 \
+       mvn -f src/de.evoal.benchmark.coco.binding/pom.xml -Devoal.coco.library.required=true verify
+   ```
+
+   The binding alone needs no package of EvoAl's registry. `BbobValuesTest` then compares the arm64
+   library with the values of the Linux x86_64 library.
+9. **macOS library.** `src/de.evoal.benchmark.coco.binding/native/update-prebuilt.sh` on a Mac as the
+   last step, after every other change of `src/main/c`, `CocoJNI.java` or `build-native.sh` (also after
+   review fixes): `benchmarks:verify` uses the committed library only if its hash fits the sources.
+   Commit `libCocoJNI.dylib` (Git LFS), `SOURCES.sha256` and `LIBRARY.sha256` together with the
+   sources.
 
 ### The LSGO data
 

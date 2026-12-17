@@ -7,9 +7,11 @@
 #   after every change of the sources (src/main/c, CocoJNI.java, build-native.sh) and commit the three
 #   files.
 #
-# The script refuses a library with fused multiply-add instructions (otool -tv): build-native.sh
-#   compiles with -ffp-contract=off so that the library does the arithmetic of the Linux library, and
-#   no test in the pipeline could notice a library built without it (the value test runs on Linux).
+# build-native.sh checks the library with check-library.sh, which the CI jobs use as well, and keeps
+#   the library in place only if it passes. Among the checks: no fused multiply-add instructions,
+#   as build-native.sh compiles with -ffp-contract=off so that the library does the arithmetic of the
+#   Linux library, and no test in the pipeline could notice a library built without it (the value
+#   test runs on Linux). The committed library is changed only if the build passes.
 #
 # Needs what build-native.sh needs, on macOS arm64.
 #
@@ -28,14 +30,7 @@ if [ "$(uname -s)-$(uname -m)" != "Darwin-arm64" ]; then
     exit 1
 fi
 
-bash "$HERE/build-native.sh"
-
-FUSED=$(otool -tv "$LIBRARY" | grep -c -E '\s(fmadd|fmsub|fnmadd|fnmsub|fmla|fmls)\s' || true)
-if [ "$FUSED" -ne 0 ]; then
-    echo "The library has $FUSED fused multiply-add instructions: build-native.sh must compile with" >&2
-    echo "  -ffp-contract=off. The committed library was not changed." >&2
-    exit 1
-fi
+bash "$HERE/build-native.sh" "$PLATFORM"
 
 mkdir -p "$PREBUILT"
 cp "$LIBRARY" "$PREBUILT/libCocoJNI.dylib"

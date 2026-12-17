@@ -3,7 +3,7 @@ target/
 /evoal/
 /evoal-benchmark-suites-*.zip
 
-# local checkout of numbbo/coco and its CMake build (the binding contains the amalgamated sources)
+# local checkout of COCO (numbbo/coco-experiment) and its build (the binding contains the amalgamated sources)
 /src/coco/
 /src/build/
 
@@ -11,6 +11,6 @@ target/
 .idea/
 .vscode/
 
-# the native libraries of the COCO binding, built by the CI jobs binding:native-linux and
-#   binding:native-macos (locally by native/build-native.sh)
+# the native libraries of the COCO binding, built by the CI jobs binding:native-linux,
+#   binding:native-linux-aarch64 and binding:native-macos (locally by native/build-native.sh)
 /src/de.evoal.benchmark.coco.binding/src/main/resources/de/evoal/benchmark/coco/binding/lib/

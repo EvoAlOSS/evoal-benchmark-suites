@@ -136,7 +136,7 @@ public class Suite implements AutoCloseable {
             if(problemPointer == 0) {
                 return null;
             }
-            return new Problem(problemPointer, true);
+            return new Problem(problemPointer, true, null);
         } catch(final Exception e) {
             throw new Exception("Fetching of problem failed.", e);
         }
@@ -188,7 +188,7 @@ public class Suite implements AutoCloseable {
         }
         // COCO freed the current problem, the new one belongs to the suite also if its wrapper fails
         markCurrentProblemFreed();
-        currentProblem = new Problem(problemPointer, false);
+        currentProblem = new Problem(problemPointer, false, observer);
 
         return currentProblem;
     }

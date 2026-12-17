@@ -103,7 +103,7 @@ public class CocoExperimentCleanUpIT {
             final String causeMessage = cause.getMessage();
             Assertions.assertEquals(FAILURE_MESSAGE, causeMessage);
 
-            final Path info = data.resolve("bbobexp_f1_i1.info");
+            final Path info = data.resolve("bbobexp_f1.info");
             final boolean infoExists = Files.isRegularFile(info);
             Assertions.assertTrue(infoExists, "COCO's info file " + info.toAbsolutePath());
 

@@ -2,10 +2,10 @@
     "citations": ["hansen2021coco", "hansen2009bbob"],
     "bundled": [
         {
-            "name": "COCO 2.6.3, C code in coco.binding",
+            "name": "COCO 2.8.4, C code in coco.binding",
             "licenses": ["BSD-3-Clause"],
-            "url": "https://github.com/numbbo/coco",
-            "copyright": "Copyright (c) 2013-2018 by the NumBBO/CoCO team"
+            "url": "https://github.com/numbbo/coco-experiment",
+            "copyright": "Copyright (c) 2013-2024 by the NumBBO/CoCO team"
         },
         {
             "name": "Brent's method of SciPy (brentq), part of COCO's C code",

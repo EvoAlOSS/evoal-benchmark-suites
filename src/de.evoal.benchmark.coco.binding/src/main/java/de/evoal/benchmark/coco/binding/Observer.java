@@ -2,6 +2,7 @@ package de.evoal.benchmark.coco.binding;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * A COCO observer (coco_observer_t), which writes the data of the problems it observes. It is
@@ -121,6 +122,38 @@ public class Observer implements AutoCloseable {
     synchronized void observe(final Suite suite) {
         suites.removeIf(Suite::isClosed);
         suites.add(suite);
+    }
+
+    /**
+     * Tells the observer that the algorithm restarted on the problem. The bbob and bbob-biobj
+     *   observers mark the next evaluation of the problem as a restart in its data ({@code .rdat}),
+     *   if the problem has been evaluated before. The other observers ignore it.
+     * <p>
+     * COCO's loggers take the problem's data as their own without a check, so a problem that this
+     *   observer does not observe would make COCO read the wrong memory or abort the process. The
+     *   method therefore accepts only an open problem of a {@link Benchmark} with this observer.
+     *   It is not safe against fetching the next problem of the benchmark at the same time, as the
+     *   suite frees the previous problem then.
+     *
+     * @param problem the problem on which the algorithm restarted
+     * @throws NullPointerException if the problem is {@code null}
+     * @throws IllegalStateException if the observer is closed
+     * @throws IllegalArgumentException if the problem is closed or this observer does not observe it
+     *   (a problem of {@link Suite#getProblemByFuncDimInst} or of a benchmark with another observer)
+     * @throws CocoException if COCO reports an error
+     */
+    public synchronized void signalRestart(final Problem problem) {
+        Objects.requireNonNull(problem, "problem");
+        final long observerPointer = getPointer();
+        if(!problem.isObservedBy(this)) {
+            throw new IllegalArgumentException("The COCO observer '" + name + "' does not observe the problem "
+                    + problem.getId() + ": only a problem of a benchmark with the observer can restart.");
+        }
+        if(problem.isClosed()) {
+            throw new IllegalArgumentException("The COCO problem " + problem.getId() + " is closed.");
+        }
+
+        CocoJNI.cocoObserverSignalRestart(observerPointer, problem.getPointer());
     }
 
     /**
