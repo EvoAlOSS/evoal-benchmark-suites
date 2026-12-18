@@ -18,8 +18,22 @@ import org.junit.jupiter.api.Assertions;
  *   that the build assembles (system properties {@code evoal.runtime}: EvoAl and the plugins of the
  *   tests, {@code evoal.plugin}: this plugin), the seed 42 and one evaluation thread, so a run gives
  *   the same output on every machine.
+ * <p>
+ * A run reads its configuration through {@code evoal-lang}, which EvoAl starts with Node.js. The module
+ *   path has neither, so the environment variable {@code EVOAL_LANG_HOME} must name a folder with
+ *   {@code node/} and {@code language-server/} (see the README of the repository). The run inherits
+ *   the environment of Maven, with the further variables of {@link #run(Path, Map, String...)}. Before
+ *   EvoAl starts, the test fails if the variable is not set or its folder lacks Node.js
+ *   ({@code node/bin/node}) or {@code evoal-lang} ({@code language-server/evoal-lang.cjs}). A relative
+ *   folder is resolved against the folder in which Maven was started, and the run gets the absolute
+ *   folder, as EvoAl would resolve it against the working folder of the run.
  */
 final class EvoalRun {
+    /**
+     * The environment variable with the folder of Node.js and {@code evoal-lang}.
+     */
+    private static final String EVOAL_LANG_HOME_VARIABLE = "EVOAL_LANG_HOME";
+
     /**
      * The output folder of a run, relative to its working folder.
      */
@@ -30,6 +44,40 @@ final class EvoalRun {
     private static final long TIMEOUT_MINUTES = 5;
 
     private EvoalRun() {
+    }
+
+    /**
+     * Checks {@value #EVOAL_LANG_HOME_VARIABLE} before a run, so that a build without Node.js or
+     *   {@code evoal-lang} fails with one message instead of a log of EvoAl per run. A relative folder is
+     *   resolved against the folder in which Maven was started (system property
+     *   {@code evoal.start.folder}), otherwise against the working folder of the tests.
+     *
+     * @return the absolute folder of {@value #EVOAL_LANG_HOME_VARIABLE}
+     */
+    private static Path evoalLangHome() {
+        final String value = System.getenv(EVOAL_LANG_HOME_VARIABLE);
+        if(value == null || value.isBlank()) {
+            return Assertions.fail("The environment variable " + EVOAL_LANG_HOME_VARIABLE + " is not set, but "
+                                   + "EvoAl needs it for its runs: a folder with Node.js (node/bin/node) and "
+                                   + "evoal-lang (language-server/evoal-lang.cjs), see the README of the repository");
+        }
+
+        final String testWorkingFolder = System.getProperty("user.dir");
+        final String startFolder = System.getProperty("evoal.start.folder", testWorkingFolder);
+        final Path home = Path.of(startFolder).resolve(value).toAbsolutePath().normalize();
+        // as EvoAl's EvoalLang: node.exe on Windows
+        final Path node = home.resolve("node").resolve("bin").resolve("node");
+        final Path windowsNode = node.resolveSibling("node.exe");
+        final Path evoalLang = home.resolve("language-server").resolve("evoal-lang.cjs");
+        final boolean hasNode = Files.isRegularFile(node) || Files.isRegularFile(windowsNode);
+        final boolean hasEvoalLang = Files.isRegularFile(evoalLang);
+        if(!hasNode || !hasEvoalLang) {
+            return Assertions.fail("The folder " + home + " of the environment variable " + EVOAL_LANG_HOME_VARIABLE
+                                   + " lacks Node.js (node/bin/node) or evoal-lang (language-server/evoal-lang.cjs), "
+                                   + "but EvoAl needs both for its runs, see the README of the repository");
+        }
+
+        return home;
     }
 
     /**
@@ -72,6 +120,7 @@ final class EvoalRun {
      */
     static int run(final Path workingFolder, final Map<String, String> environment, final String... arguments)
             throws IOException, InterruptedException {
+        final Path evoalLangHome = evoalLangHome();
         final String modulePath = System.getProperty("evoal.runtime") + File.pathSeparator
                                   + System.getProperty("evoal.plugin");
         final String java = ProcessHandle.current().info().command().orElse("java");
@@ -97,6 +146,8 @@ final class EvoalRun {
                 .directory(directory)
                 .redirectErrorStream(true)
                 .redirectOutput(logFile);
+        final String evoalLangHomeValue = evoalLangHome.toString();
+        builder.environment().put(EVOAL_LANG_HOME_VARIABLE, evoalLangHomeValue);
         builder.environment().putAll(environment);
         final Process process = builder.start();
 
@@ -104,6 +155,7 @@ final class EvoalRun {
             process.destroyForcibly();
             Assertions.fail("EvoAl did not finish within " + TIMEOUT_MINUTES + " minutes, see " + log(workingFolder));
         }
+
         return process.exitValue();
     }
 
@@ -122,6 +174,7 @@ final class EvoalRun {
             Assertions.fail("EvoAl failed with exit code " + exitCode + ", see " + log(workingFolder) + ":\n"
                             + logEnd(workingFolder));
         }
+
         return workingFolder.resolve(OUTPUT_FOLDER);
     }
 }

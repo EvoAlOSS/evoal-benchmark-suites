@@ -133,6 +133,13 @@ of EvoAl and the plugins of the tests from EvoAl's Maven artifacts (`target/evoa
 plugin (`target/benchmark.lsgo`). Every run uses the seed 42 and one evaluation thread, and its
 working folder is in `target/evoal-runs`.
 
+A run reads its configuration through `evoal-lang`, which EvoAl starts with Node.js. EvoAl's Maven
+artifacts have neither, so `mvn verify` needs the environment variable `EVOAL_LANG_HOME` set to a
+folder with `node/` and `language-server/` (see "How to build" in the [README](../../README.md) of
+the repository, a relative folder is resolved against the folder in which Maven is started). Without
+it, or if its folder has no `node/bin/node` or no `language-server/evoal-lang.cjs`, every run fails
+before EvoAl starts, with a message that names the variable and its folder.
+
 - Every problem module runs with random search, and the value of every candidate is the value of
   the function at its features.
 - Every example in `src/main/examples` (a folder with `search.ol`) must give the output in its

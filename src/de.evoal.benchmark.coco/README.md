@@ -168,7 +168,8 @@ A release contains the examples in `examples/`.
 
 ## Tests
 
-`mvn verify` runs, after `package`, EvoAl with the plugin (as for the LSGO plugin): random search on BBOB
+`mvn verify` runs, after `package`, EvoAl with the plugin (the tests need `EVOAL_LANG_HOME` set to a
+folder with Node.js and `evoal-lang`, as for the LSGO plugin): random search on BBOB
 problems from 2 to 40 dimensions with `'coco-function'`, whose values must be those of COCO at the
 candidates, and an experiment in dimensions 2 and 3 (functions 1 and 2, instances 1 and 2) whose COCO
 data must contain every problem with the budget of evaluations. Further tests check that invalid inputs
