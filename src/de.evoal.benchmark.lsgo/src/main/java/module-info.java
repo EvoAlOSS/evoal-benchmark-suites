@@ -5,7 +5,7 @@
 module de.evoal.benchmark.lsgo {
     // declare dependencies to EvoAl
     requires de.evoal.core.main;
-    requires de.evoal.languages.models;
+    requires de.evoal.models;
     requires de.evoal.optimisation.api;
 
     // CDI related dependencies
