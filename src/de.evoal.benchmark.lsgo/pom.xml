@@ -39,18 +39,6 @@
 			<artifactId>junit-jupiter</artifactId>
 		</dependency>
 
-		<!--
-		  EvoAl's merge of org.eclipse.xtext and org.eclipse.xtext.util, which core.main ships (the
-		  original jars split the package org.eclipse.xtext.util). core.plugin declares the original
-		  2.41.0, so the runtime of the integration tests would get both original jars.
-		-->
-		<dependency>
-			<groupId>org.eclipse.xtext</groupId>
-			<artifactId>org.eclipse.xtext</artifactId>
-			<version>2.41.1</version>
-			<scope>provided</scope>
-		</dependency>
-
 		<!-- the algorithms of the integration tests, which run EvoAl with the plugin -->
 		<dependency>
 			<groupId>de.evoal</groupId>
@@ -113,8 +101,8 @@
 							<outputDirectory>${project.build.directory}/evoal-runtime</outputDirectory>
 							<includeScope>test</includeScope>
 							<excludeGroupIds>org.junit,org.junit.jupiter,org.junit.platform,org.opentest4j,org.apiguardian,com.samskivert</excludeGroupIds>
-							<!-- as core.main, which does not ship these (split packages, old API jars) -->
-							<excludeArtifactIds>lombok,org.eclipse.xtext.util,jboss-annotations-api_1.3_spec,jboss-el-api_3.0_spec,jboss-interceptors-api_1.2_spec,javax.annotation-api,jsr305,javax.inject</excludeArtifactIds>
+							<!-- needed at compile time only -->
+							<excludeArtifactIds>lombok</excludeArtifactIds>
 						</configuration>
 					</execution>
 				</executions>
