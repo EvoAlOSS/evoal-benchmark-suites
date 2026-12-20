@@ -53,14 +53,14 @@ snapshot of evoal-core's `develop`). Maven gets EvoAl, also its
 snapshots, from the package registry of evoal-core on GitLab, which the poms name. The code of
 [evoal-core](https://github.com/EvoAlOSS/evoal-core) is on GitHub.
 To build against changes of EvoAl that are not in the registry yet, install EvoAl into the local Maven
-repository. In a clone of evoal-core, install the languages (only if they changed) and the runtime.
+repository with the following command in a clone of evoal-core.
 `flatten:flatten` replaces the version variables in the installed poms. Without it, the plugins cannot
-resolve them. If the runtime of evoal-core has another version than the plugins, add `-Drevision=`
-with the version of `.mvn/maven.config` to its command.
+resolve them. `-DskipTests` leaves out EvoAl's unit tests, which need `EVOAL_LANG_HOME` (see below) as
+well. If evoal-core has another version than the plugins, add `-Drevision=` with the version of
+`.mvn/maven.config` to the command.
 
 ```shell
-(cd src/languages && mvn flatten:flatten install)
-(cd src/evoal && mvn flatten:flatten install)
+(cd src/evoal && mvn -DskipTests flatten:flatten install)
 ```
 
 Then build the plugins without `-U`, which would replace the installed snapshot with a newer one of
