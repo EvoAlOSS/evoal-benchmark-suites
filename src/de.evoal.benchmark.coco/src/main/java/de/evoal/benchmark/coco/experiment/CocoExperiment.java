@@ -23,6 +23,7 @@ import de.evoal.benchmark.coco.binding.Suite;
 import de.evoal.core.api.board.Blackboard;
 import de.evoal.core.api.cdi.Application;
 import de.evoal.core.api.cdi.MainClass;
+import de.evoal.core.api.languages.Overrides;
 import de.evoal.models.core.ecore.Space;
 import de.evoal.models.v202704.optimisation.model.OptimisationModule;
 import de.evoal.optimisation.api.board.OptimisationBlackboardEntries;
@@ -47,9 +48,12 @@ import de.evoal.benchmark.coco.main.CocoSuites;
  *   configuration has a dimension of its own. The budget is the configuration's (COCO's convention: a
  *   multiple of the dimension, 'evaluation-budget'). The outputs of EvoAl's statistics writers go to
  *   {@code <output folder>/<configuration>/<problem id>}.
+ * <p>
+ * The configurations get no overrides of {@code core:override}: the experiment stops if the command
+ *   line gives some ({@link Overrides#rejectIfGiven}).
  */
 @Application(
-        name = "coco-experiment",
+        name = CocoExperiment.NAME,
         documentation = """
 Runs a COCO experiment: one algorithm configuration per dimension for every problem
 of a COCO suite (default: bbob) in that dimension, with COCO's observer, whose data
@@ -59,6 +63,11 @@ coco:configurations (comma-separated OL files).
 @ApplicationScoped
 @Slf4j
 public class CocoExperiment implements MainClass {
+    /**
+     * The name of the application, the value of {@code -Bcore:main}.
+     */
+    public static final String NAME = "coco-experiment";
+
     private static final String OL_EXTENSION = ".ol";
 
     @Inject
@@ -150,8 +159,16 @@ public class CocoExperiment implements MainClass {
         return "\"" + value + "\"";
     }
 
+    /**
+     * Runs the experiment.
+     *
+     * @throws de.evoal.core.api.utils.EvoAlShutDownException with exit code 3 if the command line
+     *   gives overrides, which the configurations do not get, before anything is read or written
+     */
     @Override
     public void run() {
+        Overrides.rejectIfGiven(board, NAME);
+
         final String configurationList = board.get(CocoBlackboardEntries.CONFIGURATIONS);
         final String[] configurationFiles = configurationList.split(",");
         final List<String> configurations = Arrays.stream(configurationFiles)
