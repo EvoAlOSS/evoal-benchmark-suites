@@ -11,8 +11,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import de.evoal.core.api.board.CoreBlackboardEntries;
+import de.evoal.core.api.languages.ModuleLoaderBase;
+import de.evoal.core.api.utils.EvoAlShutDownException;
+
+import de.evoal.benchmark.coco.main.CocoExperimentState;
+
 /**
- * Checks the output folders of the configurations of the COCO experiment.
+ * Checks the output folders of the configurations of the COCO experiment and that it rejects overrides.
  */
 public class CocoExperimentTest {
     private static final File OUTPUT_FOLDER = new File("output");
@@ -59,6 +65,41 @@ public class CocoExperimentTest {
             // then
             Assertions.assertTrue(failure.getMessage().contains("a/x.ol"), failure.getMessage());
             Assertions.assertTrue(failure.getMessage().contains("b/x.ol"), failure.getMessage());
+        }
+    }
+
+    @Nested
+    @DisplayName("given overrides on the command line")
+    class GivenOverrides {
+        @Test
+        public void experimentStopsWithExitCode3BeforeItReadsAnything() throws Exception {
+            // given
+            final Map<String, Object> entries = Map.of(CoreBlackboardEntries.OVERRIDES,
+                                                       List.of("/algorithm/'size-of-population' := 40"));
+            final CocoExperiment experiment = CocoExperimentHarness.createExperiment(entries, new CocoExperimentState(),
+                                                                                     null, null);
+
+            // when
+            final EvoAlShutDownException failure = Assertions.assertThrows(EvoAlShutDownException.class,
+                                                                           experiment::run);
+
+            // then
+            Assertions.assertEquals(ModuleLoaderBase.INVALID_CONFIGURATION, failure.getErrorCode());
+        }
+
+        @Test
+        public void experimentWithoutOverridesGoesOn() throws Exception {
+            // given: no configurations either, so the experiment fails at the next step
+            final Map<String, Object> entries = Map.of(CoreBlackboardEntries.OVERRIDES, List.of());
+            final CocoExperiment experiment = CocoExperimentHarness.createExperiment(entries, new CocoExperimentState(),
+                                                                                     null, null);
+
+            // when
+            final IllegalStateException failure = Assertions.assertThrows(IllegalStateException.class, experiment::run);
+
+            // then
+            Assertions.assertTrue(failure.getMessage().contains(CocoBlackboardEntries.CONFIGURATIONS),
+                                  failure.getMessage());
         }
     }
 }
