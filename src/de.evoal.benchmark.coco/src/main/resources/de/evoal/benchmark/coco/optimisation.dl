@@ -28,14 +28,14 @@ module de.evoal.benchmark.coco.optimisation {
          */
         @LowerBoundary { boundary := 1; }
         @UpperBoundary { boundary := 24; }
-        function : int;
+        function : integer;
 
         /**
          * The number of the instance of the function. An instance shifts and rotates the
          *   function.
          */
         @LowerBoundary { boundary := 1; }
-        'instance' : int;
+        'instance' : integer;
     }
 
     /**
