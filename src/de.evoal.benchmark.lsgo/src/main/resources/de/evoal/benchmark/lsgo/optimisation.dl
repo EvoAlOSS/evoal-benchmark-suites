@@ -27,6 +27,6 @@ module de.evoal.benchmark.lsgo.optimisation {
          */
         @LowerBoundary { boundary := 1; }
         @UpperBoundary { boundary := 15; }
-        function : int;
+        function : integer;
     }
 }

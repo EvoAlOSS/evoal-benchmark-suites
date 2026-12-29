@@ -94,6 +94,11 @@ folder (an existing folder gets `-0001`, `-0002`, … up to `-9998`), EvoAl's st
 (`ea.v2.d2.ol` gets `ea.v2.d2`), and two configurations with the same folder are rejected, as are two
 configurations of the same dimension.
 
+The configurations of `coco:configurations` get no overrides of EvoAl's parameter `core:override`, which
+changes values of the configuration file of a run. With `-Bcore:override` the experiment stops with exit
+code 3 and the error `coco-experiment applies no overrides, but core:override is given.` before it reads
+anything. A variant of a configuration needs a file of its own.
+
 The run number of a problem, from which EvoAl derives the random numbers of its run with the seed,
 follows from the problem: `dimension · 10^6 + function · 10^3 + instance`, e.g. run 5007003 for
 function 7, instance 3 in dimension 5. Other filters, another suite instance or another order of the
